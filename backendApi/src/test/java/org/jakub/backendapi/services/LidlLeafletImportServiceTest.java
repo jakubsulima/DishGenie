@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.*;
 
 class LidlLeafletImportServiceTest {
     private final JsonMapper json = JsonMapper.builder().build();
-    private final LidlLeafletImportService importer = new LidlLeafletImportService(json, true, "python3", "unused", "/tmp/unused");
+    private final LidlLeafletImportService importer = new LidlLeafletImportService(json, true, "python3", "/tmp/unused");
     @Test void realReviewedSourcePreservesExactBundlesSeparatePermissionsAndIngredientIdentities() throws Exception {
         var source = json.readTree(getClass().getResourceAsStream("/offers/lidl-full-leaflet-reviewed.json"));
         var batch = importer.parse(source, Instant.parse("2026-11-11T12:00:00Z"));

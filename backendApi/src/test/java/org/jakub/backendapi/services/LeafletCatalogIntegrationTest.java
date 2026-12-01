@@ -42,7 +42,7 @@ class LeafletCatalogIntegrationTest {
             for (String field : List.of("validFrom", "validTo"))
                 ((ObjectNode) row).put(field, LocalDate.parse(row.path(field).asText()).plusDays(shift).toString());
         }
-        var parser = new LidlLeafletImportService(json, true, "unused", "unused", "/tmp/unused");
+        var parser = new LidlLeafletImportService(json, true, "unused", "/tmp/unused");
         when(source.enabled()).thenReturn(true);
         when(source.fetch(anyBoolean())).thenReturn(parser.parse(fixture, Instant.now()));
     }

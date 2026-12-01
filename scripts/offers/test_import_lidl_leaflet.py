@@ -1,8 +1,13 @@
+from datetime import date
+from io import BytesIO
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 
-from import_lidl_leaflet import apply_audit, apply_publication_review, AUDIT_FIELDS, classify, extract_fields, extract_page, money
+from import_lidl_leaflet import discover_current, leaflet_metadata, apply_audit, apply_publication_review, AUDIT_FIELDS, classify, extract_fields, extract_page, money
 
 
 class Page:
@@ -16,6 +21,50 @@ class Page:
 
 class LeafletImportTest(unittest.TestCase):
     metadata = {"offerStartDate": "2026-11-12"}
+
+    def test_discovery_ignores_catalogs_and_unpublished_editions(self):
+        base = "https://www.lidl.pl/l/pl/gazetki/"
+        previous = base + "gazetka-26-11-czw-kw48/ar/0"
+        current = base + "gazetka-30-11-pon-kw49/ar/0"
+        upcoming = base + "gazetka-03-12-czw-kw49/ar/0"
+        other = base + "gazetka-30-11-katalog-kw49/ar/0"
+        html = "".join(f'<a href="{url}?_ab=1">Gazetka</a>' for url in (upcoming, other, previous, current, current))
+        editions = {
+            previous: {"name": "Gazetka", "offerStartDate": "2026-11-26", "offerEndDate": "2026-11-29"},
+            current: {"name": "Gazetka", "offerStartDate": "2026-11-30", "offerEndDate": "2026-12-02"},
+            upcoming: {"name": "Gazetka", "offerStartDate": "2026-12-03", "offerEndDate": "2026-12-06"},
+            other: {"name": "Katalog", "offerStartDate": "2026-11-30", "offerEndDate": "2026-12-12"},
+        }
+
+        def overview(_url, _host, output, _limit, **_options):
+            return output.write_text(html, encoding="utf-8")
+
+        metadata = Mock(side_effect=lambda url, *_args, **_kwargs: (editions[url], 1, 1))
+        pdf = Mock(return_value=(Path("current.pdf"), 1, 1))
+        with TemporaryDirectory() as work, patch.dict(discover_current.__globals__, fetch=overview,
+                                                       leaflet_metadata=metadata, leaflet_pdf=pdf):
+            self.assertEqual(discover_current(Path(work), date(2026, 12, 1), refresh=True)[0], editions[current])
+            pdf.assert_called_once_with(editions[current], Path(work), True)
+            self.assertEqual(discover_current(Path(work), date(2026, 12, 3))[0], editions[upcoming])
+        self.assertNotIn(upcoming, [call.args[0] for call in metadata.call_args_list[:3]])
+
+    def test_metadata_distinguishes_removed_editions_from_temporary_failures(self):
+        url = "https://www.lidl.pl/l/pl/gazetki/gazetka-12-11-czw-kw46/ar/0"
+        with TemporaryDirectory() as cache:
+            for status, expected in ((404, ValueError), (410, ValueError), (503, HTTPError)):
+                with self.subTest(status=status), HTTPError(url, status, "Unavailable", {}, BytesIO()) as failure:
+                    with patch.dict(leaflet_metadata.__globals__, fetch=Mock(side_effect=failure)):
+                        with self.assertRaises(expected) as raised:
+                            leaflet_metadata(url, Path(cache), refresh=True)
+                    if status == 503:
+                        self.assertEqual(raised.exception.code, 503)
+                    else:
+                        self.assertEqual(str(raised.exception), "LEAFLET_SOURCE_RETIRED")
+
+    def test_explicit_dates_can_cross_into_the_new_year(self):
+        result = extract_fields("Pomidory", ["1 kg", "Od czw., 31.12 do sob., 2.01"], "",
+                                {"offerStartDate": "2026-12-31"})
+        self.assertEqual(result["validity"], {"from": "2026-12-31", "to": "2027-01-02", "basis": "CARD"})
 
     def test_six_dairy_cards_do_not_borrow_the_next_cards_quantity(self):
         rows, stats = extract_page(Page(55), self.metadata)
