@@ -40,6 +40,12 @@ public final class PriceIngredientKeys {
         add("nectarine", "nektarynka", "nektarynki", "nectarine", "nectarines");
         add("pear", "gruszka", "gruszki", "pear", "pears");
         add("grapefruit", "grejpfrut czerwony", "red grapefruit");
+        add("blueberry", "borówka amerykańska", "borówki amerykańskie", "blueberries");
+        add("mushroom", "pieczarka", "pieczarki", "button mushrooms");
+        add("cranberry", "żurawina", "żurawina świeża", "cranberries");
+        add("pork-loin", "schab bez kości", "boneless pork loin");
+        add("wheat-flour", "mąka pszenna", "wheat flour");
+        add("camembert", "camembert", "ser camembert");
         add("mustard-bread", "chleb z musztardą francuską", "French mustard bread");
         add("mountain-bread", "chleb górski", "mountain bread");
         add("lumberjack-bread", "chleb drwala", "lumberjack bread");
@@ -86,8 +92,23 @@ public final class PriceIngredientKeys {
         // A brand prefix does not change the ingredient; variants and preparation still do.
         value = value.replaceFirst("^(?:mlekovita|pilos)\\s+", "");
         // Match food names plus explicit merchandising/variety suffixes, never arbitrary substring matches.
-        if (value.matches("pomidory(?: truskawowe| malinowe| koktajlowe)?(?:, luzem)?"))
+        if (value.matches("pomidory(?: truskawowe| malinowe| koktajlowe| karbowane)?(?:, luzem)?"))
             return new Product("tomato", "pomidor", "VEGETABLES", value.endsWith(", luzem"));
+        if (value.equals("borowki amerykanskie")) return new Product("blueberry", "borówki amerykańskie", "FRUIT", false);
+        if (value.equals("polskie pieczarki")) return new Product("mushroom", "pieczarki", "VEGETABLES", false);
+        if (value.equals("polska zurawina, luzem")) return new Product("cranberry", "żurawina", "FRUIT", true);
+        if (value.equals("polskie ogorki zielone")) return new Product("cucumber", "ogórek", "VEGETABLES", false);
+        if (value.equals("mleko uht 3,2% twoj kubek") || value.equals("mleko swieze od rolnika"))
+            return new Product("milk", "mleko", "DAIRY", false);
+        if (value.equals("ser gouda kuchmistrza w plastrach, xxl"))
+            return new Product("gouda", "ser gouda", "DAIRY", false);
+        if (value.equals("rzeznik schab bez kosci w plastrach, xxl"))
+            return new Product("pork-loin", "schab bez kości", "MEAT_FISH", false);
+        if (value.matches("belbake maka pszenna (?:tortowa, typ 450|luksusowa, typ 550)"))
+            return new Product("wheat-flour", "mąka pszenna", "DRY", false);
+        if (value.matches("camembert(?: \\*+)?")) return new Product("camembert", "camembert", "DAIRY", false);
+        if (value.equals("alesto truskawka liofilizowana"))
+            return new Product("freeze-dried-strawberry", "truskawka liofilizowana", "FRUIT", false);
         if (value.equals("kaki")) return new Product("kaki", "kaki", "FRUIT", false);
         if (value.equals("winogrona ciemne, luzem")) return new Product("grape-dark", "winogrona ciemne", "FRUIT", true);
         if (value.equals("pomelo zolte, luzem")) return new Product("pomelo", "pomelo", "FRUIT", true);

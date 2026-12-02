@@ -15,18 +15,18 @@ import java.util.concurrent.TimeUnit;
 /** Runs the same bounded, native-PDF importer used for source review. No model API. */
 @Service
 public class LidlLeafletImportService {
-    public record Batch(List<LidlPriceParser.Price> prices, LeafletSummary summary) {}
+    public record Batch(List<LidlPriceParser.Price> prices, LeafletSummary summary, boolean reviewed) {
+        public Batch(List<LidlPriceParser.Price> prices, LeafletSummary summary) { this(prices, summary, true); }
+    }
     private final ObjectMapper json;
     private final boolean enabled;
     private final String python;
-    private final String sourceUrl;
     private final Path work;
     public LidlLeafletImportService(ObjectMapper json,
             @Value("${app.offers.lidl-leaflet-import-enabled:true}") boolean enabled,
             @Value("${app.offers.lidl-leaflet-python:python3}") String python,
-            @Value("${app.offers.lidl-leaflet-url:https://www.lidl.pl/l/pl/gazetki/gazetka-12-11-czw-kw46/ar/0}") String sourceUrl,
             @Value("${app.offers.lidl-leaflet-work-dir:${java.io.tmpdir}/dishgenie-lidl-leaflet}") String work) {
-        this.json = json; this.enabled = enabled; this.python = python; this.sourceUrl = sourceUrl; this.work = Path.of(work);
+        this.json = json; this.enabled = enabled; this.python = python; this.work = Path.of(work);
     }
     public boolean enabled() { return enabled; }
     public Batch fetch(boolean force) {
@@ -42,7 +42,7 @@ public class LidlLeafletImportService {
                 }
             }
             List<String> command = new ArrayList<>(List.of(python, output.resolve("import_lidl_leaflet.py").toString(),
-                    "--flyer-url", sourceUrl, "--output", output.toString(), "--cache-dir", work.resolve("cache").toString(),
+                    "--current", "--output", output.toString(), "--cache-dir", work.resolve("cache").toString(),
                     "--publication-review", output.resolve("lidl-2026-11-12-review.json").toString()));
             if (force) command.add("--refresh");
             Path log = output.resolve("import.log");
@@ -53,11 +53,16 @@ public class LidlLeafletImportService {
             }
             if (process.exitValue() != 0) {
                 String message = Files.size(log) < 100_000 ? Files.readString(log) : "";
+                if (message.contains("NO_CURRENT_LEAFLET") || message.contains("LEAFLET_SOURCE_RETIRED"))
+                    throw new IllegalStateException("NO_CURRENT_LEAFLET");
                 throw new IllegalStateException(message.contains("UNREVIEWED_LEAFLET") ? "UNREVIEWED_LEAFLET" : "LEAFLET_FETCH_OR_FORMAT_FAILED");
             }
             Path result = output.resolve("offers.json");
             if (Files.size(result) > 10_000_000) throw new IllegalStateException("LEAFLET_OUTPUT_TOO_LARGE");
-            return parse(json.readTree(Files.readString(result)), Instant.now());
+            JsonNode document = json.readTree(Files.readString(result));
+            Instant fetchedAt = Instant.now();
+            return document.has("applicationOffers") ? parse(document, fetchedAt)
+                    : new LidlAutomaticLeaflet().parse(document, fetchedAt);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt(); throw new IllegalStateException("LEAFLET_INTERRUPTED", interrupted);
         } catch (java.io.IOException failure) {
@@ -76,9 +81,7 @@ public class LidlLeafletImportService {
                 || result.path("pages").size() != summary.path("pages").intValue()
                 || summary.path("pages").intValue() < 1 || summary.path("pages").intValue() > 200)
             throw new IllegalStateException("LEAFLET_INCOMPLETE_REVIEW");
-        String source = result.path("source").path("flyerUrlAbsolute").asText();
-        if (!source.matches("https://www\\.lidl\\.pl/l/pl/gazetki/[a-z0-9-]+/ar/0(?:\\?_ab=1)?"))
-            throw new IllegalStateException("LEAFLET_INVALID_SOURCE");
+        String source = sourceUrl(result);
         List<LidlPriceParser.Price> prices = new ArrayList<>();
         LocalDate today = fetchedAt.atZone(ZoneId.of("Europe/Warsaw")).toLocalDate();
         for (var row : result.path("applicationOffers")) {
@@ -113,6 +116,13 @@ public class LidlLeafletImportService {
                 measurement.path("cacheHit").asBoolean());
         return new Batch(List.copyOf(prices), info);
     }
+    static String sourceUrl(JsonNode result) {
+        String source = result.path("source").path("flyerUrlAbsolute").asText();
+        if (!source.matches("https://www\\.lidl\\.pl/l/pl/gazetki/[a-z0-9-]+/ar/0(?:\\?_ab=1)?"))
+            throw new IllegalStateException("LEAFLET_INVALID_SOURCE");
+        return source;
+    }
+
     private static BigDecimal decimal(JsonNode row, String field) {
         return row.path(field).isMissingNode() || row.path(field).isNull() ? null : new BigDecimal(row.path(field).asText());
     }

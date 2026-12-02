@@ -340,6 +340,7 @@ const polishTranslations: Record<string, string> = {
   "Store promotions are currently available to administrators only.": "Promocje sklepowe są obecnie dostępne tylko dla administratorów.",
   "Lidl leaflets": "Gazetki Lidla",
   "We read the complete official Lidl leaflet and use reviewed meal ingredients for your shopping date. Duplicates, non-food items, sweets, snacks and unclear conditions are excluded. A changed leaflet needs a new review. Biedronka has no automatic price feed yet.": "Odczytujemy pełną oficjalną gazetkę Lidla i wykorzystujemy sprawdzone składniki dla daty Twoich zakupów. Pomijamy powtórzenia, artykuły niespożywcze, słodycze, przekąski i niejednoznaczne warunki. Zmieniona gazetka wymaga nowej kontroli. Biedronka nie ma jeszcze automatycznego źródła cen.",
+  "Prices taken from Lidl leaflet offers with clear prices, dates and terms.": "Ceny z gazetki Lidla, dla których można odczytać okres ważności i warunki.",
   "Prices imported from the complete Lidl leaflet; only reviewed meal ingredients are used.": "Ceny pobrane z pełnej gazetki Lidla; wykorzystujemy sprawdzone składniki do posiłków.",
   "The leaflet could not be refreshed or needs review. Available saved prices are shown.": "Nie udało się odświeżyć gazetki lub wymaga ona kontroli. Pokazujemy dostępne zapisane ceny.",
   "The reviewed leaflet has expired. You can add your own prices.": "Sprawdzona gazetka wygasła. Możesz dodać własne ceny.",

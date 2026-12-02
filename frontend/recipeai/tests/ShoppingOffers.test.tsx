@@ -50,3 +50,19 @@ test('counts products rather than price variants and identifies partial coverage
  expect(screen.getByText(/To część oferty Lidla, nie pełna gazetka/)).toBeVisible();
  expect(screen.getByRole('link',{name:'Zobacz pełne gazetki Lidla'})).toHaveAttribute('href','https://www.lidl.pl/c/nasze-gazetki/s10008614');
 });
+
+test('shows the current edition and still uses saved prices when the refresh is rate limited', async () => {
+ vi.mocked(refreshStorePrices).mockRejectedValueOnce(new Error('Too many requests'));
+ const sourceUrl = 'https://www.lidl.pl/l/pl/gazetki/gazetka-30-11-pon-kw49/ar/0?_ab=1';
+ vi.mocked(getOffers).mockResolvedValue({
+  sourceStatus:'LIVE_LEAFLET_AUTOMATIC', offers:[],
+  importSummary:{title:'30.11',sourceUrl,pdfSha256:'hash',pages:106,candidates:344,reviewedCandidates:0,products:12,priceVariants:17,
+    excludedReasons:{},importSeconds:8,paidApiCostUsd:'0.00',cacheHit:false},
+ });
+ render(<LanguageProvider initialLocale="pl"><MemoryRouter><ShoppingOffers /></MemoryRouter></LanguageProvider>);
+ fireEvent.click(screen.getByRole('button',{name:'Pobierz promocje'}));
+ expect(await screen.findByLabelText('Wynik importu gazetki')).toHaveTextContent('Gazetka Lidla 30.11.');
+ expect(screen.getByRole('link',{name:'Otwórz gazetkę źródłową'})).toHaveAttribute('href',sourceUrl);
+ expect(screen.queryByText(/sprawdzono 0 ofert/)).not.toBeInTheDocument();
+ expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});

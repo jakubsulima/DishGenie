@@ -98,6 +98,8 @@ export default function MealPlanPricing({ plan, disabled, auto = false, compact 
     {validQuote && <>
       {validQuote.sources && validQuote.sources.length > 0 && <div className="mt-4 space-y-1 text-sm text-primary/70">{validQuote.sources.map(source => <p key={source.store}>
         {label(source.store)}: {t(source.status === "FEATURE_DISABLED" ? "Store promotions are currently available to administrators only."
+          : source.status === "LIVE_LEAFLET_AUTOMATIC" ? "Prices taken from Lidl leaflet offers with clear prices, dates and terms."
+          : source.status === "LIVE_LEAFLET_NO_SUPPORTED_PRICES" ? "No supported current prices were found. You can add your own prices."
           : source.status === "LIVE_LEAFLET_REVIEWED" ? "Prices imported from the complete Lidl leaflet; only reviewed meal ingredients are used."
           : source.status === "LIVE_LEAFLET_FETCH_FAILED" || source.status === "LIVE_LEAFLET_REVIEW_REQUIRED" ? "The leaflet could not be refreshed or needs review. Available saved prices are shown."
           : source.status === "LIVE_LEAFLET_EXPIRED" ? "The reviewed leaflet has expired. You can add your own prices."
