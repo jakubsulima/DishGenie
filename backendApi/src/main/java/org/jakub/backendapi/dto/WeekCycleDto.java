@@ -13,7 +13,7 @@ public final class WeekCycleDto {
             boolean skipped, @Min(5) @Max(240) Integer maxMinutes, boolean cookForNext) {
         public ExceptionDay(LocalDate date, MealType mealType, boolean skipped, Integer maxMinutes) { this(date,mealType,skipped,maxMinutes,false); }
     }
-    public record Start(@NotNull @Valid Create settings, @NotNull @Size(max=14) List<@Valid ExceptionDay> exceptions,
+    public record Start(@NotNull @Valid Create settings, @NotNull @Size(max=21) List<@Valid ExceptionDay> exceptions,
             @NotNull @Size(max=100) Set<Long> priorityFridgeIds) {}
     public record Started(View view, UUID generationId) {}
     public record Allocation(UUID slotId, int portions, String status, int eatenPortions) {
@@ -22,7 +22,13 @@ public final class WeekCycleDto {
     public record Batch(UUID id, LocalDate cookingDate, RecipeDto recipe, int portions, String status,
             List<Allocation> allocations, String inventoryOperationId, boolean inventoryReview, String storage) {}
     public record Cycle(List<ExceptionDay> exceptions, Set<Long> priorityFridgeIds, List<Batch> batches,
-            boolean inventoryReview) {}
+            boolean inventoryReview) {
+        public boolean cooksForNext(Slot source) {
+            // An explicit batch records that this initial intent was already fulfilled, even after an allocation is released.
+            return batches.stream().noneMatch(b->b.id().equals(source.id()))
+                && exceptions.stream().anyMatch(e->e.date().equals(source.date())&&e.mealType()==source.mealType()&&e.cookForNext()&&!e.skipped());
+        }
+    }
     public record Command(@Min(0) long version, @NotNull UUID requestId) {}
     public record BatchChange(@Min(0) long version, @NotNull UUID requestId,
             @NotNull @Pattern(regexp="SHARE|MOVE|SKIP|SERVINGS|RECIPE|RELEASE|STORE") String action,
@@ -52,6 +58,8 @@ public final class WeekCycleDto {
     public record TripView(UUID id, UUID planId, long version, String status, Instant createdAt, TripDocument trip) {}
     public record LineChange(@Min(0) long version, @NotNull UUID requestId,
             @NotNull @Pattern(regexp="NEEDED|IN_BASKET|UNAVAILABLE") String state) {}
+    public record StockReview(@Min(0) long version, @NotNull UUID requestId,
+            @NotNull @Pattern(regexp="HOME|BUY|CHECK") String decision, @Positive Double amount, @Size(max=50) String unit) {}
     public record AddLine(@Min(0) long version, @NotNull UUID requestId, @NotBlank @Size(max=100) String name,
             @Positive Double amount, @Size(max=50) String unit) {}
     public record Purchase(@NotNull UUID lineId, @Positive Double amount, @Size(max=50) String unit,

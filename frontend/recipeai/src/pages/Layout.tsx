@@ -26,7 +26,7 @@ const Layout = () => {
   }, [consentStatus, location.pathname, location.search]);
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-background pt-16">
+    <div className={`relative flex min-h-screen flex-col bg-background pt-16 ${location.pathname === "/MealPlanner" ? "overflow-x-clip" : "overflow-x-hidden"}`}>
       <ScrollRestoration />
       <Navbar />
       <main key={location.pathname} className="flex-1">

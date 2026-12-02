@@ -8,6 +8,7 @@ import java.util.*;
 
 public final class MealPlanDto {
     private MealPlanDto() {}
+    public static final int SIMPLE_PLAN_SCHEMA = 5;
     public enum MealType { BREAKFAST, LUNCH, DINNER }
     public enum Store { LIDL, BIEDRONKA }
     public enum Status { DRAFT, ACCEPTED }
@@ -47,7 +48,7 @@ public final class MealPlanDto {
             @NotNull RevisionIntent intent, @Size(max = 1000) String comment, @Valid RecipeDto recipe,
             @Size(max = 200) String ingredient, @Size(max = 200) String replacement,
             UUID offerId, @Min(5) @Max(240) Integer maxMinutes) {}
-    public enum RevisionIntent { MANUAL, SUBSTITUTE, DEAL, FASTER, SIMPLIFY, TRANSLATE_PL }
+    public enum RevisionIntent { MANUAL, SUBSTITUTE, DEAL, FASTER, SIMPLIFY, TRANSLATE_PL, SWAP }
     public record ApplyRevision(@Min(0) long version, @NotNull UUID previewId) {}
     public record RevisionPreview(UUID id, long planVersion, UUID slotId, RecipeDto before, RecipeDto after,
                                   Shopping shoppingBefore, Shopping shoppingAfter, Instant expiresAt,
@@ -88,6 +89,6 @@ public final class MealPlanDto {
     }
     public record View(UUID id, long version, Instant createdAt, Document plan) {}
     public record Summary(UUID id, long version, LocalDate startDate, int dayCount,
-                          Status status, int plannedSlots, int totalSlots) {}
+                          Status status, int plannedSlots, int totalSlots, int schemaVersion) {}
     public record GenerationWork(View view, Slot slot, boolean execute) {}
 }

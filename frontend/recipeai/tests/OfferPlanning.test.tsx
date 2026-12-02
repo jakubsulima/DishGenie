@@ -1,0 +1,140 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
+import { beforeEach, expect, test, vi } from 'vitest';
+import { useState } from 'react';
+import { LanguageProvider } from '../src/context/languageContext';
+import ShoppingOffers from '../src/components/ShoppingOffers';
+import MealPlanForm from '../src/components/MealPlanForm';
+import OfferPicker from '../src/components/OfferPicker';
+import { getOffers } from '../src/lib/planPricing';
+import type { CatalogOffer } from '../src/lib/planPricing';
+import { getShoppingPreferences, localDateInput, type PlanSettings } from '../src/lib/mealPlans';
+import type { OfferSelectionDraft } from '../src/lib/offerSelection';
+vi.mock('../src/context/context',()=>({useUser:()=>({user:{id:7,email:'test@example.test'}})}));
+vi.mock('../src/context/fridgeContext',()=>({useFridge:()=>({fridgeItems:[{id:12,name:'rice',amount:200,unit:'g',expirationDate:null,quantityAccuracy:'EXACT'}]})}));
+vi.mock('../src/lib/planPricing',()=>({getOffers:vi.fn(),refreshStorePrices:vi.fn().mockResolvedValue([])}));
+vi.mock('../src/lib/mealPlans',async original=>({...await original<typeof import('../src/lib/mealPlans')>(),getShoppingPreferences:vi.fn()}));
+vi.mock('../src/lib/weekCycle',async original=>({...await original<typeof import('../src/lib/weekCycle')>(),readyPortions:vi.fn().mockResolvedValue([])}));
+const preferences:PlanSettings & {cyclePreferences:boolean}={requestId:'pref',startDate:localDateInput(),dayCount:3,servings:2,mealTypes:['LUNCH'],stores:['BIEDRONKA'],budget:null,locale:'pl',maxMinutes:45,planningMode:'PRACTICAL',cyclePreferences:true};
+const offer:CatalogOffer={id:'chicken',version:0,ingredientKey:'chicken',details:{store:'LIDL',productName:'Chicken',packageAmount:500,unit:'g',packagePrice:5,regularPrice:10,minimumPackages:1,packageMultiple:1,maximumPackages:2,loyaltyRequired:true,couponRequired:true,validFrom:localDateInput(),validTo:localDateInput(3),sourceUrl:'https://www.lidl.pl/p/chicken',conditions:'Specific coupon, max 2 packages',verifiedAt:new Date().toISOString()}};
+beforeEach(()=>{vi.clearAllMocks();localStorage.clear();vi.mocked(getShoppingPreferences).mockResolvedValue(preferences);vi.mocked(getOffers).mockResolvedValue({offers:[offer],sourceStatus:'LIVE_PARTIAL'});});
+const language=(element:React.ReactNode)=><LanguageProvider initialLocale="en">{element}</LanguageProvider>;
+const draft:OfferSelectionDraft={userId:7,stores:['LIDL'],shoppingDate:localDateInput(),selectedOffers:['chicken'],loyaltyStores:['LIDL'],confirmedCouponOffers:['chicken']};
+
+test('explicit product and coupon choices move into the planner while ordinary viewing changes no defaults',async()=>{
+ const create=vi.fn();
+ function Next(){const {state}=useLocation();return <MealPlanForm busy={false} onCreate={create} offerSelection={state?.offerSelection}/>;}
+ const router=createMemoryRouter([{path:'/ShoppingList',element:<ShoppingOffers/>},{path:'/MealPlanner',element:<Next/>}],{initialEntries:['/ShoppingList']});
+ render(language(<RouterProvider router={router}/>));
+ fireEvent.click(screen.getByRole('button',{name:'Promotions'})); fireEvent.click(screen.getByRole('button',{name:'Load offers'}));
+ await screen.findByText('Chicken');
+ const select=screen.getByRole('checkbox',{name:/Use offer: Chicken/}); expect(select).toBeDisabled();
+ expect(screen.queryByRole('link',{name:'New plan from selected promotions'})).not.toBeInTheDocument();
+ fireEvent.click(screen.getByLabelText('Lidl Plus')); expect(select).toBeEnabled();
+ expect(screen.getByText('Coupon',{exact:true})).toBeVisible(); fireEvent.click(select);
+ fireEvent.click(screen.getByRole('button',{name:'Promotions'})); fireEvent.click(screen.getByRole('button',{name:'Promotions'}));
+ expect(select).toBeChecked(); expect(screen.getByText(/−50%/)).toBeVisible();
+ expect(localStorage.getItem('recipeai-offers-ready')).toBeNull();
+ fireEvent.click(screen.getByRole('link',{name:'New plan from selected promotions'}));
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Plan the week'})).toBeEnabled());
+ expect(router.state.location.search).toBe('?new=1');
+ expect(screen.getByLabelText('Planning style')).toHaveValue('PROMOTIONS_FIRST');
+ expect(await screen.findByRole('checkbox',{name:/Use offer: Chicken/})).toBeChecked();
+ expect(screen.queryByRole('checkbox',{name:'I confirm I can use this specific coupon'})).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Plan the week'}));
+ expect(create).toHaveBeenCalledWith(expect.objectContaining({planningMode:'PROMOTIONS_FIRST',dayCount:3,stores:['LIDL'],shopping:expect.objectContaining({selectedOffers:['chicken'],confirmedCouponOffers:['chicken'],loyaltyStores:['LIDL'],shoppingDate:localDateInput()})}));
+});
+
+test('another account cannot inherit a selection and a durable request takes priority',async()=>{
+ const create=vi.fn();
+ const view=render(language(<MemoryRouter><MealPlanForm busy={false} onCreate={create} offerSelection={{...draft,userId:8}}/></MemoryRouter>));
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Plan the week'})).toBeEnabled());
+ fireEvent.click(screen.getByRole('button',{name:'Plan the week'}));
+ expect(create).toHaveBeenLastCalledWith(expect.objectContaining({planningMode:'PRACTICAL',stores:['BIEDRONKA'],shopping:expect.objectContaining({selectedOffers:[]})}));
+ view.unmount(); localStorage.clear(); create.mockClear();
+ localStorage.setItem('recipeai-cycle-intent:form:7',JSON.stringify({requestId:'pending',body:preferences}));
+ render(language(<MemoryRouter><MealPlanForm busy={false} onCreate={create} offerSelection={draft}/></MemoryRouter>));
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Plan the week'})).toBeEnabled()); fireEvent.click(screen.getByRole('button',{name:'Plan the week'}));
+ expect(create).toHaveBeenCalledWith(expect.objectContaining({requestId:'pending',planningMode:'PRACTICAL',stores:['BIEDRONKA']}));
+});
+
+test('recommendations stay compact and selected products survive hiding the full catalog',()=>{
+ const offers=Array.from({length:16},(_,n)=>({...offer,id:`offer-${n}`,ingredientKey:`ingredient-${n}`,details:{...offer.details,productName:`Product ${n}`,loyaltyRequired:false,couponRequired:false}}));
+ function Picker(){const [selected,setSelected]=useState<string[]>([]);return <OfferPicker offers={offers} stores={['LIDL']} loyaltyStores={[]} confirmed={[]} selected={selected} onSelected={setSelected} onConfirmed={()=>{}}/>;}
+ render(language(<Picker/>));
+ expect(screen.getAllByRole('checkbox')).toHaveLength(12);
+ fireEvent.click(screen.getByRole('button',{name:'Show all products (16)'})); fireEvent.click(screen.getByRole('checkbox',{name:/Use offer: Product 15/}));
+ fireEvent.click(screen.getByRole('button',{name:'Show recommended products'}));
+ expect(screen.getByRole('checkbox',{name:/Use offer: Product 15/})).toBeChecked(); expect(screen.getByText('Selected products: 1')).toBeVisible();
+});
+
+test('recommendations include meat even when fruit dominates the discount ranking, and filters search the entire catalog',()=>{
+ const fruit=Array.from({length:16},(_,n)=>({...offer,id:`fruit-${n}`,ingredientKey:`fruit-${n}`,details:{...offer.details,category:'FRUIT',productName:`Fruit ${n}`,loyaltyRequired:false,couponRequired:false}}));
+ const meat={...offer,details:{...offer.details,category:'MEAT_FISH',productName:'Mięso mielone',loyaltyRequired:false,couponRequired:false}};
+ function Picker(){const [selected,setSelected]=useState<string[]>([]);return <OfferPicker offers={[...fruit,meat]} stores={['LIDL']} loyaltyStores={[]} selected={selected} confirmed={[]} onSelected={setSelected} onConfirmed={()=>{}}/>;}
+ render(language(<Picker/>));
+ const choice=screen.getByRole('checkbox',{name:/Use offer: Mięso mielone/});
+ expect(choice).toBeVisible(); expect(screen.getAllByRole('checkbox')).toHaveLength(12);
+ expect(screen.getByRole('option',{name:'Meat and fish (1)'})).toBeInTheDocument();
+ fireEvent.click(choice);
+ fireEvent.change(screen.getByLabelText('Product category'),{target:{value:'FRUIT'}});
+ expect(screen.getAllByRole('checkbox')).toHaveLength(16);
+ fireEvent.change(screen.getByLabelText('Search promotions'),{target:{value:'Fruit 15'}});
+ expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+ expect(screen.getByRole('checkbox',{name:/Use offer: Fruit 15/})).toBeVisible();
+ expect(screen.getByText('Selected products: 1')).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Clear filters'}));
+ fireEvent.change(screen.getByLabelText('Product category'),{target:{value:'MEAT_FISH'}});
+ expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+ expect(screen.getByRole('checkbox',{name:/Use offer: Mięso mielone/})).toBeChecked();
+ fireEvent.change(screen.getByLabelText('Search promotions'),{target:{value:'mieso'}});
+ expect(screen.getByRole('checkbox',{name:/Use offer: Mięso mielone/})).toBeChecked();
+ fireEvent.change(screen.getByLabelText('Product category'),{target:{value:'DAIRY'}});
+ expect(screen.getByText(/No matching promotions/)).toBeVisible();
+ expect(screen.getByText('Selected products: 1')).toBeVisible();
+});
+
+test('regular prices are not choices and details toggle without losing coupon consent or selection',()=>{
+ function Picker(){const [selected,setSelected]=useState<string[]>([]);const [confirmed,setConfirmed]=useState<string[]>([]);return <OfferPicker offers={[offer,{...offer,id:'regular',details:{...offer.details,packagePrice:10,regularPrice:null,loyaltyRequired:false,couponRequired:false,conditions:'Gazetka Lidla, str. 2. Cena poza promocją podana przez sklep.'}},{...offer,id:'orphan-regular',ingredientKey:'other',details:{...offer.details,productName:'Regular product',conditions:'Cena regularna'}}]} stores={['LIDL']} loyaltyStores={['LIDL']} selected={selected} confirmed={confirmed} onSelected={setSelected} onConfirmed={setConfirmed}/>;}
+ render(language(<Picker/>));
+ expect(screen.getAllByRole('checkbox',{name:/Use offer:/})).toHaveLength(1);
+ expect(screen.queryByText('Regular product')).not.toBeInTheDocument();
+ expect(screen.getByLabelText('Regular price')).toHaveTextContent('PLN 10.00');
+ expect(screen.getByText(offer.details.conditions)).not.toBeVisible();
+ fireEvent.click(screen.getByRole('checkbox',{name:/Use offer: Chicken/}));
+ const details=screen.getByRole('button',{name:'Promotion details'});
+ expect(details).toHaveTextContent('');
+ expect(details).toHaveAttribute('aria-expanded','false');
+ fireEvent.click(details); expect(screen.getByText(offer.details.conditions)).toBeVisible();
+ fireEvent.click(details); expect(screen.getByText(offer.details.conditions)).not.toBeVisible();
+ expect(screen.getByRole('checkbox',{name:/Use offer: Chicken/})).toBeChecked();
+ expect(screen.queryByRole('checkbox',{name:'I confirm I can use this specific coupon'})).not.toBeInTheDocument();
+});
+
+test('changing the shopping date invalidates the previous selection before starting a new plan',async()=>{
+ render(language(<MemoryRouter><ShoppingOffers/></MemoryRouter>));
+ fireEvent.click(screen.getByRole('button',{name:'Promotions'})); fireEvent.click(screen.getByRole('button',{name:'Load offers'})); await screen.findByText('Chicken');
+ fireEvent.click(screen.getByLabelText('Lidl Plus')); fireEvent.click(screen.getByRole('checkbox',{name:/Use offer: Chicken/}));
+ fireEvent.change(screen.getByLabelText('Shopping date'),{target:{value:localDateInput(1)}});
+ expect(screen.queryByRole('link',{name:'New plan from selected promotions'})).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Load offers'})); await screen.findByText('Chicken');
+ expect(getOffers).toHaveBeenLastCalledWith(['LIDL'],localDateInput(1));
+ expect(screen.getByRole('checkbox',{name:/Use offer: Chicken/})).not.toBeChecked();
+});
+
+test('selecting a coupon offer carries its eligibility and removing or replacing it clears eligibility',()=>{
+ const alternative={...offer,id:'no-coupon',details:{...offer.details,packagePrice:6,couponRequired:false,loyaltyRequired:false}};
+ function Picker(){
+  const [selected,setSelected]=useState<string[]>([]); const [confirmed,setConfirmed]=useState<string[]>([]); const [loyalty,setLoyalty]=useState<('LIDL'|'BIEDRONKA')[]>(['LIDL']);
+  return <><OfferPicker offers={[offer,alternative]} stores={['LIDL']} loyaltyStores={loyalty} selected={selected} confirmed={confirmed} onSelected={setSelected} onConfirmed={setConfirmed} onLoyaltyChange={setLoyalty}/><output aria-label="Coupon eligibility">{confirmed.join(',')}</output></>;
+ }
+ render(language(<Picker/>));
+ const [coupon,ordinary]=screen.getAllByRole('checkbox',{name:/Use offer: Chicken/});
+ expect(screen.getByLabelText('Coupon eligibility')).toBeEmptyDOMElement();
+ fireEvent.click(coupon); expect(screen.getByLabelText('Coupon eligibility')).toHaveTextContent('chicken');
+ fireEvent.click(coupon); expect(screen.getByLabelText('Coupon eligibility')).toBeEmptyDOMElement();
+ fireEvent.click(coupon); fireEvent.click(ordinary);
+ expect(ordinary).toBeChecked(); expect(coupon).not.toBeChecked(); expect(screen.getByLabelText('Coupon eligibility')).toBeEmptyDOMElement();
+ fireEvent.click(coupon); fireEvent.click(screen.getByLabelText('Lidl Plus'));
+ expect(coupon).not.toBeChecked(); expect(coupon).toBeDisabled(); expect(screen.getByLabelText('Coupon eligibility')).toBeEmptyDOMElement();
+});

@@ -2,7 +2,7 @@ import { apiClient } from "./hooks";
 import type { MealPlan, PlanStore } from "./mealPlans";
 
 export interface StoreOfferDetails {
-  category?: string; ingredientId?: number; couponRequired?: boolean; bundlePrice?: number | null; bundleSize?: number | null; weighted?: boolean;
+  regularPrice?: number | null; category?: string; ingredientId?: number; couponRequired?: boolean; bundlePrice?: number | null; bundleSize?: number | null; weighted?: boolean;
   store: PlanStore; productName: string; packageAmount: number; unit: string; packagePrice: number | null; maximumAmount?: number | null;
   minimumPackages: number; packageMultiple: number; maximumPackages: number | null; loyaltyRequired: boolean;
   validFrom: string; validTo: string; sourceUrl: string; conditions: string; verifiedAt: string;

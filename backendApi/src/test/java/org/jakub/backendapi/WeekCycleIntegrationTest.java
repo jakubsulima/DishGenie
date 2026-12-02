@@ -33,6 +33,9 @@ class WeekCycleIntegrationTest {
     @Autowired MealPlanRevisionService revisions; @Autowired MealPlanRevisionStore revisionStore;
     @Autowired MealPlanService plans; @Autowired MealPlanGenerationService generation; @Autowired MealPlanJobService jobs;
     @Autowired UserRepository users; @Autowired FridgeIngredientRepository fridge; @Autowired IngredientRepository ingredients;
+    @Autowired MealPlanGenerationRepository jobRepository;
+    @Autowired ShoppingTripRepository tripRepository;
+    @Autowired RecipeService recipes;
     @Autowired MealPlanItemPriceService itemPrices; @Autowired MealPlanPricingService pricing;
     @Autowired ShoppingListItemRepository manual; @Autowired ObjectMapper json; @Autowired MockMvc mvc;
     @MockitoBean GeminiService gemini;
@@ -49,6 +52,161 @@ class WeekCycleIntegrationTest {
     View change(View p,BatchChange in) {var preview=cycle.preview(email,p.id(),in);return cycle.apply(email,p.id(),new WeekCycleService.Apply(p.version(),UUID.randomUUID(),preview.id()));}
     BatchChange share(View p,int from,int to) {return new BatchChange(p.version(),UUID.randomUUID(),"SHARE",p.plan().slots().get(from).id(),p.plan().slots().get(to).id(),2,null,true,false,null);}
     double stock(){return fridge.findByUser_Id(owner.getId()).stream().mapToDouble(i->i.getAmount()==null?0:i.getAmount()).sum();}
+    @Test void simpleStartQueuesOneJobAndReplaysTheSamePlan() throws Exception {
+        var input = settings(1);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post("/v4/meal-plans/start-simple").with(user(email).roles("USER")).with(csrf())
+                    .contentType("application/json").content(json.writeValueAsString(input)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.view.plan.schemaVersion").value(5));
+        }
+        assertThat(plans.list(email)).singleElement().extracting(Summary::schemaVersion).isEqualTo(5);
+        assertThat(jobs.latest(email, input.requestId()).status()).isEqualTo("QUEUED");
+    }
+
+    @Test void simpleChecklistPersistsAcrossReloadAndRecalculatesAfterEdit() throws Exception {
+        rice(200d, QuantityAccuracy.EXACT);
+        var plan = generate(cycle.createSimple(email, settings(1)).view(), 0);
+        var slot = plan.plan().slots().get(0);
+        var row = cycle.previewShopping(email, plan.id()).items().get(0);
+        assertThat(row.amount()).isEqualTo(100d);
+        plan = plans.checkShopping(email, plan.id(), new Check(plan.version(), row.key(), true));
+        assertThat(cycle.previewShopping(email, plan.id()).checkedKeys()).containsExactly(row.key());
+
+        var edit = new BatchChange(plan.version(), UUID.randomUUID(), "RECIPE", slot.id(), null, 2,
+                recipe("Nowa nazwa", 300), false, false, null);
+        plan = cycle.editSimple(email, plan.id(), edit);
+        assertThat(cycle.previewShopping(email, plan.id()).checkedKeys()).containsExactly(row.key());
+        assertThat(cycle.editSimple(email, plan.id(), edit).version()).isEqualTo(plan.version());
+
+        var larger = recipe("Nowa nazwa", 500);
+        larger.setServings(4);
+        var portions = new BatchChange(plan.version(), UUID.randomUUID(), "RECIPE", slot.id(), null, 4,
+                larger, false, false, null);
+        mvc.perform(post("/v4/meal-plans/" + plan.id() + "/simple-meal").with(user(email).roles("USER")).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(portions)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.plan.slots[0].servings").value(4));
+        var shopping = cycle.previewShopping(email, plan.id());
+        assertThat(shopping.items().get(0).amount()).isEqualTo(300d);
+        assertThat(shopping.checkedKeys()).isEmpty();
+        assertThat(stock()).isEqualTo(200d);
+        assertThat(trips.list(email)).isEmpty();
+    }
+
+    @Test void queuedGenerationPreventsChangesToSimplePlan() throws Exception {
+        var plan = generate(cycle.createSimple(email, settings(2)).view(), 0);
+        var row = cycle.previewShopping(email, plan.id()).items().get(0);
+        var slotId = plan.plan().slots().get(0).id();
+        var job = jobs.start(email, plan.id(), new Generate(plan.version(), UUID.randomUUID()));
+        var check = new Check(plan.version(), row.key(), true);
+        var edit = new BatchChange(plan.version(), UUID.randomUUID(), "SKIP", slotId, null, null, null, false, false, null);
+
+        mvc.perform(post("/v4/meal-plans/" + plan.id() + "/shopping-list/check").with(user(email).roles("USER")).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(check)))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/v4/meal-plans/" + plan.id() + "/simple-meal").with(user(email).roles("USER")).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(edit)))
+                .andExpect(status().isConflict());
+        assertThat(plans.get(email, plan.id()).version()).isEqualTo(plan.version());
+
+        jobs.cancel(email, plan.id(), job.id());
+        assertThat(plans.checkShopping(email, plan.id(), check).plan().shopping().checkedKeys()).containsExactly(row.key());
+    }
+
+    @Test void simpleChecklistDoesNotDeductEstimatedStock() {
+        rice(200d, QuantityAccuracy.ESTIMATED);
+        var plan = generate(cycle.createSimple(email, settings(1)).view(), 0);
+        var item = cycle.previewShopping(email, plan.id()).items().get(0);
+        assertThat(item.needsReview()).isTrue();
+        assertThat(item.amount()).isEqualTo(300d);
+        assertThat(item.usedFromFridge()).isZero();
+    }
+
+    @Test void simpleMealCanBeSwappedSkippedAndRestored() {
+        var plan = generate(cycle.createSimple(email, settings(1)).view(), 0);
+        var original = plan.plan().slots().get(0);
+        var proposed = revisions.replacementPreview(email, plan.id(), new BatchChange(plan.version(), UUID.randomUUID(),
+                "RECIPE", original.id(), null, null, null, false, false, null));
+        plan = cycle.apply(email, plan.id(), new WeekCycleService.Apply(plan.version(), UUID.randomUUID(), proposed.id()));
+        var replacement = plan.plan().slots().get(0).recipe();
+        assertThat(replacement.getName()).isNotEqualTo(original.recipe().getName());
+
+        plan = cycle.editSimple(email, plan.id(), new BatchChange(plan.version(), UUID.randomUUID(),
+                "SKIP", original.id(), null, null, null, false, false, null));
+        assertThat(cycle.previewShopping(email, plan.id()).items()).isEmpty();
+        plan = plans.change(email, plan.id(), original.id(), new Change(plan.version(), Action.RESTORE, null));
+        assertThat(plan.plan().slots().get(0).recipe()).isEqualTo(replacement);
+        assertThat(cycle.previewShopping(email, plan.id()).items()).hasSize(1);
+    }
+    @Test void stockReviewIsDurableVersionedAndNeverChangesTheFridge() throws Exception {
+        var item=rice(null,QuantityAccuracy.UNKNOWN);
+        var p=generate(cycle.create(email,new Start(settings(1),List.of(),Set.of())).view(),0);
+        var trip=trips.prepare(email,p.id(),new Prepare(p.version(),UUID.randomUUID(),Set.of()));
+        var line=trip.trip().lines().get(0);assertThat(line.needsReview()).isTrue();
+        var home=new StockReview(trip.version(),UUID.randomUUID(),"HOME",null,null);
+        var saved=trips.reviewStock(email,trip.id(),line.id(),home);
+        assertThat(saved.trip().lines().get(0).toBuy()).isZero();assertThat(saved.trip().lines().get(0).needsReview()).isFalse();
+        assertThat(trips.reviewStock(email,trip.id(),line.id(),home).version()).isEqualTo(saved.version());
+        assertThat(fridge.findById(item.getId()).orElseThrow().getAmount()).isNull();
+        assertThat(cycle.previewShopping(email,p.id()).items().get(0).needsReview()).isTrue();
+        var bought=trips.reviewStock(email,trip.id(),line.id(),new StockReview(saved.version(),UUID.randomUUID(),"BUY",125d,"g"));
+        assertThat(bought.trip().lines().get(0).toBuy()).isEqualTo(125d);assertThat(bought.trip().lines().get(0).suggestedAmount()).isEqualTo(125d);
+        assertThat(bought.trip().lines().get(0).state()).isEqualTo("NEEDED");
+        assertThatThrownBy(()->trips.reviewStock(email,trip.id(),line.id(),new StockReview(trip.version(),UUID.randomUUID(),"HOME",null,null))).hasMessageContaining("Changed");
+        var endpoint="/v4/shopping-trips/"+trip.id()+"/lines/"+line.id()+"/stock";
+        for(var input:List.of(new StockReview(bought.version(),UUID.randomUUID(),"BUY",null,"g"),new StockReview(bought.version(),UUID.randomUUID(),"BUY",0d,"g"),new StockReview(bought.version(),UUID.randomUUID(),"BUY",1d,"ml"))) {
+            mvc.perform(post(endpoint).with(user(email).roles("USER")).with(csrf()).contentType("application/json").content(json.writeValueAsString(input))).andExpect(status().isBadRequest());
+        }
+        var alien=new User();alien.setEmail(UUID.randomUUID()+"@example.com");alien.setRole(Role.USER);alien=users.saveAndFlush(alien);
+        mvc.perform(post(endpoint).with(user(alien.getEmail()).roles("USER")).with(csrf()).contentType("application/json").content(json.writeValueAsString(new StockReview(bought.version(),UUID.randomUUID(),"HOME",null,null)))).andExpect(status().isNotFound());
+        var completed=trips.confirm(email,trip.id(),new Confirm(bought.version(),UUID.randomUUID(),List.of()));
+        assertThatThrownBy(()->trips.reviewStock(email,trip.id(),line.id(),new StockReview(completed.version(),UUID.randomUUID(),"HOME",null,null))).hasMessageContaining("complete");
+        assertThat(trips.get(email,trip.id()).trip()).isEqualTo(completed.trip());
+    }
+    @Test void keepingAMealForReplanningDoesNotBlockItsCookedPortionManagement() {
+        rice(500d,QuantityAccuracy.EXACT);
+        var p=generate(cycle.create(email,new Start(settings(1),List.of(),Set.of())).view(),0);
+        var slotId=p.plan().slots().get(0).id();
+        p=plans.change(email,p.id(),slotId,new Change(p.version(),Action.LOCK,null));
+        var planned=p;
+        assertThatThrownBy(()->change(planned,new BatchChange(planned.version(),UUID.randomUUID(),"RELEASE",slotId,null,null,null,false,false,null))).hasMessageContaining("Unlock");
+        var preview=cycle.cookingPreview(email,p.id(),slotId,2);
+        p=cycle.cook(email,p.id(),slotId,new Cook(p.version(),UUID.randomUUID(),2,true,preview.inventoryFingerprint()));
+        assertThat(stock()).isEqualTo(200d);
+        p=change(p,new BatchChange(p.version(),UUID.randomUUID(),"STORE",slotId,null,null,null,false,false,"FROZEN"));
+        assertThat(p.plan().slots().get(0).locked()).isTrue();
+        assertThat(support.forSlot(p.plan(),slotId).storage()).isEqualTo("FROZEN");
+        p=change(p,new BatchChange(p.version(),UUID.randomUUID(),"RELEASE",slotId,null,null,null,false,false,null));
+        assertThat(p.plan().slots().get(0).recipe()).isNull();
+        assertThat(stock()).isEqualTo(200d);
+    }
+    @Test void bilingualRequirementsShoppingAndCookingUseTheSameStockBalance() {
+        var salt=new FridgeIngredient(null,"sól",null,5d,Unit.GRAMS,owner);salt.setQuantityAccuracy(QuantityAccuracy.EXACT);fridge.saveAndFlush(salt);
+        var english=recipe("Danie pierwsze",8);english.setIngredients(List.of(new RecipeIngredientDto("Salt",8,"g")));
+        var polish=recipe("Danie drugie",4);polish.setIngredients(List.of(new RecipeIngredientDto("sól",4,"g")));
+        when(gemini.generateRecipes(any(RecipeGenerationRequestDto.class),any())).thenReturn(json.writeValueAsString(english),json.writeValueAsString(polish));
+        var p=cycle.create(email,new Start(settings(2),List.of(),Set.of())).view();p=generate(p,0);p=generate(p,1);
+        var needs=cycle.previewShopping(email,p.id());assertThat(needs.items()).hasSize(1);
+        assertThat(needs.items().get(0).name()).isEqualTo("sól");assertThat(needs.items().get(0).amount()).isEqualTo(7d);assertThat(needs.items().get(0).usedFromFridge()).isEqualTo(5d);
+        var trip=trips.prepare(email,p.id(),new Prepare(p.version(),UUID.randomUUID(),Set.of()));
+        assertThat(trip.trip().lines()).hasSize(1);assertThat(trip.trip().lines().get(0).toBuy()).isEqualTo(7d);
+        trip=trips.addLine(email,trip.id(),new AddLine(trip.version(),UUID.randomUUID(),"Ręczny dodatek",null,null));
+        var manualLine=trip.trip().lines().stream().filter(l->!l.source().equals("PLAN")).findFirst().orElseThrow();
+        var manualId=manualLine.id();
+        // Simulate an already saved list from before reviewed equivalents were consolidated.
+        var oldEnglish=new TripLine(UUID.randomUUID(),"PLAN",null,"old-en","Salt",8d,0d,8d,"g",false,List.of(p.plan().slots().get(0).id()),"IN_BASKET",null,null,false,null,null,8d,"OTHER");
+        var oldPolish=new TripLine(UUID.randomUUID(),"PLAN",null,"old-pl","sól",4d,4d,0d,"g",false,List.of(p.plan().slots().get(1).id()),"NEEDED",null,null,false,null,null,0d,"OTHER");
+        var entity=tripRepository.findById(trip.id()).orElseThrow();entity.setDocument(json.writeValueAsString(new TripDocument(List.of(oldEnglish,oldPolish,manualLine),null,null)));tripRepository.saveAndFlush(entity);
+        trip=trips.prepare(email,p.id(),new Prepare(p.version(),UUID.randomUUID(),Set.of()));
+        assertThat(trip.trip().lines()).hasSize(2);assertThat(trip.trip().lines()).anyMatch(l->l.id().equals(manualId));
+        var consolidated=trip.trip().lines().stream().filter(l->l.source().equals("PLAN")).findFirst().orElseThrow();
+        assertThat(consolidated.id()).isEqualTo(oldEnglish.id());assertThat(consolidated.toBuy()).isEqualTo(7d);assertThat(consolidated.state()).isEqualTo("NEEDED");
+        var batch=support.forSlot(p.plan(),p.plan().slots().get(0).id());
+        var cooking=cycle.cookingPreview(email,p.id(),batch.id(),2);
+        assertThat(cooking.changes()).hasSize(1);assertThat(cooking.changes().get(0).getAmount()).isEqualTo(5d);
+        cycle.cook(email,p.id(),batch.id(),new Cook(p.version(),UUID.randomUUID(),2,true,cooking.inventoryFingerprint()));
+        assertThat(stock()).isZero();
+        assertThat(cycle.previewShopping(email,p.id()).items().get(0).amount()).isEqualTo(4d);
+    }
     @Test void backgroundGenerationReadsPersistedDislikedIngredients() {
         owner.setUserPreferences(new UserPreferences(owner.getId(),owner,Diet.NONE,new ArrayList<>(List.of(Diet.NONE)),new ArrayList<>(List.of("seler"))));
         users.saveAndFlush(owner);
@@ -208,6 +366,137 @@ class WeekCycleIntegrationTest {
         }
         assertThatThrownBy(()->cycle.create(email,new Start(input,List.of(),Set.of()))).hasMessageContaining("already belongs");
         assertThat(plans.get(email,legacy.id())).isEqualTo(legacy);
+    }
+
+    @Test void v4CanStopAnActiveGenerationAndResumeOnlyMissingMeals() throws Exception {
+        var p=cycle.create(email,new Start(settings(2),List.of(),Set.of())).view();
+        var job=jobs.start(email,p.id(),new Generate(p.version(),UUID.randomUUID()));
+        var work=jobs.claim(job.id());
+        mvc.perform(post("/v4/meal-plans/"+p.id()+"/generations/"+job.id()+"/cancel")
+            .with(user(email).roles("USER")).with(csrf()).contentType("application/json").content("{}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        new MealPlanJobWorker(jobs,jobRepository,plans,generation).execute(work);
+        assertThat(jobs.latest(email,p.id()).status()).isEqualTo("CANCELLED");
+        assertThat(jobs.latest(email,p.id()).completed()).isEqualTo(1);
+        assertThat(jobs.claim(job.id())).isNull();
+        p=plans.get(email,p.id());
+        assertThat(p.plan().slots().get(0).recipe()).isNotNull();
+        assertThat(jobs.start(email,p.id(),new Generate(p.version(),UUID.randomUUID())).total()).isEqualTo(1);
+    }
+
+    @Test void emptyMealsCanBeSkippedRestoredAndResizedThroughPreviewAndApply() {
+        var p=cycle.create(email,new Start(settings(2),List.of(),Set.of())).view();
+        var id=p.plan().slots().get(0).id();
+        var skip=new BatchChange(p.version(),UUID.randomUUID(),"SKIP",id,null,null,null,false,false,null);
+        var preview=cycle.preview(email,p.id(),skip);
+        assertThat(plans.get(email,p.id()).plan().slots().get(0).skipped()).isFalse();
+        assertThat(preview.affectedSlots()).containsExactly(id);
+        p=cycle.apply(email,p.id(),new WeekCycleService.Apply(p.version(),UUID.randomUUID(),preview.id()));
+        assertThat(p.plan().slots().get(0).skipped()).isTrue();
+        p=plans.change(email,p.id(),id,new Change(p.version(),Action.RESTORE,null));
+        p=change(p,new BatchChange(p.version(),UUID.randomUUID(),"SERVINGS",id,null,3,null,false,false,null));
+        assertThat(p.plan().slots().get(0).servings()).isEqualTo(3);
+        assertThat(p.plan().cycle().batches()).isEmpty();
+        when(gemini.generateRecipes(any(),any())).thenAnswer(call->{var recipe=recipe("Ryż dla trzech",450);recipe.setServings(3);return json.writeValueAsString(recipe);});
+        p=generate(p,0);
+        assertThat(p.plan().slots().get(0).servings()).isEqualTo(3);
+    }
+
+    @Test void resumingAfterSkippingAndRestoringTheSecondDayQueuesTheEmptyMeal() {
+        var s=settings(2);
+        var p=generate(cycle.create(email,new Start(s,List.of(new ExceptionDay(s.startDate(),MealType.LUNCH,false,null,true)),Set.of())).view(),0);
+        var original=p.plan().slots().get(0).recipe();var id=p.plan().slots().get(1).id();
+        p=change(p,new BatchChange(p.version(),UUID.randomUUID(),"SKIP",id,null,null,null,false,false,null));
+        p=plans.change(email,p.id(),id,new Change(p.version(),Action.RESTORE,null));
+        var job=jobs.start(email,p.id(),new Generate(p.version(),UUID.randomUUID()));
+        assertThat(job.total()).isEqualTo(1);
+        new MealPlanJobWorker(jobs,jobRepository,plans,generation).execute(jobs.claim(job.id()));
+        p=plans.get(email,p.id());
+        assertThat(p.plan().slots().get(1).recipe()).isNotNull();
+        assertThat(p.plan().slots().get(0).recipe()).isEqualTo(original);
+        assertThat(jobs.latest(email,p.id()).status()).isEqualTo("COMPLETED");
+    }
+
+    @Test void weeklyExceptionsSupportAllTwentyOneMealsAndRejectDuplicates() throws Exception {
+        var s=settings(7);
+        var all=new Create(s.requestId(),s.startDate(),7,2,Set.of(MealType.values()),s.stores(),null,"pl",45,s.planningMode(),s.budgetMode(),s.shopping());
+        var exceptions=new ArrayList<ExceptionDay>();
+        for(int day=0;day<7;day++) for(var type:MealType.values()) exceptions.add(new ExceptionDay(s.startDate().plusDays(day),type,false,15));
+        mvc.perform(post("/v4/meal-plans/start").with(user(email).roles("USER")).with(csrf()).contentType("application/json")
+            .content(json.writeValueAsString(new Start(all,exceptions,Set.of()))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.view.plan.slots.length()").value(21))
+            .andExpect(jsonPath("$.view.plan.cycle.exceptions.length()").value(21));
+        var invalid=new Create(UUID.randomUUID(),all.startDate(),7,2,all.mealTypes(),all.stores(),null,"pl",45,all.planningMode(),all.budgetMode(),all.shopping());
+        mvc.perform(post("/v4/meal-plans/start").with(user(email).roles("USER")).with(csrf()).contentType("application/json")
+            .content(json.writeValueAsString(new Start(invalid,List.of(exceptions.get(0),exceptions.get(0)),Set.of()))))
+            .andExpect(status().isBadRequest());
+        exceptions.add(exceptions.get(0));
+        mvc.perform(post("/v4/meal-plans/start").with(user(email).roles("USER")).with(csrf()).contentType("application/json")
+            .content(json.writeValueAsString(new Start(invalid,exceptions,Set.of())))).andExpect(status().isBadRequest());
+    }
+
+    @Test void automaticSwapWithoutLibraryPreviewsAiRecipeOnceAndAppliesToBothDays() throws Exception {
+        var s=settings(2);rice(200d,QuantityAccuracy.EXACT);
+        var p=generate(cycle.create(email,new Start(s,List.of(new ExceptionDay(s.startDate(),MealType.LUNCH,false,15,true)),Set.of())).view(),0);
+        var original=p.plan().slots().get(0).recipe();var before=p;
+        var input=new BatchChange(p.version(),UUID.randomUUID(),"RECIPE",p.plan().slots().get(0).id(),null,null,null,false,false,null);
+        when(gemini.generateRecipes(any(),any())).thenAnswer(call->{
+            assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            return json.writeValueAsString(recipe("Nowy ryż",150));
+        });
+        var request=post("/v4/meal-plans/"+p.id()+"/change-previews").with(user(email).roles("USER")).with(csrf()).contentType("application/json").content(json.writeValueAsString(input));
+        var response=mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var preview=json.readValue(response,ChangePreview.class);
+        assertThat(preview.affectedSlots()).hasSize(2);
+        assertThat(preview.shoppingAfter().items().get(0).amount()).isEqualTo(100d);
+        assertThat(plans.get(email,p.id())).isEqualTo(before);
+        assertThat(plans.get(email,p.id()).plan().slots().get(0).recipe()).isEqualTo(original);
+        mvc.perform(request).andExpect(status().isOk());
+        verify(gemini,times(2)).generateRecipes(any(),any());
+        assertThat(users.findByEmail(email).orElseThrow().getDailyRecipeCount()).isEqualTo(2);
+        p=cycle.apply(email,p.id(),new WeekCycleService.Apply(p.version(),UUID.randomUUID(),preview.id()));
+        assertThat(p.plan().slots()).allSatisfy(slot->assertThat(slot.recipe().getName()).isEqualTo("Nowy ryż"));
+        assertThat(support.batches(p.plan()).get(0).portions()).isEqualTo(4);
+    }
+
+    @Test void automaticSwapUsesAnAvailableLibraryRecipeWithoutChargingAi() {
+        var p=generate(cycle.create(email,new Start(settings(1),List.of(),Set.of())).view(),0);
+        var saved=recipes.saveRecipe(recipe("Alternatywa "+UUID.randomUUID(),150),email);
+        var original=recipes.getRecipeById(saved.getId());
+        var preview=revisions.replacementPreview(email,p.id(),new BatchChange(p.version(),UUID.randomUUID(),"RECIPE",p.plan().slots().get(0).id(),null,null,null,false,false,null));
+        assertThat(preview.after().slots().get(0).recipe().getName()).isEqualTo(original.getName());
+        assertThat(preview.after().slots().get(0).recipe().getId()).isNull();
+        assertThat(users.findByEmail(email).orElseThrow().getDailyRecipeCount()).isEqualTo(1);
+        verify(gemini,times(1)).generateRecipes(any(),any());
+        assertThat(recipes.getRecipeById(saved.getId())).isEqualTo(original);
+    }
+
+    @Test void invalidAiSwapsRefundTheReservationAndPreserveThePlan() {
+        var s=settings(1);
+        var p=generate(cycle.create(email,new Start(s,List.of(new ExceptionDay(s.startDate(),MealType.LUNCH,false,15)),Set.of())).view(),0);
+        var tooSlow=recipe("Za długi przepis",150);tooSlow.setTimeToPrepare("30 min");
+        for(var invalid:List.of(p.plan().slots().get(0).recipe(),tooSlow)) {
+            when(gemini.generateRecipes(any(),any())).thenReturn(json.writeValueAsString(invalid));
+            var input=new BatchChange(p.version(),UUID.randomUUID(),"RECIPE",p.plan().slots().get(0).id(),null,null,null,false,false,null);
+            assertThatThrownBy(()->revisions.replacementPreview(email,p.id(),input)).isInstanceOf(RuntimeException.class);
+            assertThat(plans.get(email,p.id())).isEqualTo(p);
+            assertThat(users.findByEmail(email).orElseThrow().getDailyRecipeCount()).isEqualTo(1);
+        }
+    }
+
+    @Test void resumingAfterRestoringTheOriginalCookingDoesNotOverwriteTheOtherDay() {
+        var s=settings(2);
+        var p=generate(cycle.create(email,new Start(s,List.of(new ExceptionDay(s.startDate(),MealType.LUNCH,false,null,true)),Set.of())).view(),0);
+        var remaining=p.plan().slots().get(1).recipe();var id=p.plan().slots().get(0).id();
+        p=change(p,new BatchChange(p.version(),UUID.randomUUID(),"SKIP",id,null,null,null,false,false,null));
+        p=plans.change(email,p.id(),id,new Change(p.version(),Action.RESTORE,null));
+        var job=jobs.start(email,p.id(),new Generate(p.version(),UUID.randomUUID()));
+        assertThat(job.total()).isEqualTo(1);
+        new MealPlanJobWorker(jobs,jobRepository,plans,generation).execute(jobs.claim(job.id()));
+        p=plans.get(email,p.id());
+        assertThat(jobs.latest(email,p.id()).status()).isEqualTo("COMPLETED");
+        assertThat(p.plan().slots().get(0).recipe()).isNotNull();
+        assertThat(p.plan().slots().get(1).recipe()).isEqualTo(remaining);
     }
 
 }

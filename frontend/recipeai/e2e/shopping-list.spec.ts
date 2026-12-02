@@ -8,14 +8,16 @@ test("user can add, check, and clear shopping list items", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Shopping List" }),
   ).toBeVisible();
-  await expect(page.getByText("Tomatoes - 3 pcs")).toBeVisible();
+  await expect(page.getByText("Tomatoes")).toBeVisible();
 
+  await page.getByRole("button",{name:"＋ Add",exact:true}).click();
   await page.getByPlaceholder("e.g. Tomatoes").fill("Basil");
-  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("dialog",{name:"Additional product"}).getByRole("button", { name: "Add",exact:true }).click();
 
   await expect(page.getByText("Basil")).toBeVisible();
   await expect(page.getByText("2 left")).toBeVisible();
 
+  await page.getByRole("button",{name:"Manual list options",exact:true}).click();
   await page.getByLabel("Check all items").check();
   await expect(page.getByText("0 left")).toBeVisible();
   await expect(page.getByText("2 completed")).toBeVisible();
@@ -28,7 +30,7 @@ test("user can import checked shopping items into the fridge after review", asyn
   await mockShoppingListApi(page);
   await page.goto("/ShoppingList");
 
-  await page.getByLabel("Mark Tomatoes as bought").check();
+  await page.getByLabel("Mark Tomatoes as bought").click();
   await page.getByRole("button", { name: "Finish shopping" }).click();
 
   await expect(

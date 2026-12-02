@@ -8,10 +8,9 @@ test('disabled promotions are hidden for a regular user while practical planning
   await expect(page.getByRole('heading', { name: 'Shopping List', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Load offers', exact: true })).toHaveCount(0);
   await page.goto('/MealPlanner?new=1');
-  await page.getByText('Customize', { exact: true }).click();
-  await expect(page.getByLabel('Planning style')).toHaveValue('PRACTICAL');
-  await expect(page.getByRole('option', { name: 'Plan from promotions', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Plan the week', exact: true })).toBeEnabled();
+  await expect(page.getByRole('heading', { name: 'Current promotions' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /Use offer:/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Plan without promotions', exact: true })).toBeEnabled();
 });
 
 test('admin can disable user access and retain the importer', async ({ page }) => {
@@ -34,5 +33,6 @@ test('admin can disable user access and retain the importer', async ({ page }) =
   await expect(toggle).not.toBeChecked();
   await page.screenshot({ path: '/tmp/recipeai-admin-offers-access.png' });
   await page.goto('/ShoppingList');
+  await page.getByRole('button', { name: 'Promotions', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Load offers', exact: true })).toBeEnabled();
 });

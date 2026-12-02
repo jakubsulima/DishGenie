@@ -22,10 +22,17 @@ export default function MealPlanPricing({ plan, disabled, auto = false, compact 
   const [error, setError] = useState("");
   const [expired, setExpired] = useState(false);
   const request = useRef(0);
+  const comparedPlan = useRef<{ id: string; version: number } | null>(null);
+  const latestPlan = useRef(plan);
+  latestPlan.current = plan;
+  const planId = plan.id;
+  const planVersion = plan.version;
+  const selectedBasket = plan.plan.shopping?.basketOption;
   const locked = disabled || loading;
   const validQuote = quote && quote.planId === plan.id && quote.planVersion === plan.version
     && quote.shoppingDate === shoppingDate && !expired && Date.parse(quote.expiresAt) > Date.now() ? quote : null;
   const summaryBasket = validQuote?.baskets.find(b => b.option === plan.plan.shopping?.basketOption) ?? validQuote?.baskets[0];
+  const needsQuantityReview = validQuote?.baskets.some(b => b.items.some(item => item.missingReason === "CHECK_QUANTITY"));
   const money = (value: number) => new Intl.NumberFormat(locale, { style: "currency", currency: "PLN" }).format(value);
   const label = (store: string) => store === "LIDL" ? "Lidl" : store === "BIEDRONKA" ? "Biedronka" : t("Both stores");
 
@@ -38,20 +45,30 @@ export default function MealPlanPricing({ plan, disabled, auto = false, compact 
   }, [quote]);
 
   useEffect(() => {
-    if (!auto || disabled) return;
+    const snapshot = latestPlan.current;
+    const needsRefresh = comparedPlan.current?.id === planId
+      ? comparedPlan.current.version !== planVersion : Boolean(selectedBasket);
+    if ((!auto && !needsRefresh) || disabled) return;
     if (!validDate) { request.current++; setLoading(false); setError(""); setQuote(null); return; }
     let ignore = false;
     const token = ++request.current;
     setLoading(true); setError(""); setQuote(null); setExpired(false);
-    quoteMealPlan(plan, shoppingDate, loyaltyStores).then(result => { if (!ignore && token === request.current) { setQuote(result); captureEvent("meal_plan_quote_created", { planId: plan.id, planVersion: result.planVersion, basketCount: result.baskets.length }); } })
-      .catch(() => { if (!ignore && token === request.current) setError(t("Could not price this plan. Refresh the plan and check the shopping date.")); })
+    quoteMealPlan(snapshot, shoppingDate, loyaltyStores).then(result => { if (!ignore && token === request.current) {
+      comparedPlan.current = { id: planId, version: planVersion };
+      setQuote(result); captureEvent("meal_plan_quote_created", { planId, planVersion: result.planVersion, basketCount: result.baskets.length });
+    } })
+      .catch(() => { if (!ignore && token === request.current) {
+        comparedPlan.current = { id: planId, version: planVersion };
+        setError(t("Could not price this plan. Refresh the plan and check the shopping date."));
+      } })
       .finally(() => { if (!ignore && token === request.current) setLoading(false); });
     return () => { ignore = true; };
-  }, [auto, disabled, plan, shoppingDate, validDate, loyaltyStores, t]);
+  }, [auto, disabled, planId, planVersion, selectedBasket, shoppingDate, validDate, loyaltyStores, t]);
 
   const calculate = async () => {
     if (locked || !validDate) return;
     const token = ++request.current;
+    comparedPlan.current = { id: plan.id, version: plan.version };
     setLoading(true); setError(""); setQuote(null); setExpired(false);
     try {
       const result = await quoteMealPlan(plan, shoppingDate, loyaltyStores);
@@ -67,11 +84,11 @@ export default function MealPlanPricing({ plan, disabled, auto = false, compact 
         <p className="font-semibold">{label(summaryBasket.option)} · {summaryBasket.pricedItems === 0 && summaryBasket.missingItems > 0
           ? t("No verified prices") : `${t("Priced items")}: ${money(summaryBasket.knownTotal)}`} · {t("{count} without a price", { count: summaryBasket.missingItems })}</p>
         {summaryBasket.missingItems > 0 && <p className="mt-1 text-primary/70">{t("This is the priced subtotal, not the full shopping cost.")}</p>}
-      </> : !error && !expired && <p>{t("Prices are not available yet.")}</p>}
+      </> : null}
       {error && <p role="alert" className="text-red-700">{error}</p>}
       {expired && <p className="text-amber-900">{t("This quote has expired. Compare prices again before shopping.")}</p>}
     </div>}
-    <PlannerDisclosure title={t("Compare shopping costs")} defaultOpen={!compact}>
+    <PlannerDisclosure title={t("Prices")} defaultOpen={!compact}>
     <p className="mt-2 text-sm text-primary/70">{t("We count whole packages using available store prices and your prices. Loose produce is estimated by weight. Travel costs are excluded.")}</p>
     <p className="mt-2 text-sm text-primary/70">{t("Store prices and your own prices are shown separately. Missing prices are excluded from the total.")}</p>
     <StorePriceSources />
@@ -89,15 +106,21 @@ export default function MealPlanPricing({ plan, disabled, auto = false, compact 
           }} />{store === "LIDL" ? t("I have Lidl Plus") : t("I have Moja Biedronka")}
         </label>)}
       </fieldset>
-      <p className="text-sm">{t("A loyalty card does not activate coupons. Confirm each required coupon separately.")}</p>
+      <p className="text-sm">{t("Activate required coupons in the store app.")}</p>
       <div className="flex flex-wrap gap-3"><button type="submit" disabled={locked || !validDate} className="rounded-lg border border-primary/20 px-5 py-3 font-semibold disabled:opacity-40">{loading ? t("Checking prices...") : t("Compare prices")}</button>
         </div>
     </form>
     {!compact && error && <p role="alert" className="mt-4 text-red-700">{error}</p>}
     {!compact && expired && <p role="status" className="mt-4 text-amber-900">{t("This quote has expired. Compare prices again before shopping.")}</p>}
     {validQuote && <>
+      {needsQuantityReview && <div role="status" className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+        <p>{t("Some prices are blocked by uncertain quantities. Check fridge amounts and units, then compare prices again.")}</p>
+        <a className="mt-2 inline-flex min-h-11 items-center font-semibold underline" href="/Fridge">{t("Check fridge quantities")}</a>
+      </div>}
       {validQuote.sources && validQuote.sources.length > 0 && <div className="mt-4 space-y-1 text-sm text-primary/70">{validQuote.sources.map(source => <p key={source.store}>
         {label(source.store)}: {t(source.status === "FEATURE_DISABLED" ? "Store promotions are currently available to administrators only."
+          : source.status === "LIVE_LEAFLET_AUTOMATIC" ? "Prices taken from Lidl leaflet offers with clear prices, dates and terms."
+          : source.status === "LIVE_LEAFLET_NO_SUPPORTED_PRICES" ? "No supported current prices were found. You can add your own prices."
           : source.status === "LIVE_LEAFLET_REVIEWED" ? "Prices imported from the complete Lidl leaflet; only reviewed meal ingredients are used."
           : source.status === "LIVE_LEAFLET_FETCH_FAILED" || source.status === "LIVE_LEAFLET_REVIEW_REQUIRED" ? "The leaflet could not be refreshed or needs review. Available saved prices are shown."
           : source.status === "LIVE_LEAFLET_EXPIRED" ? "The reviewed leaflet has expired. You can add your own prices."
@@ -106,15 +129,15 @@ export default function MealPlanPricing({ plan, disabled, auto = false, compact 
           : source.status === "SOURCE_NOT_CONNECTED" || source.status === "LIVE_NOT_FETCHED" ? "No connected store prices. You can add your own prices."
           : source.status === "LIVE_NO_SUPPORTED_PRICES" ? "No supported current prices were found. You can add your own prices."
           : "Saved store prices are available.")}
-        {source.fetchedAt && ` · ${new Date(source.fetchedAt).toLocaleString(locale)}`}
+
       </p>)}</div>}
       <p className="mt-5 text-sm text-primary/60">{t("Calculated")}: {new Date(validQuote.calculatedAt).toLocaleString(locale)} · {validQuote.budget == null ? t("No budget preference") : `${t("Budget")}: ${money(validQuote.budget)}`}</p>
       <div className={`mt-4 grid gap-4 ${validQuote.baskets.length === 1 ? "" : validQuote.baskets.length === 2 ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}>{validQuote.baskets.map(basket => <article key={basket.option} className="min-w-0 rounded-2xl border border-primary/15 p-4">
         <h3 className="text-lg font-bold">{label(basket.option)}</h3>
-        {onSelected && (plan.plan.shopping || plan.plan.schemaVersion >= 4) && <button className="mt-3 rounded-full border border-primary/20 px-3 py-2 text-sm disabled:opacity-40" disabled={locked} onClick={() => {
+        {onSelected && (plan.plan.shopping || plan.plan.schemaVersion >= 4) && <button aria-pressed={plan.plan.shopping?.basketOption === basket.option} className="mt-3 rounded-full border border-primary/20 px-3 py-2 text-sm disabled:opacity-40" disabled={locked} onClick={() => {
           setLoading(true); void selectPlanBasket(plan, basket.option, shoppingDate, loyaltyStores).then(onSelected)
             .catch(() => setError(t("Could not price this plan. Refresh the plan and check the shopping date."))).finally(() => setLoading(false));
-        }}>{t("Use this basket for shopping")}</button>}
+        }}>{t(plan.plan.shopping?.basketOption === basket.option ? "Selected shopping basket" : "Use this basket for shopping")}</button>}
         <p className="mt-2 text-2xl font-bold">{basket.pricedItems === 0 && basket.missingItems > 0 ? t("No verified prices") : money(basket.knownTotal)}</p>
         <p className="mt-1 text-sm">{t("{priced} priced, {missing} missing", { priced: basket.pricedItems, missing: basket.missingItems })}</p>
         <p className={`mt-3 font-semibold ${basket.budgetStatus === "WITHIN_BUDGET" ? "text-green-800" : "text-amber-900"}`}>

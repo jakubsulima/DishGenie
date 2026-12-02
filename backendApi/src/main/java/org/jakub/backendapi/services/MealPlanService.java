@@ -1,6 +1,7 @@
 package org.jakub.backendapi.services;
 
 import org.jakub.backendapi.dto.MealPlanDto.*;
+import static org.jakub.backendapi.dto.MealPlanDto.SIMPLE_PLAN_SCHEMA;
 import org.jakub.backendapi.dto.RecipeDto;
 import org.jakub.backendapi.entities.MealPlan;
 import org.jakub.backendapi.exceptions.AppException;
@@ -15,6 +16,7 @@ import java.util.*;
 @Service
 public class MealPlanService {
     private final MealPlanRepository plans;
+    private final MealPlanGenerationRepository jobs;
     private final UserRepository users;
     private final FridgeIngredientRepository fridge;
     private final PlanIngredientAggregationService aggregation;
@@ -22,9 +24,9 @@ public class MealPlanService {
     private final ShoppingPreferencesService preferences;
     private final OfferFeatureService offerFeature;
 
-    public MealPlanService(MealPlanRepository plans, UserRepository users, FridgeIngredientRepository fridge,
+    public MealPlanService(MealPlanRepository plans, MealPlanGenerationRepository jobs, UserRepository users, FridgeIngredientRepository fridge,
                            PlanIngredientAggregationService aggregation, ObjectMapper json, ShoppingPreferencesService preferences, OfferFeatureService offerFeature) {
-        this.plans = plans; this.users = users; this.fridge = fridge;
+        this.plans = plans; this.jobs = jobs; this.users = users; this.fridge = fridge;
         this.preferences = preferences; this.aggregation = aggregation; this.json = json;
         this.offerFeature = offerFeature;
     }
@@ -69,7 +71,7 @@ public class MealPlanService {
                 org.springframework.data.domain.PageRequest.of(page, 20)).stream().map(plan -> {
             Document d = read(plan);
             return new Summary(plan.getId(), plan.getVersion(), d.settings().startDate(), d.settings().dayCount(),
-                    d.status(), (int) d.slots().stream().filter(s -> s.recipe() != null && !s.skipped()).count(), d.slots().size());
+                    d.status(), (int) d.slots().stream().filter(s -> s.recipe() != null && !s.skipped()).count(), d.slots().size(), d.schemaVersion());
         }).toList();
     }
 
@@ -103,6 +105,7 @@ public class MealPlanService {
         checkVersion(plan, input.version());
         Document d = read(plan);
         assertIdle(d);
+        assertSimpleGenerationIdle(id, d);
         Slot target = slot(d, slotId);
         if (input.action() != Action.LOCK && input.action() != Action.UNLOCK && d.cycle() != null && d.cycle().batches().stream().anyMatch(b -> b.allocations().stream().anyMatch(a -> a.slotId().equals(slotId) && !a.status().equals("SKIPPED"))))
             throw conflict("Use the cooking batch preview to change this meal.");
@@ -158,7 +161,7 @@ public class MealPlanService {
                 recipe, requestId, GenerationStatus.COMPLETED, target.generationStartedAt());
         var completedSlots = replace(d.slots(), done);
         var cycle = d.cycle();
-        if (cycle != null && cycle.exceptions().stream().anyMatch(e -> e.date().equals(target.date()) && e.mealType() == target.mealType() && e.cookForNext() && !e.skipped())) {
+        if (cycle != null && cycle.cooksForNext(target)) {
             var next = d.slots().stream().filter(s -> s.mealType() == target.mealType() && s.date().isAfter(target.date()) && !s.skipped())
                 .min(Comparator.comparing(Slot::date)).orElseThrow(() -> conflict("No later meal is available for these portions."));
             if (next.recipe() != null || next.locked()) throw conflict("The meal for tomorrow is occupied.");
@@ -169,7 +172,8 @@ public class MealPlanService {
             cycle = new org.jakub.backendapi.dto.WeekCycleDto.Cycle(cycle.exceptions(), cycle.priorityFridgeIds(), batches, cycle.inventoryReview());
             completedSlots = replace(completedSlots, new Slot(next.id(), next.date(), next.mealType(), next.servings(), false, false, recipe, null, null, null));
         }
-        var nextDocument = new Document(d.schemaVersion(), d.settings(), Status.DRAFT, completedSlots, null, cycle);
+        var nextDocument = new Document(d.schemaVersion(), d.settings(), Status.DRAFT, completedSlots,
+                d.schemaVersion() == SIMPLE_PLAN_SCHEMA ? d.shopping() : null, cycle);
         return save(plan, new Document(d.schemaVersion(), d.settings(), Status.DRAFT, completedSlots, synchronizedShopping(plan, nextDocument, completedSlots), cycle));
     }
 
@@ -276,8 +280,11 @@ public class MealPlanService {
         checkVersion(plan, input.version());
         Document d = read(plan);
         assertIdle(d);
-        Shopping shopping = d.shopping();
-        if (shopping == null || shopping.items().stream().noneMatch(i -> i.key().equals(input.key()))) throw notFound();
+        assertSimpleGenerationIdle(id, d);
+        boolean simple = d.schemaVersion() == SIMPLE_PLAN_SCHEMA;
+        Shopping shopping = simple ? aggregation.retainChecks(aggregate(plan, d, d.slots()), d.shopping()) : d.shopping();
+        if (shopping == null || shopping.items().stream().noneMatch(i -> i.key().equals(input.key())
+                && (!simple || i.needsReview() || i.amount() == null || i.amount() > 0))) throw notFound();
         Set<String> checked = new HashSet<>(shopping.checkedKeys());
         if (input.checked()) checked.add(input.key()); else checked.remove(input.key());
         return save(plan, new Document(d.schemaVersion(), d.settings(), d.status(), d.slots(),
@@ -308,6 +315,10 @@ public class MealPlanService {
     }
     private void assertIdle(Document d) {
         if (d.slots().stream().anyMatch(this::isRunning)) throw conflict("Wait for the current meal to finish generating.");
+    }
+    void assertSimpleGenerationIdle(UUID id, Document document) {
+        if (document.schemaVersion() == SIMPLE_PLAN_SCHEMA && jobs.existsByPlanIdAndStatusIn(id, List.of("QUEUED", "RUNNING")))
+            throw conflict("Wait for meal planning to finish before changing this plan.");
     }
     private boolean isRunning(Slot slot) {
         return slot.generationStatus() == GenerationStatus.RUNNING && slot.generationStartedAt() != null

@@ -56,6 +56,7 @@ vi.mock("../src/lib/shoppingList", () => ({
 }));
 
 vi.mock("../src/lib/weekCycle", () => ({listTrips: vi.fn().mockResolvedValue([])}));
+vi.mock("../src/lib/mealPlans", async original => ({...await original<typeof import('../src/lib/mealPlans')>(), listMealPlans: vi.fn().mockResolvedValue([])}));
 
 describe("ShoppingList fridge import", () => {
   beforeEach(() => {
@@ -89,11 +90,7 @@ describe("ShoppingList fridge import", () => {
 
     const finishButton = await screen.findByRole("button", { name: "Finish shopping" });
     await waitFor(() => expect(fetchShoppingList).toHaveBeenCalledTimes(1));
-    expect(
-      screen.getByText(
-        "Check off products as you shop, then use Finish shopping to add them to your fridge.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("group",{name:"Shopping actions"})).toBeVisible();
     expect(applyFridgeOperation).not.toHaveBeenCalled();
 
     fireEvent.click(finishButton);

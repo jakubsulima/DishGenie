@@ -108,6 +108,85 @@ class PlanIngredientAggregationServiceTest {
         assertThat(result.items().get(0).needsReview()).isTrue();
     }
 
+    @Test
+    void combinesReviewedTranslationsAndAllocatesTheirSharedStockOnlyOnce() {
+        var english = slot(day, 8, "g", 2);
+        english.recipe().setIngredients(List.of(new RecipeIngredientDto("Salt", 8, "g")));
+        var polish = slot(day.plusDays(1), 4, "g", 2);
+        polish.recipe().setIngredients(List.of(new RecipeIngredientDto("sól", 4, "g")));
+        var salt = stock(5d, Unit.GRAMS, null); salt.setName("sól");
+        var result = service.aggregate(List.of(english, polish), List.of(salt), "pl");
+        assertThat(result.items()).hasSize(1);
+        var row = result.items().get(0);
+        assertThat(row.name()).isEqualTo("sól");
+        assertThat(row.amount()).isEqualTo(7d);
+        assertThat(row.usedFromFridge()).isEqualTo(5d);
+        assertThat(row.slotIds()).containsExactly(english.id(), polish.id());
+        assertThat(salt.getAmount()).isEqualTo(5d);
+    }
+
+    @Test
+    void equivalentCatalogEntriesWithDifferentIdsStillProduceOneRequirement() {
+        when(names.resolve("Salt", "pl")).thenReturn(new IngredientNormalizationService.Resolution(
+                IngredientNormalizationService.Status.EXACT_CANONICAL, new Ingredient(10L, "Salt", List.of()), "Salt", List.of()));
+        when(names.resolve("sól", "pl")).thenReturn(new IngredientNormalizationService.Resolution(
+                IngredientNormalizationService.Status.EXACT_CANONICAL, new Ingredient(11L, "sól", List.of()), "sól", List.of()));
+        var meal = slot(day, 1, "g", 2);
+        meal.recipe().setLocale(org.jakub.backendapi.entities.Enums.ContentLocale.pl);
+        meal.recipe().setIngredients(List.of(new RecipeIngredientDto("Salt", 2, "g"), new RecipeIngredientDto("sól", 3, "g")));
+        var result = service.aggregate(List.of(meal), List.of(), "pl");
+        assertThat(result.items()).hasSize(1);
+        assertThat(result.items().get(0).amount()).isEqualTo(5d);
+    }
+
+    @Test
+    void keepsOriginalRequirementKeyForAnUnchangedSingleIngredient() {
+        var meal = slot(day, 1, "g", 2);
+        meal.recipe().setIngredients(List.of(new RecipeIngredientDto("Salt", 2, "g")));
+        var result = service.aggregate(List.of(meal), List.of(), "pl");
+        var oldKey = UUID.nameUUIDFromBytes("name:salt|MASS|2.0|false".getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        assertThat(result.items().get(0).key()).isEqualTo(oldKey);
+    }
+
+    @Test
+    void preservesOilTypesGarlicFormsAndIncompatibleDimensions() {
+        var meal = slot(day, 1, "g", 2);
+        meal.recipe().setIngredients(List.of(new RecipeIngredientDto("olive oil", 10, "ml"),
+                new RecipeIngredientDto("oliwa", 20, "ml"), new RecipeIngredientDto("oil", 10, "ml"),
+                new RecipeIngredientDto("oliwa z oliwek", 10, "g"), new RecipeIngredientDto("garlic clove", 2, "pcs"),
+                new RecipeIngredientDto("czosnek", 1, "pcs"), new RecipeIngredientDto("dried basil", 2, "g"),
+                new RecipeIngredientDto("Fresh basil leaves", 3, "g")));
+        var result = service.aggregate(List.of(meal), List.of(), "pl");
+        assertThat(result.items()).hasSize(7);
+        assertThat(result.items().stream().filter(i -> i.name().equals("oliwa z oliwek") && i.unit().equals("ml")).findFirst().orElseThrow().amount()).isEqualTo(30d);
+    }
+
+    @Test
+    void ambiguousCatalogNamesNeverMergeOrConsumeMatchingStock() {
+        when(names.resolve("Salt", "pl")).thenReturn(new IngredientNormalizationService.Resolution(
+                IngredientNormalizationService.Status.AMBIGUOUS, null, "Salt", List.of()));
+        var meal = slot(day, 1, "g", 2);
+        meal.recipe().setLocale(org.jakub.backendapi.entities.Enums.ContentLocale.pl);
+        meal.recipe().setIngredients(List.of(new RecipeIngredientDto("Salt", 2, "g"), new RecipeIngredientDto("Salt", 3, "g")));
+        var salt = stock(50d, Unit.GRAMS, null); salt.setName("Salt");
+        var result = service.aggregate(List.of(meal), List.of(salt), "pl");
+        assertThat(result.items()).hasSize(2).allSatisfy(row -> {
+            assertThat(row.needsReview()).isTrue();
+            assertThat(row.usedFromFridge()).isZero();
+        });
+    }
+
+    @Test
+    void anUnknownAmountKeepsEquivalentMeasuredRequirementsTogetherForReview() {
+        var meal = slot(day, 1, "g", 2);
+        meal.recipe().setIngredients(List.of(new RecipeIngredientDto("fresh basil leaves", 0, "g"),
+                new RecipeIngredientDto("świeża bazylia", 15, "g")));
+        var result = service.aggregate(List.of(meal), List.of(), "pl");
+        assertThat(result.items()).hasSize(1);
+        assertThat(result.items().get(0).amount()).isNull();
+        assertThat(result.items().get(0).needsReview()).isTrue();
+    }
+
     private Slot slot(LocalDate date, double amount, String unit, int servings) {
         var recipe = new RecipeDto(null, "Ryż", List.of(new RecipeIngredientDto("ryż", amount, unit)),
                 List.of("Ugotuj"), "", "20 min", 2);

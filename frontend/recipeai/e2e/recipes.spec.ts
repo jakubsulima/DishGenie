@@ -32,10 +32,16 @@ test("guest is prompted to log in before generating a shopping list from a publi
   ).toBeVisible();
 });
 
-test("authenticated user can generate a shopping list from a recipe", async ({
+test("recipe ingredients open the manual list even with a current meal plan", async ({
   page,
 }) => {
   await mockAuthenticatedRecipesApi(page);
+  const today = new Date().toLocaleDateString("en-CA");
+  await page.route("**/v3/meal-plans", route => route.fulfill({ json: [{
+    id: "current-plan", schemaVersion: 5, startDate: today, dayCount: 7,
+    status: "DRAFT", plannedSlots: 7, totalSlots: 7, version: 1,
+  }] }));
+  await page.route("**/v4/shopping-trips", route => route.fulfill({ json: [] }));
   await page.goto("/Recipe/101");
 
   const previewRequest = page.waitForRequest(
@@ -50,11 +56,14 @@ test("authenticated user can generate a shopping list from a recipe", async ({
     excludeStaples: false,
   });
 
-  await expect(page).toHaveURL(/\/ShoppingList$/);
+  await expect(page).toHaveURL(/\/ShoppingList\?manual=1$/);
   await expect(
     page.getByRole("heading", { name: "Shopping List" }),
   ).toBeVisible();
-  await expect(page.getByText("Pasta - 180 g")).toBeVisible();
+  const pasta = page.getByRole("listitem").filter({
+    has: page.getByRole("checkbox", { name: "Mark Pasta as bought" }),
+  });
+  await expect(pasta.getByText("180 g", { exact: true })).toBeVisible();
 });
 
 test("authenticated user can mark a recipe cooked and update matching fridge items", async ({

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import PlannerDisclosure from "./PlannerDisclosure";
+import OfferTerms from "./OfferTerms";
 import StorePriceSources from "./StorePriceSources";
 import { useLanguage } from "../context/languageContext";
 import { getPlanningOffers, type MealPlan } from "../lib/mealPlans";
@@ -31,7 +32,7 @@ export default function MealPlanOffers({ plan, disabled, onReplan }: { plan: Mea
   return <section className="py-3" aria-label={t("Offers for this plan")}>
     <h2 className="text-xl font-bold">{t("Offers for this plan")}</h2>
     <p className="mt-2 text-sm">{t("Offers match your stores, shopping date and dietary preferences.")}</p>
-    <p className="mt-2 text-sm text-primary/70">{t("The catalog is partial. New meals must have prices for at least half their shopping ingredients. Remaining prices are shown as missing.")}</p>
+    <p className="mt-2 text-sm text-primary/70">{t(plan.plan.schemaVersion >= 4 ? "The catalog can be partial. Missing prices do not block planning." : "The catalog is partial. New meals must have prices for at least half their shopping ingredients. Remaining prices are shown as missing.")}</p>
     <StorePriceSources />
     {state === "loading" && <p role="status" className="mt-3">{t("Finding usable priced products...")}</p>}
     {state === "error" && <p role="alert" className="mt-3">{t("Could not check offers. Refresh the plan before planning.")}</p>}
@@ -41,7 +42,7 @@ export default function MealPlanOffers({ plan, disabled, onReplan }: { plan: Mea
         <p className="font-semibold">{o.details.productName}</p>
         <p>{o.details.store === "LIDL" ? "Lidl" : "Biedronka"} · {o.details.packageAmount} {o.details.unit} · {o.details.packagePrice != null ? money(o.details.packagePrice) : `${money(o.details.bundlePrice!)} / ${o.details.bundleSize} × ${t("package")}`}</p>
         <a className="underline" href={o.details.sourceUrl} target="_blank" rel="noopener noreferrer">{t("Offer source")}</a>
-        <PlannerDisclosure className="mt-1" title={t("Offer conditions")}><p className="px-2 pb-2">{o.details.conditions}</p></PlannerDisclosure>
+        <p>{o.details.validFrom} – {o.details.validTo}</p><PlannerDisclosure className="mt-1" title={t("Offer conditions")}><OfferTerms details={o.details}/></PlannerDisclosure>
       </li>)}</ul>
       <p className="mt-2 text-xs text-primary/70">{t("Package prices above keep the store's conditions. The final basket includes whole packages and promotion limits.")}</p>
     </PlannerDisclosure>}
