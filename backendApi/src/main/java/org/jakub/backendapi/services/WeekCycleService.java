@@ -32,8 +32,15 @@ public class WeekCycleService {
     }
     @Transactional
     public Started create(String email,Start input) {
+        return create(email, input, 4);
+    }
+    @Transactional
+    public Started createSimple(String email, Create settings) {
+        return create(email, new Start(settings, List.of(), Set.of()), MealPlanDto.SIMPLE_PLAN_SCHEMA);
+    }
+    private Started create(String email, Start input, int schema) {
         var owner=s.owner(email); UUID id=input.settings().requestId();
-        return s.once(owner,id,"week",input,Started.class,()->{
+        return s.once(owner,id,schema == 4 ? "week" : "simple-week",input,Started.class,()->{
             if(s.repository.existsById(id))throw conflict("This intent ID already belongs to a saved plan. Open that plan.");
             var stock=s.fridge.findByUser_Id(owner.getId());
             if(!stock.stream().map(FridgeIngredient::getId).toList().containsAll(input.priorityFridgeIds())) throw error("Fridge item unavailable",HttpStatus.NOT_FOUND);
@@ -55,13 +62,26 @@ public class WeekCycleService {
                     .orElseThrow(()->error("Choose a later meal for the extra portions",HttpStatus.BAD_REQUEST));
                 if(!batchSlots.add(source.id())||!batchSlots.add(target.id())) throw error("Cooking allocations overlap",HttpStatus.BAD_REQUEST);
             }
-            var next=new Document(4,d.settings(),Status.DRAFT,slots,null,new Cycle(input.exceptions(),input.priorityFridgeIds(),List.of(),false));
+            var next=new Document(schema,d.settings(),Status.DRAFT,slots,null,new Cycle(input.exceptions(),input.priorityFridgeIds(),List.of(),false));
             return new Started(s.save(p,next),UUID.nameUUIDFromBytes(("week-start:"+id).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         });
     }
     @Transactional(readOnly=true)
     public Shopping previewShopping(String email,UUID id) {
         var p=s.repository.findByIdAndUserEmail(id,email).orElseThrow(()->error("Plan unavailable",HttpStatus.NOT_FOUND));return s.shopping(p,s.read(p));
+    }
+    @Transactional
+    public View editSimple(String email, UUID id, BatchChange input) {
+        var owner = s.owner(email);
+        return s.once(owner, input.requestId(), "simple-meal:" + id, input, View.class, () -> {
+            var plan = s.owned(email, id);
+            s.version(plan.getVersion(), input.version());
+            var document = s.read(plan);
+            s.idle(document);
+            if (document.schemaVersion() != MealPlanDto.SIMPLE_PLAN_SCHEMA) throw conflict("Open this meal in the original planner.");
+            plans.assertSimpleGenerationIdle(id, document);
+            return s.save(plan, simpleMeal(email, document, input));
+        });
     }
     public int maxMinutes(Document d,Slot slot) {
         return s.cycle(d).exceptions().stream().filter(e->e.date().equals(slot.date())&&e.mealType()==slot.mealType()&&e.maxMinutes()!=null)
@@ -90,7 +110,10 @@ public class WeekCycleService {
     public View apply(String email,UUID id,Apply input) {
         var owner=s.owner(email);
         return s.once(owner,input.requestId(),"change-apply:"+id,input,View.class,()->{
-            var p=s.owned(email,id);s.version(p.getVersion(),input.version());s.idle(s.read(p));
+            var p=s.owned(email,id);s.version(p.getVersion(),input.version());
+            var document=s.read(p);
+            s.idle(document);
+            plans.assertSimpleGenerationIdle(id, document);
             var stored=s.requests.findById(input.previewId()).orElseThrow(()->error("Preview unavailable",HttpStatus.NOT_FOUND));
             if(!stored.getUser().getId().equals(owner.getId()) || !stored.getInput().startsWith("change-preview:"+id+":")) throw error("Preview unavailable",HttpStatus.NOT_FOUND);
             var preview=s.json.readValue(stored.getResult(),ChangePreview.class);
@@ -104,9 +127,21 @@ public class WeekCycleService {
         });
     }
     private Document change(String email,MealPlan p,Document d,BatchChange in) {
+        if (d.schemaVersion() == MealPlanDto.SIMPLE_PLAN_SCHEMA) return simpleMeal(email, d, in);
         if((in.action().equals("MOVE")||in.action().equals("SHARE"))&&in.targetSlotId()==null)throw error("Choose a target meal",HttpStatus.BAD_REQUEST);
-        Slot source=s.slot(d,in.slotId());if(source.locked()) throw conflict("Unlock this meal first.");
+        Slot source=s.slot(d,in.slotId());
+        // Replanning protection must not block storage or release after cooking.
+        boolean cookedPortionAction=(in.action().equals("STORE")||in.action().equals("RELEASE"))
+            &&source.recipe()!=null&&!source.skipped()&&s.forSlot(d,source.id()).status().equals("COOKED");
+        if(source.locked()&&!cookedPortionAction) throw conflict("Unlock this meal first.");
         var batches=new ArrayList<>(s.batches(d));var slots=new ArrayList<>(d.slots());
+        if(source.recipe()==null && !source.skipped()) {
+            if(in.action().equals("SKIP")) replace(slots,empty(source));
+            else if(in.action().equals("SERVINGS") && in.portions()!=null)
+                replace(slots,new Slot(source.id(),source.date(),source.mealType(),in.portions(),false,false,null,null,null,null));
+            else throw conflict("Choose a planned meal.");
+            return s.withBatches(d,slots,batches,s.cycle(d).inventoryReview());
+        }
         if(source.recipe()==null || source.skipped()) throw conflict("Choose a planned meal.");
         Batch b=s.forSlot(d,source.id());
         if(in.action().equals("MOVE")) {
@@ -163,6 +198,28 @@ public class WeekCycleService {
         }
         return s.withBatches(d,slots,batches,s.cycle(d).inventoryReview());
     }
+    private Document simpleMeal(String email, Document document, BatchChange input) {
+        var slot = s.slot(document, input.slotId());
+        Slot changed;
+        if ("SKIP".equals(input.action())) {
+            changed = new Slot(slot.id(), slot.date(), slot.mealType(), slot.servings(), false, true,
+                    slot.recipe(), slot.generationId(), slot.generationStatus(), slot.generationStartedAt());
+        } else if ("RECIPE".equals(input.action()) && input.recipe() != null && !slot.skipped()) {
+            var recipe = input.recipe();
+            if (slot.recipe() != null
+                    && !recipe.getIngredients().stream().map(RecipeIngredientDto::getName).toList().equals(slot.recipe().getIngredients().stream().map(RecipeIngredientDto::getName).toList())
+                    && recipe.getInstructions().equals(slot.recipe().getInstructions()))
+                throw error("Update preparation instructions after changing ingredients.", HttpStatus.BAD_REQUEST);
+            validation.validate(email, recipe, maxMinutes(document, slot), recipe.getLocale().name());
+            changed = new Slot(slot.id(), slot.date(), slot.mealType(), input.portions() == null ? slot.servings() : input.portions(),
+                    false, false, recipe, null, null, null);
+        } else {
+            throw error("Choose a meal edit or skip this meal.", HttpStatus.BAD_REQUEST);
+        }
+        var slots = new ArrayList<>(document.slots());
+        replace(slots, changed);
+        return document.withSlots(slots, Status.DRAFT, document.shopping());
+    }
     private void replace(List<Slot> slots,Slot next) { slots.replaceAll(old->old.id().equals(next.id())?next:old); }
     private Slot empty(Slot old) { return new Slot(old.id(),old.date(),old.mealType(),old.servings(),false,true,null,null,null,null); }
     @Transactional(readOnly=true)
@@ -180,7 +237,7 @@ public class WeekCycleService {
             for(var item:stock.stream().sorted(Comparator.comparing(FridgeIngredient::getExpirationDate,Comparator.nullsLast(Comparator.naturalOrder()))).toList()) {
                 var stockUnit=units.normalize(item.getUnit()==null?null:item.getUnit().name()).orElse(null);
                 if(item.getQuantityAccuracy()!=QuantityAccuracy.EXACT||item.getAmount()==null||!Double.isFinite(item.getAmount())||item.getAmount()<=0||!units.areCompatible(unit,stockUnit)
-                    ||item.getExpirationDate()!=null&&item.getExpirationDate().isBefore(b.cookingDate())||!same(ingredient.getName(),item.getName(),d.settings().locale())) continue;
+                    ||item.getExpirationDate()!=null&&item.getExpirationDate().isBefore(b.cookingDate())||!same(ingredient.getName(),item.getName(),b.recipe().getLocale()==null?d.settings().locale():b.recipe().getLocale().name())) continue;
                 double available=units.toBaseAmount(item.getAmount(),stockUnit)-used.getOrDefault(item.getId(),0d);double take=Math.min(remaining,Math.max(0,available));
                 if(take>1e-9) { used.merge(item.getId(),take,Double::sum);remaining-=take; }if(remaining<=1e-9) break;
             }
@@ -201,7 +258,8 @@ public class WeekCycleService {
     }
     private boolean same(String a,String b,String locale) {
         var x=names.resolve(a,locale);var y=names.resolve(b,locale);
-        return x.isResolved()&&y.isResolved()?x.ingredient().getId().equals(y.ingredient().getId()):names.canonicalName(a).equals(names.canonicalName(b));
+        if(x.status()==IngredientNormalizationService.Status.AMBIGUOUS||y.status()==IngredientNormalizationService.Status.AMBIGUOUS)return false;
+        return IngredientEquivalents.identity(a,x,names.canonicalName(a)).equals(IngredientEquivalents.identity(b,y,names.canonicalName(b)));
     }
     @Transactional
     public View cook(String email,UUID id,UUID batchId,Cook in) {

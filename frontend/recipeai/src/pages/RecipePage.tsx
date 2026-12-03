@@ -416,11 +416,17 @@ const parseGeneratedRecipeResponse = (
   }
 };
 
-const RecipePage = () => {
+export interface PlannerRecipeView {
+  /** Always use the plan snapshot; a catalog recipe may have changed or been deleted. */
+  recipe: RecipeData;
+  portions: number;
+}
+
+const RecipePage = ({ planner }: { planner?: PlannerRecipeView } = {}) => {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams();
-  const recipeId = params.id;
+  const recipeId = planner ? undefined : params.id;
   const {
     fridgeItems,
     getFridgeItemNames,
@@ -433,7 +439,8 @@ const RecipePage = () => {
   const routeState = location.state && typeof location.state === "object"
     ? (location.state as { search?: string; existingRecipe?: RecipeData; generationOptions?: RecipeGenerationOptions })
     : {};
-  const { search, existingRecipe, generationOptions } = routeState;
+  const { search, generationOptions } = planner ? {} : routeState;
+  const existingRecipe = planner?.recipe ?? routeState.existingRecipe;
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [recipeData, setRecipeData] = useState<RecipeData | null>(null);
   const [recipeOptions, setRecipeOptions] = useState<RecipeData[]>([]);
@@ -455,6 +462,7 @@ const RecipePage = () => {
   const [cookedNotice, setCookedNotice] = useState("");
 
   const currentRecipeIdentifierRef = useRef<string | null>(null);
+  const loadedSnapshot = useRef<{ recipe: RecipeData; portions?: number; locale: string } | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const applyGeneratedRecipeResponse = useCallback(
@@ -497,6 +505,7 @@ const RecipePage = () => {
   };
 
   useEffect(() => {
+    if (planner) return;
     const isPublicRecipeDetail = Boolean(recipeId);
     const seoTitle = isLoading
       ? locale === "pl" ? "Wczytywanie przepisu | Dish Genie" : "Loading recipe | Dish Genie"
@@ -521,7 +530,7 @@ const RecipePage = () => {
       canonicalPath: location.pathname,
       noindex: !isPublicRecipeDetail,
     });
-  }, [isLoading, locale, location.pathname, recipeData, recipeId]);
+  }, [isLoading, locale, location.pathname, recipeData, recipeId, planner]);
 
   useEffect(() => {
     if (recipeData && targetServings === null) {
@@ -532,6 +541,11 @@ const RecipePage = () => {
   useEffect(() => {
     const loadRecipe = async () => {
       if (existingRecipe) {
+        // Fridge refreshes must not reload an unchanged snapshot or reset its view.
+        if (loadedSnapshot.current?.recipe === existingRecipe
+          && loadedSnapshot.current.portions === planner?.portions
+          && loadedSnapshot.current.locale === locale) return;
+        loadedSnapshot.current = { recipe: existingRecipe, portions: planner?.portions, locale };
         const localizedExistingRecipe = {
           ...existingRecipe,
           locale: existingRecipe.locale ?? locale,
@@ -540,11 +554,13 @@ const RecipePage = () => {
         setSelectedRecipeIndex(0);
         setSaveStatus("idle");
         setRecipeData(localizedExistingRecipe);
-        setTargetServings(localizedExistingRecipe.servings ?? 2);
+        setTargetServings(planner?.portions ?? localizedExistingRecipe.servings ?? 2);
         setIsLoading(false);
         setError("");
         return;
       }
+
+      loadedSnapshot.current = null;
 
       if (recipeId) {
         if (currentRecipeIdentifierRef.current !== recipeId) {
@@ -675,6 +691,7 @@ const RecipePage = () => {
     search,
     fridgeLoading,
     existingRecipe,
+    planner?.portions,
     recipeId,
     applyGeneratedRecipeResponse,
     fridgeItems,
@@ -811,7 +828,7 @@ const RecipePage = () => {
         addedItemCount: sourceIngredients.length,
       });
 
-      navigate("/ShoppingList");
+      navigate("/ShoppingList?manual=1");
     } catch (error: unknown) {
       setError(
         getErrorMessage(
@@ -843,7 +860,7 @@ const RecipePage = () => {
         ...ingredient,
         amount:
           typeof ingredient.amount === "number"
-            ? Number((ingredient.amount * (targetServings ?? recipeData.servings ?? 2) /
+            ? Number((ingredient.amount * (planner?.portions ?? targetServings ?? recipeData.servings ?? 2) /
                 (recipeData.servings ?? 2)).toFixed(2))
             : ingredient.amount,
       }))
@@ -1053,8 +1070,8 @@ const RecipePage = () => {
   const instructionCount = recipeData.instructions?.length ?? 0;
 
   return (
-    <div className="mobile-page-enter min-h-screen bg-background">
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className={planner ? "planner-recipe bg-background" : "mobile-page-enter min-h-screen bg-background"}>
+      <div className={planner ? "mx-auto max-w-5xl" : "mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8"}>
         <ErrorAlert
           message={error ? t(error) : ""}
           className="mb-5"
@@ -1114,7 +1131,7 @@ const RecipePage = () => {
               {t("Base recipe: {count}", { count: recipeData.servings ?? 2 })}
             </p>
           </div>
-          <div className="flex items-center gap-2" aria-label={t("Servings") }>
+          {planner ? <p className="font-bold">{t("{count} servings", { count: planner.portions })}</p> : <div className="flex items-center gap-2" aria-label={t("Servings") }>
             <button
               type="button"
               aria-label={t("Decrease servings")}
@@ -1132,7 +1149,7 @@ const RecipePage = () => {
               onClick={() => setTargetServings((current) => Math.min(100, (current ?? recipeData.servings ?? 2) + 1))}
               className="h-9 w-9 rounded-full border border-primary/20 bg-background text-lg font-bold text-text disabled:opacity-40"
             >+</button>
-          </div>
+          </div>}
         </section>
 
         {recipeData.fridgeCoverage && (
@@ -1376,7 +1393,7 @@ const RecipePage = () => {
           </div>
         </div>
 
-        <div className="mobile-card-enter mobile-card-delay-2 mt-8 rounded-2xl border border-primary/10 bg-secondary p-4 sm:p-5">
+        {!planner && <div className="mobile-card-enter mobile-card-delay-2 mt-8 rounded-2xl border border-primary/10 bg-secondary p-4 sm:p-5">
           {cookedOperationId && (
             <div className="mb-3">
               <FridgeOperationSuccess
@@ -1491,7 +1508,7 @@ const RecipePage = () => {
               {t("Confirming will make this recipe visible to everyone.")}
             </p>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   );

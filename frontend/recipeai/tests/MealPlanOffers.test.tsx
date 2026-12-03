@@ -32,3 +32,12 @@ test("a response for another plan version cannot enable replanning", async () =>
   expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się sprawdzić ofert");
   expect(screen.getByRole("button", { name: "Ułóż plan z tych okazji" })).toBeDisabled();
 });
+
+
+test('v4 explains missing prices without imposing legacy promotion coverage', async () => {
+ vi.mocked(getPlanningOffers).mockResolvedValue({version:4,offers:[offer]});
+ render(<LanguageProvider initialLocale="pl"><MealPlanOffers plan={{...plan,plan:{...plan.plan,schemaVersion:4}}} disabled={false} onReplan={vi.fn()}/></LanguageProvider>);
+ expect(await screen.findByText(offer.details.productName)).toBeVisible();
+ expect(screen.getByText('Katalog może być niepełny. Brakujące ceny nie blokują planowania.')).toBeVisible();
+ expect(screen.queryByText(/co najmniej połowy/)).not.toBeInTheDocument();
+});

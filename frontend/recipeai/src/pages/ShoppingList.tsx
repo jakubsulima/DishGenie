@@ -1,5 +1,11 @@
+import useShoppingScrollAnchor from "../hooks/useShoppingScrollAnchor";
+import ShoppingActionBar from "../components/ShoppingActionBar";
+import ShoppingSections from "../components/ShoppingSections";
+import PlannerDialog from "../components/PlannerDialog";
+import PlannerMenu from "../components/PlannerMenu";
+import { shoppingQuantity } from "../lib/shoppingQuantity";
 import ShoppingVisitDock from "../components/ShoppingVisitDock";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   createShoppingListItemId,
   fetchShoppingList,
@@ -65,13 +71,20 @@ const TrashIcon = ({ className = "h-4 w-4" }: { className?: string }) => (
   </svg>
 );
 
-const ManualShoppingList = () => {
-  const { t } = useLanguage();
+const ManualShoppingList = ({ listOptions }: { listOptions?: ReactNode }) => {
+  const { t, locale } = useLanguage();
   const { refreshFridgeItems } = useFridge();
   const [items, setItems] = useState<ShoppingListItem[]>(() =>
     readShoppingList(),
   );
   const [newItem, setNewItem] = useState("");
+  const [addOpen, setAddOpen] = useState(false);
+  const [undoItem, setUndoItem] = useState<ShoppingListItem | null>(null);
+  useEffect(() => {
+    if (!undoItem) return;
+    const timer = window.setTimeout(() => setUndoItem(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [undoItem]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState("");
   const syncTimeoutRef = useRef<number | null>(null);
@@ -245,9 +258,13 @@ const ManualShoppingList = () => {
       },
     ]);
     setNewItem("");
+    setAddOpen(false);
   };
 
+  const rememberRow = useShoppingScrollAnchor();
   const toggleItem = (id: string) => {
+    rememberRow(id);
+    setUndoItem(items.find(item => item.id === id) ?? null);
     setItems((prev) =>
       prev.map((item) =>
         item.id === id ? { ...item, checked: !item.checked } : item,
@@ -386,27 +403,16 @@ const ManualShoppingList = () => {
   const allChecked = items.length > 0 && items.every((item) => item.checked);
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-4xl bg-background px-4 py-6 sm:px-6">
-      <div className="mb-6 overflow-hidden rounded-3xl border border-accent/35 bg-secondary p-6">
-        <h1 className="text-3xl font-bold text-text sm:text-4xl">
-          {t("Shopping List")}
-        </h1>
-        <p className="mt-2 text-sm text-text/60 sm:text-base">
-          {t("Check off products as you shop, then use Finish shopping to add them to your fridge.")}
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <span className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-text">
-            {t("{count} left", { count: remainingCount })}
-          </span>
-          <span className="rounded-full border border-accent/35 bg-background px-3 py-1.5 text-sm text-text/75">
-            {t("{count} completed", { count: completedCount })}
-          </span>
-          <span className="rounded-full border border-primary/20 bg-background px-3 py-1.5 text-sm text-text/75">
-            {t(isSyncing ? "Syncing..." : "Synced")}
-          </span>
-        </div>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-semibold">{t("{count} left", { count: remainingCount })}</p>
+        <PlannerMenu modal label={t("Manual list options")}>
+          <label className="flex min-h-12 items-center gap-3"><input type="checkbox" aria-label={t("Check all items")} checked={allChecked} disabled={allChecked||!items.length} onChange={checkAll}/>{t("Check all")}</label>
+          <button className="flex min-h-12 w-full items-center justify-between py-3 text-sm" disabled={!completedCount} onClick={clearChecked}>{t("Clear Checked")}<TrashIcon/></button>
+          <p className="text-sm text-primary/60">{t("{count} completed",{count:completedCount})} · {t(isSyncing?"Syncing...":"Synced")}</p>
+          {listOptions}
+        </PlannerMenu>
       </div>
-
       <ErrorAlert
         message={syncError ? t(syncError) : ""}
         compact
@@ -424,17 +430,6 @@ const ManualShoppingList = () => {
       )}
 
       {importSuccess && <FridgeOperationSuccess />}
-
-      {completedCount > 0 && !isReviewOpen && (
-        <button
-          type="button"
-          onClick={openShoppingToFridgeReview}
-          disabled={isSyncing}
-          className="mb-5 w-full rounded-xl bg-accent px-4 py-3 font-semibold text-text shadow-sm transition-colors hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {t("Finish shopping")}
-        </button>
-      )}
 
       {isReviewOpen && (
         <section className="mb-5 rounded-2xl border border-accent/30 bg-secondary p-4" aria-label={t("What to add to the fridge?")}>
@@ -459,7 +454,7 @@ const ManualShoppingList = () => {
         </section>
       )}
 
-      <div className="mb-5 rounded-2xl border border-primary/10 bg-secondary p-4 sm:p-5">
+      <PlannerDialog sheet open={addOpen} title={t("Additional product")} onClose={() => setAddOpen(false)}>
         <label className="mb-2 block text-sm font-medium text-text">
           {t("Add item manually")}
         </label>
@@ -482,83 +477,18 @@ const ManualShoppingList = () => {
             {t("Add")}
           </button>
         </div>
-      </div>
+      </PlannerDialog>
+      {items.length === 0 ? <p className="py-6 text-primary/65">{t("Your shopping list is empty.")}</p> :
+        <ShoppingSections items={items} sectionOf={item => item.checked ? 'basket' : 'buy'} renderItems={sectionItems => <ul>{sectionItems.map(item => <li key={item.id} data-shopping-line={item.id} className="flex min-h-14 items-start justify-between gap-2 border-b border-primary/10 py-2">
+          <label className="flex min-h-11 min-w-0 flex-1 items-start gap-3 py-2"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={item.checked} onChange={()=>toggleItem(item.id)} aria-label={t("Mark {name} as bought",{name:item.name})}/><span className="min-w-0 break-words font-semibold">{item.name}{item.amount!=null&&<> · <span className="font-normal">{shoppingQuantity(item.amount,item.unit??null,locale)}</span></>}</span></label>
+          <button className="min-h-11 min-w-11 text-xl text-primary/60" aria-label={t("Remove {name}",{name:item.name})} onClick={()=>removeItem(item.id)}>×</button>
+        </li>)}</ul>}/>
+      }
+      {!isReviewOpen&&!addOpen&&<ShoppingActionBar disabled={isSyncing||!completedCount} onAdd={()=>setAddOpen(true)} onFinish={()=>{setUndoItem(null);void openShoppingToFridgeReview();}}/>}
+      {undoItem&&!isReviewOpen&&!addOpen&&<div className="shopping-undo mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl bg-primary px-4 py-2 text-sm text-white" role="status"><span className="min-w-0 truncate">{undoItem.name}</span><button className="min-h-11 underline" onClick={()=>{setItems(all=>all.map(item=>item.id===undoItem.id?undoItem:item));setUndoItem(null);}}>{t("Undo")}</button><button className="min-h-11 min-w-11" aria-label={t("Close")} onClick={()=>setUndoItem(null)}>×</button></div>}
 
-      <div className="rounded-2xl border border-primary/10 bg-secondary p-4 sm:p-5">
-        {items.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-accent/35 bg-background px-4 py-8 text-center">
-            <p className="font-medium text-text/80">
-              {t("Your shopping list is empty.")}
-            </p>
-            <p className="mt-1 text-sm text-text/60">
-              {t("Add items above or generate a list from a recipe.")}
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <label className="inline-flex items-center gap-2 text-sm font-medium text-text/80">
-                <input
-                  type="checkbox"
-                  checked={allChecked}
-                  onChange={() => checkAll()}
-                  disabled={allChecked}
-                  aria-label={t("Check all items")}
-                  className="h-4 w-4 rounded border-primary/30 accent-accent focus:ring-2 focus:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-45"
-                />
-                <span>{t("Check all")}</span>
-              </label>
-
-              <button
-                onClick={clearChecked}
-                disabled={completedCount === 0}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-background transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {t("Clear Checked")}
-                <TrashIcon />
-              </button>
-            </div>
-
-            <ul className="space-y-2.5">
-              {items.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-primary/10 bg-background px-3 py-2.5"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={item.checked}
-                      onChange={() => toggleItem(item.id)}
-                      aria-label={t("Mark {name} as bought", { name: item.name })}
-                      className="h-4 w-4 rounded border-primary/30 accent-accent focus:ring-2 focus:ring-accent/50"
-                    />
-                    <span
-                      className={`truncate ${
-                        item.checked ? "text-text/40 line-through" : "text-text"
-                      }`}
-                    >
-                      {item.name}
-                      {item.amount ? ` - ${item.amount}` : ""}
-                      {item.unit ? ` ${item.unit}` : ""}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() => removeItem(item.id)}
-                    aria-label={t("Remove {name}", { name: item.name })}
-                    title={t("Remove item")}
-                    className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm font-medium text-text/60 transition-colors hover:bg-accent/15 hover:text-accent"
-                  >
-                    {t("Remove")}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
     </div>
   );
 };
 
-export default function ShoppingList() { return <div className="mx-auto max-w-5xl p-4"><ShoppingVisitDock manual={<ManualShoppingList />}/></div>; }
+export default function ShoppingList() { return <div className="mx-auto max-w-5xl"><ShoppingVisitDock manual={options=><ManualShoppingList listOptions={options}/>}/></div>; }

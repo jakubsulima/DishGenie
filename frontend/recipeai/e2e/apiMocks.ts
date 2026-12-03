@@ -934,6 +934,11 @@ export const mockShoppingListApi = async (page: Page) => {
       return;
     }
 
+    if (method === "GET" && (endpoint === "v4/shopping-trips" || endpoint === "v3/meal-plans")) {
+      await fulfillJson(route, []);
+      return;
+    }
+
     if (method === "GET" && endpoint === "shoppingList") {
       await fulfillJson(route, shoppingItems);
       return;

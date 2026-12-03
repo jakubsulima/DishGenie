@@ -120,6 +120,21 @@ describe("RecipePage", () => {
       .mockReturnValueOnce("undo-operation");
   });
 
+  test("planner uses its saved snapshot and portions without catalog requests or standalone mutations", async () => {
+    const snapshot = { title: "Saved plan meal", name: "Saved plan meal", servings: 2,
+      ingredients: [{ name: "rice", amount: 150, unit: "g" }], instructions: ["Cook the saved ingredients."], timeToPrepare: "20 min" };
+    render(<MemoryRouter initialEntries={["/Recipe/101"]}><Routes>
+      <Route path="/Recipe/:id" element={<RecipePage planner={{ recipe: snapshot, portions: 4 }} />} />
+    </Routes></MemoryRouter>);
+    expect(await screen.findByRole("heading", { name: "Saved plan meal" })).toBeVisible();
+    expect(screen.getByText("300 g")).toBeVisible();
+    expect(screen.getByText("4 servings")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Cooked|Shopping List|Save Recipe|Publish|Delete|Increase servings/ })).not.toBeInTheDocument();
+    expect(apiClient).not.toHaveBeenCalled();
+    expect(generateRecipe).not.toHaveBeenCalled();
+    expect(applyFridgeOperation).not.toHaveBeenCalled();
+  });
+
   test("renders an existing recipe from route state", async () => {
     renderRecipePage({
       pathname: "/Recipe",

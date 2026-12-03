@@ -4,23 +4,23 @@ import { useUser } from './context';
 import { apiClient } from '../lib/hooks';
 
 // Standalone components may be rendered without the application provider (e.g. tests).
-const OffersAccessContext = createContext(true);
-export const useOffersAccess = () => useContext(OffersAccessContext);
+const OffersAccessContext = createContext<boolean | null>(true);
+export const useOffersAccessStatus = () => useContext(OffersAccessContext);
+export const useOffersAccess = () => useOffersAccessStatus() === true;
 export function OffersAccessProvider({ children }: { children: ReactNode }) {
   const { user } = useUser();
   const email = user?.email;
   const admin = user?.role === 'ADMIN';
-  const [available, setAvailable] = useState(false);
+  const [access, setAccess] = useState<{ email: string; available: boolean } | null>(null);
   useEffect(() => {
     let active = true;
     const refresh = () => {
-      if (!email) { setAvailable(false); return; }
-      if (admin) { setAvailable(true); return; }
+      if (!email || admin) return;
       void apiClient<{ available: boolean }>('v2/offers/access').then(result => {
         if (!active) return;
-        setAvailable(result.available === true);
+        setAccess({ email, available: result.available === true });
         if (!result.available) localStorage.removeItem('recipeai-offers-ready');
-      }).catch(() => { if (active) setAvailable(false); });
+      }).catch(() => { if (active) setAccess({ email, available: false }); });
     };
     const storage = (event: StorageEvent) => { if (event.key === 'recipeai-offers-access-change') refresh(); };
     refresh();
@@ -29,5 +29,6 @@ export function OffersAccessProvider({ children }: { children: ReactNode }) {
     window.addEventListener('storage', storage);
     return () => { active = false; window.removeEventListener('focus', refresh); window.removeEventListener('offers-access-changed', refresh); window.removeEventListener('storage', storage); };
   }, [email, admin]);
-  return <OffersAccessContext.Provider value={Boolean(email) && (admin || available)}>{children}</OffersAccessContext.Provider>;
+  const available = !email ? false : admin ? true : access?.email === email ? access.available : null;
+  return <OffersAccessContext.Provider value={available}>{children}</OffersAccessContext.Provider>;
 }

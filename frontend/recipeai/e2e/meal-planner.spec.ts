@@ -82,11 +82,13 @@ for (const mobile of [false, true]) {
     expect(generationRequests[1]).not.toBe(generationRequests[0]);
     await page.getByRole("button", { name: mobile ? "Przejdź do zakupów" : "Go to shopping" }).click();
     await page.getByRole("button", { name: mobile ? "Zaakceptuj plan i utwórz listę zakupów" : "Accept plan and create shopping list" }).click();
-    await page.getByRole("checkbox", { name: "Rice", exact: true }).check();
+    await page.getByRole("checkbox", { name: "Rice", exact: true }).click();
+    await page.getByText(mobile?"W koszyku (1)":"In basket (1)",{exact:true}).click();
     await expect(page.getByRole("checkbox", { name: "Rice", exact: true })).toBeEnabled();
     await page.reload();
+    await page.getByText(mobile?"W koszyku (1)":"In basket (1)",{exact:true}).click();
     await expect(page.getByRole("checkbox", { name: "Rice", exact: true })).toBeChecked();
-    await page.getByText(mobile ? "Porównaj koszt zakupów" : "Compare shopping costs", { exact: true }).click();
+    await page.getByRole("button",{name:mobile ? "Ceny" : "Prices",exact:true}).click();
     await page.getByRole("button", { name: mobile ? "Porównaj ceny" : "Compare prices" }).click();
     await expect(page.getByText(mobile ? "Niepełna wycena — brakujące ceny" : "Incomplete quote — missing prices")).toHaveCount(1);
     await expect(page.getByText(mobile ? "Brak zweryfikowanych cen" : "No verified prices", { exact: true })).toHaveCount(1);

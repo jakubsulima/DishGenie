@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mockShoppingListApi } from "./apiMocks";
 import type { MealPlan } from "../src/lib/mealPlans";
 
-for (const width of [390, 1440]) {
+for (const width of [360, 390, 1440]) {
   test(`shopping lists keep their layout and drafts at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await mockShoppingListApi(page);
@@ -34,20 +34,21 @@ for (const width of [390, 1440]) {
       return route.fulfill({ json: plan });
     });
     await page.goto("/MealPlanner?plan=disclosure-plan&view=shopping");
-    await expect(page.getByText(/18 without a price/)).toBeVisible();
-    const compare = page.getByText("Compare shopping costs", { exact: true });
+    const compare = page.getByRole("button",{name:"Prices",exact:true});
     const originalBounds = await compare.boundingBox();
-    const initialQuotes = quotes;
     await compare.click();
     const expandedBounds = await compare.boundingBox();
     expect(expandedBounds!.x).toBe(originalBounds!.x);
     expect(expandedBounds!.width).toBe(originalBounds!.width);
     expect(expandedBounds!.y).toBe(originalBounds!.y);
+    await page.getByRole("button",{name:"Compare prices",exact:true}).click();
+    await expect(page.getByText(/18 without a price/)).toBeVisible();
+    const initialQuotes = quotes;
     await expect(page.getByLabel("Shopping date", { exact: true })).toHaveValue(today);
     await page.getByRole("button", { name: "Where do prices come from?" }).click();
     await expect(page.getByRole("link", { name: "Lidl leaflets" })).toHaveAttribute("href", "https://www.lidl.pl/c/nasze-gazetki/s10008614");
     await expect(page.getByRole("link", { name: "Bakery", exact: true })).toHaveCount(0);
-    await expect(page.getByText(/We read the complete official Lidl leaflet and use reviewed meal ingredients/)).toBeVisible();
+    await expect(page.getByText(/Offers come from Lidl leaflets and match your shopping date/)).toBeVisible();
     await page.getByRole("button", { name: "Where do prices come from?" }).click();
     await page.getByText("Shopping details and conditions", { exact: true }).click();
     const priceList = page.getByRole("list").filter({ hasText: "Ingredient 1" });
@@ -55,6 +56,8 @@ for (const width of [390, 1440]) {
     await page.getByRole("button", { name: "Add a known price" }).first().click();
     await page.getByLabel("Price per package (PLN)").fill("4.25");
     await compare.click(); await compare.click();
+    await expect(page.getByLabel("Price per package (PLN)")).toHaveValue("4.25");
+    await expect(page).toHaveURL(/\/ShoppingList\?plan=disclosure-plan$/);
     await expect(page.getByLabel("Price per package (PLN)")).toHaveValue("4.25");
     expect(quotes).toBe(initialQuotes);
     await compare.click();

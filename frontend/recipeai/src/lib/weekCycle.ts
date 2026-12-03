@@ -2,7 +2,7 @@ import { apiClient } from './hooks';
 import type { MealPlan, PlanRecipe, PlanSettings, PlanShopping, PlanSlot, MealType } from './mealPlans';
 export interface WeekException { date: string; mealType: MealType; skipped: boolean; maxMinutes: number | null; cookForNext?: boolean }
 export interface Allocation { slotId: string; portions: number; status: 'PLANNED' | 'EATEN' | 'SKIPPED'; eatenPortions?: number }
-interface CookingBatch { id: string; cookingDate: string; recipe: PlanRecipe; portions: number; status: 'PLANNED'|'COOKED'|'CANCELLED'; allocations: Allocation[]; inventoryOperationId: string|null; inventoryReview: boolean; storage: string|null }
+export interface CookingBatch { id: string; cookingDate: string; recipe: PlanRecipe; portions: number; status: 'PLANNED'|'COOKED'|'CANCELLED'; allocations: Allocation[]; inventoryOperationId: string|null; inventoryReview: boolean; storage: string|null }
 export interface Cycle { exceptions: WeekException[]; priorityFridgeIds: number[]; batches: CookingBatch[]; inventoryReview: boolean }
 export interface TripLine { id: string; source: string; manualItemId: number|null; requirementKey: string|null; name: string; needed: number|null; fromHome: number; toBuy: number|null; unit: string|null; needsReview: boolean; slotIds: string[]; state: 'NEEDED'|'IN_BASKET'|'UNAVAILABLE'; purchasedAmount: number|null; purchasedUnit: string|null; importToFridge: boolean; importStatus: string|null; actualPrice: number|null; suggestedAmount: number|null; department: string;store:string|null;packages:number|null }
 export interface ShoppingTrip { id: string; planId: string|null; version: number; status: string; createdAt: string; trip: {lines: TripLine[]; inventoryOperationId: string|null; completedAt: string|null} }
@@ -18,11 +18,11 @@ export function durableIntent<T>(scope: string, body: T): { requestId: string; b
   localStorage.setItem(key, JSON.stringify(intent)); return intent;
 }
 export function clearIntent(scope: string) { localStorage.removeItem(`recipeai-cycle-intent:${scope}`); }
-export async function cycleMutation<T>(scope: string, url: string, body: object): Promise<T> {
+export async function cycleMutation<T>(scope: string, url: string, body: object, options: {timeoutMs?: number} = {}): Promise<T> {
   const intent = durableIntent(scope, body);
   localStorage.setItem(`recipeai-cycle-pending:${scope}`, JSON.stringify({url, ...intent}));
   try {
-    const result = await apiClient<T>(url, true, { ...intent.body, requestId: intent.requestId });
+    const result = await apiClient<T>(url, true, { ...intent.body, requestId: intent.requestId }, options);
     clearIntent(scope); localStorage.removeItem(`recipeai-cycle-pending:${scope}`); return result;
   } catch (error) {
     const code = error && typeof error === 'object' && 'status' in error ? error.status : null;
@@ -43,14 +43,13 @@ export const listTrips = () => apiClient<ShoppingTrip[]>('v4/shopping-trips');
 export const getTrip = (id: string) => apiClient<ShoppingTrip>(`v4/shopping-trips/${id}`);
 export const pendingManual = () => apiClient<{id: number; name: string; amount: number|null; unit: string|null}[]>('v4/shopping-trips/pending-manual');
 export const prepareTrip = (plan: MealPlan|null, manualItemIds: number[]) => cycleMutation<ShoppingTrip>(`prepare:${plan?.id ?? 'manual'}`, plan ? `v4/meal-plans/${plan.id}/trips` : 'v4/shopping-trips', { version: plan?.version ?? 0, manualItemIds });
-export const changeTripLine = (trip: ShoppingTrip, line: TripLine, state: TripLine['state']) => cycleMutation<ShoppingTrip>(`line:${trip.id}:${line.id}`,`v4/shopping-trips/${trip.id}/lines/${line.id}`,{version:trip.version,state});
 export const addTripLine = (trip: ShoppingTrip,name: string,amount: number|null,unit: string|null) => cycleMutation<ShoppingTrip>(`add:${trip.id}`,`v4/shopping-trips/${trip.id}/lines`,{version:trip.version,name,amount,unit});
 interface Purchase {lineId: string; amount: number|null; unit: string|null; importToFridge: boolean; actualPrice: number|null}
 export const confirmTrip = (trip: ShoppingTrip,purchases: Purchase[]) => cycleMutation<ShoppingTrip>(`confirm:${trip.id}`,`v4/shopping-trips/${trip.id}/confirm`,{version:trip.version,purchases});
 export const retryTripImport = (trip: ShoppingTrip,purchases: Purchase[]) => cycleMutation<ShoppingTrip>(`retry-import:${trip.id}`,`v4/shopping-trips/${trip.id}/retry-import`,{version:trip.version,purchases});
 export const undoTripImport = (trip: ShoppingTrip) => cycleMutation<ShoppingTrip>(`undo-import:${trip.id}`,`v4/shopping-trips/${trip.id}/undo-import`,{version:trip.version});
 export interface BatchChange {action: 'SHARE'|'MOVE'|'SKIP'|'SERVINGS'|'RECIPE'|'RELEASE'|'STORE'; slotId: string; targetSlotId?: string; portions?: number; recipe?: PlanRecipe; replaceOccupied?: boolean; keepExtra?: boolean; storage?: string}
-export const previewChange = (plan: MealPlan,change: BatchChange) => cycleMutation<ChangePreview>(`preview:${plan.id}`,`v4/meal-plans/${plan.id}/change-previews`,{version:plan.version,...change});
+export const previewChange = (plan: MealPlan,change: BatchChange, scope = `preview:${plan.id}`) => cycleMutation<ChangePreview>(scope,`v4/meal-plans/${plan.id}/change-previews`,{version:plan.version,...change}, change.action==='RECIPE'&&!change.recipe?{timeoutMs:240_000}:{});
 export const applyChange = (plan: MealPlan,previewId: string) => cycleMutation<MealPlan>(`apply:${plan.id}:${previewId}`,`v4/meal-plans/${plan.id}/apply-change`,{version:plan.version,previewId});
 export const cookingPreview = (plan: MealPlan,batchId: string,portions?: number) => apiClient<CookPreview>(`v4/meal-plans/${plan.id}/batches/${batchId}/preview${portions ? `?portions=${portions}` : ''}`);
 export const cookBatch = (plan: MealPlan,preview: CookPreview,updateInventory: boolean) => cycleMutation<MealPlan>(`cook:${plan.id}:${preview.batchId}`,`v4/meal-plans/${plan.id}/batches/${preview.batchId}/cook`,{version:preview.version,portions:preview.portions,inventoryFingerprint:preview.inventoryFingerprint,updateInventory});

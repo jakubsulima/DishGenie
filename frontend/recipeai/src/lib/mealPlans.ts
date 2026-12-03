@@ -60,6 +60,7 @@ export interface MealPlan {
 }
 export interface PlanSummary {
   id: string;
+  schemaVersion?: number;
   version: number;
   startDate: string;
   dayCount: number;
@@ -125,13 +126,13 @@ export const replanFromOffers = (plan: MealPlan, requestId: string) =>
 export const getPlanningOffers = (plan: Pick<MealPlan, "id" | "version">) =>
   apiClient<{ version: number; offers: import("./planPricing").CatalogOffer[] }>(`${base}/${plan.id}/planning-offers`, false, null, { timeoutMs: 60_000 });
 export const getWeekGeneration = (id: string) => apiClient<GenerationProgress | null>(`${base}/${id}/generations/latest`);
-export const cancelWeekGeneration = (id: string, jobId: string) => apiClient<GenerationProgress>(`${base}/${id}/generations/${jobId}/cancel`, true, {});
+export const cancelWeekGeneration = (plan: MealPlan, jobId: string) => apiClient<GenerationProgress>(`${planBase(plan)}/${plan.id}/generations/${jobId}/cancel`, true, {});
 export const getShoppingPreferences = async () => {
   const saved=await apiClient<{settings:PlanSettings|null;cyclePreferences:boolean}>("v4/shopping-preferences");
   return saved.settings?{...saved.settings,cyclePreferences:saved.cyclePreferences}:null;
 };
 export interface RevisionPreview { id: string; planVersion: number; slotId: string; before: PlanRecipe; after: PlanRecipe; shoppingBefore: PlanShopping; shoppingAfter: PlanShopping; expiresAt: string; quoteBefore?: import("./planPricing").PlanQuote; quoteAfter?: import("./planPricing").PlanQuote; inventoryFingerprint?: string; unusedProducts?: string[]; affectedSlots?: string[] }
-export type RevisionIntent = "MANUAL" | "SUBSTITUTE" | "DEAL" | "FASTER" | "SIMPLIFY" | "TRANSLATE_PL";
+export type RevisionIntent = "MANUAL" | "SUBSTITUTE" | "DEAL" | "FASTER" | "SIMPLIFY" | "TRANSLATE_PL" | "SWAP";
 interface RevisionInput { requestId: string; intent: RevisionIntent; recipe?: PlanRecipe; comment?: string; ingredient?: string; replacement?: string; offerId?: string; maxMinutes?: number }
 export const previewRevision = async (plan: MealPlan, slotId: string, input: RevisionInput) => {
   await ensureCsrfToken();
