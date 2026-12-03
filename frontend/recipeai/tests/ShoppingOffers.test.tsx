@@ -117,7 +117,7 @@ test('shows the current edition and still uses saved prices when the refresh is 
  render(<LanguageProvider initialLocale="pl"><MemoryRouter><ShoppingOffers /></MemoryRouter></LanguageProvider>);
  openPromotions();
  fireEvent.click(screen.getByRole('button',{name:'Pobierz promocje'}));
- expect(await screen.findByText('Lidl · 30.11')).toBeVisible();
+ expect(await screen.findByRole('group', {name:'Wynik importu gazetki'})).toHaveTextContent('Lidl · 30.11');
  expect(screen.getByRole('link',{name:'Otwórz gazetkę źródłową'})).toHaveAttribute('href',sourceUrl);
  expect(screen.queryByText(/sprawdzono 0 ofert/)).not.toBeInTheDocument();
  expect(screen.queryByRole('alert')).not.toBeInTheDocument();

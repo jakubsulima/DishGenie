@@ -10,32 +10,28 @@ migracja V34 zamyka również wcześniejszy publiczny dostęp na czas testów ad
 Backend blokuje też użycie zapisanych cen automatycznych przez zwykłe konta.
 Podstawowy planer oraz prywatne ceny ręczne pozostają dostępne.
 
-Przycisk **Lista zakupów → Pobierz promocje** uruchamia importer przez
-`LidlLeafletImportService`. Odczytuje pełny PDF, porównuje jego SHA-256 i kotwice
-cen z kompletnym przeglądem źródła i zapisuje sprawdzone oferty w katalogu
-używanym przez wybór składników, propozycje dań i wycenę zakupów.
-Ponowne pobranie aktualizuje stabilne identyfikatory bez dopisywania duplikatów.
+Przycisk **Lista zakupów → Pobierz promocje** sprawdza aktualny wykaz Lidla.
+Importer pobiera ogólnopolską gazetkę tygodniową, której okres obowiązywania
+obejmuje bieżący dzień w Polsce. Każda cena jest filtrowana według daty zakupów.
+Zapisuje oferty składników z jednoznaczną ceną, jednostką, okresem ważności
+i obsługiwanymi warunkami. Oferty regionalne oraz niejednoznaczne zestawy
+są pomijane. Pełne wydanie pozostaje dostępne przez odnośnik Lidla.
 
-Sprawdzone źródło: **gazetka 12.11.2026, 97 stron**. Rozstrzygnięto wszystkie
-313 rekordów: 50 produktów do planera, 197 pominiętych (powtórzenia i pozycje
-poza zakresem posiłków), 66 nieobsługiwanych z podanym powodem. Powstaje 85
-wariantów cen, wliczając jawne ceny poza promocją. To przegląd wszystkich
-znalezionych rekordów, nie gwarancja odczytu reklam procentowych i samych zdjęć.
-
-Backend wykonuje `backendApi/src/main/resources/offers/import_lidl_leaflet.py`;
-skrypt w tym katalogu jest jego punktem wejścia. Pełna kontrola i korekty pól są
-w `backendApi/src/main/resources/offers/lidl-2026-11-12-review.json`. Surowy odczyt
-pozostaje zachowany obok korekt. Zmieniony PDF wymaga nowego przeglądu; aplikacja
-pokazuje ten stan i zachowuje wcześniejsze ważne ceny. Adres jest ustawieniem
-źródła: obecnie nie ma samodzielnego wyszukiwania kolejnych wydań.
-
-Konfiguracja backendu:
+Backend wykonuje skrypt `backendApi/src/main/resources/offers/import_lidl_leaflet.py`.
+Sprawdzone ręcznie wydanie jest powiązane z SHA-256 PDF-u. W wydaniach bez
+adnotacji parser stosuje filtr automatyczny. Przy awarii źródła dostępne zapisane
+ceny pozostają widoczne zgodnie z ich datami ważności.
 
 - `LIDL_PRICE_IMPORT_ENABLED=true` włącza pobieranie cen.
-- `LIDL_LEAFLET_IMPORT_ENABLED=true` (domyślnie) wybiera gazetkę; `false` starszy adapter JSON.
-- `LIDL_LEAFLET_PYTHON=/path/to/venv/bin/python` wskazuje Python z zależnościami
+- `LIDL_LEAFLET_IMPORT_ENABLED=true` (domyślnie) wybiera gazetkę, a `false` starszy adapter JSON.
+- `LIDL_LEAFLET_PYTHON=/path/to/venv/bin/python` wskazuje interpreter z zależnościami
   z `backendApi/src/main/resources/offers/requirements.txt`.
-- `LIDL_LEAFLET_URL` wskazuje oficjalny adres sprawdzonej gazetki; domyślnie 12.11.
+
+Uruchomienie na bieżącym wydaniu:
+
+```bash
+python scripts/offers/import_lidl_leaflet.py --current --output reports/lidl-current
+```
 
 Produkcyjny Dockerfile instaluje zależności i ustawia interpreter. Lokalnie bez
 kontenera należy utworzyć venv i wskazać go zmienną powyżej. Klucze AI nie są
@@ -87,8 +83,7 @@ python3 -m venv /tmp/recipeai-leaflet-venv
   --render-review
 ```
 
-Adres jest konkretną gazetką pilota z 12 listopada 2026, nie dynamicznym adresem
-zawsze najnowszej gazetki. Odczyt źródła jest zapamiętywany na sześć godzin;
+Adres w powyższym przykładzie wskazuje historyczną gazetkę pilota z 12 listopada 2026. Odczyt źródła jest zapamiętywany na sześć godzin;
 `--refresh` ponownie pobiera metadane i PDF. Wynik parsowania jest buforowany
 według SHA-256 PDF-u, metadanych i kodu parsera. Zmiana parsera unieważnia cache.
 Obrazy dowodowe są rozdzielone według identyfikatora treści PDF-u.

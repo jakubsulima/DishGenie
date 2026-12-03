@@ -7,7 +7,7 @@ Optional --flyer-url downloads metadata/PDF from the official leaflet service.
 """
 import argparse
 from collections import Counter
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 import hashlib
 import html
@@ -16,16 +16,22 @@ from pathlib import Path
 import re
 import resource
 import sys
+from tempfile import NamedTemporaryFile
 import time
 import unicodedata
+from urllib.error import HTTPError
 from urllib.parse import urlencode, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 VERSION = "lidl-native-pdf-2"
 MONEY = re.compile(r"^(\d{1,4}[,.]\d{2})\*?$")
 PACK = re.compile(r"^(?:(\d+)\s*[x×]\s*)?(\d+(?:[,.]\d+)?)\s*(kg|g|ml|l|szt\.?)$", re.I)
 DATE = re.compile(r"(?<!\d)(\d{1,2})\.(\d{2})(?!\d)")
+LEAFLETS_PAGE = "https://www.lidl.pl/c/nasze-gazetki/s10008614"
+LEAFLET_URL = r"https://www\.lidl\.pl/l/pl/gazetki/([a-z0-9-]+)/ar/0(?:\?_ab=1)?"
+WEEKLY_LINK = re.compile(r'href="(https://www\.lidl\.pl/l/pl/gazetki/gazetka-\d{2}-\d{2}-(?:[a-z]+-)?kw\d{1,2}/ar/0)(?:\?_ab=1)?"')
 
 
 def normalize(value):
@@ -108,15 +114,19 @@ def classify(name):
     return next((category for category, pattern in patterns if re.search(pattern, value)), "UNCLASSIFIED")
 
 
-def dates_in(text, year):
+def dates_in(text, anchor):
     result = []
     for day, month in DATE.findall(text):
-        try:
-            parsed = date(year, int(month), int(day)).isoformat()
-        except ValueError:
-            continue
-        if parsed not in result:
-            result.append(parsed)
+        candidates = []
+        for year in (anchor.year - 1, anchor.year, anchor.year + 1):
+            try:
+                candidates.append(date(year, int(month), int(day)))
+            except ValueError:
+                continue
+        if candidates:
+            parsed = min(candidates, key=lambda value: abs(value - anchor)).isoformat()
+            if parsed not in result:
+                result.append(parsed)
     return result
 
 
@@ -151,9 +161,9 @@ def extract_fields(name, text_lines, header, metadata):
             quantity["meaning"] = "ADVERTISED_AMOUNT"
     elif quantity:
         quantity["meaning"] = "ADVERTISED_AMOUNT"
-    year = int(metadata["offerStartDate"][:4])
-    card_dates = dates_in(text, year)
-    page_dates = dates_in(header, year)
+    anchor = date.fromisoformat(metadata["offerStartDate"])
+    card_dates = dates_in(text, anchor)
+    page_dates = dates_in(header, anchor)
     selected_dates = card_dates or page_dates
     validity = {"from": None, "to": None, "basis": "CARD" if card_dates else "PAGE"}
     if len(selected_dates) == 2 and selected_dates[0] <= selected_dates[1]:
@@ -234,7 +244,7 @@ def extract_page(page, metadata):
         above = [w for w in words if left - 2 <= w["x0"] < right and previous_bottom < w["top"] < name["bbox"][1]
                  and w["size"] <= 22]
         banner = "\n".join(line_text(row) for row in lines(above))
-        banner_dates = dates_in(banner, int(metadata["offerStartDate"][:4]))
+        banner_dates = dates_in(banner, date.fromisoformat(metadata["offerStartDate"]))
         bottom = min([n["bbox"][1] - 5 for n in names if left - 3 <= n["bbox"][0] < right
                       and n["bbox"][1] > max(name["bbox"][3] + 8, price["top"] + price["size"] * .5)], default=page.height - 28)
         bottom = min(bottom, max(name["bbox"][3] + 85, price["bottom"] + 45), page.height - 28)
@@ -244,7 +254,7 @@ def extract_page(page, metadata):
         fields = extract_fields(name["name"], text_lines, banner if len(banner_dates) == 2 else header, metadata)
         if fields["validity"]["basis"] == "PAGE" and len(banner_dates) == 2:
             fields["validity"]["basis"] = "BANNER"
-        all_dates = dates_in(" ".join(w["text"] for w in words), int(metadata["offerStartDate"][:4]))
+        all_dates = dates_in(" ".join(w["text"] for w in words), date.fromisoformat(metadata["offerStartDate"]))
         if fields["validity"]["basis"] == "PAGE" and len(all_dates) > 2:
             fields["validity"] = {"from": None, "to": None, "basis": "AMBIGUOUS_PAGE"}
             fields["reviewReasons"].append("MULTIPLE_VALIDITY_WINDOWS")
@@ -353,47 +363,120 @@ def apply_publication_review(result, review):
                              reviewReasons=dict(Counter(r["reason"] for r in review["records"] if r["decision"] != "PUBLISH")))
 
 
-def fetch(url, allowed_host, target, max_bytes):
+def fetch(url, allowed_host, target, max_bytes, timeout=20, revalidate=False):
     parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.hostname != allowed_host or parsed.username or parsed.port not in {None, 443}:
         raise ValueError("Unexpected source URL")
-    request = Request(url, headers={"User-Agent": "DishGenie-LeafletPilot/1.0"})
+    headers = {"User-Agent": "DishGenie-LeafletPilot/1.0"}
+    etag_path = target.with_suffix(target.suffix + ".etag")
+    if revalidate and target.exists() and etag_path.exists():
+        headers["If-None-Match"] = etag_path.read_text(encoding="utf-8")
+    request = Request(url, headers=headers)
     class NoRedirect(HTTPRedirectHandler):
         def redirect_request(self, *args, **kwargs):
             raise ValueError("Source redirects are not allowed")
-    with build_opener(NoRedirect).open(request, timeout=45) as response:
-        if urlparse(response.url).hostname != allowed_host:
-            raise ValueError("Unexpected source redirect")
-        body = response.read(max_bytes + 1)
+    try:
+        with build_opener(NoRedirect).open(request, timeout=timeout) as response:
+            if urlparse(response.url).hostname != allowed_host:
+                raise ValueError("Unexpected source redirect")
+            body = response.read(max_bytes + 1)
+            etag = response.headers.get("ETag")
+    except HTTPError as error:
+        if error.code == 304 and "If-None-Match" in headers:
+            error.close()
+            target.touch()
+            return 0
+        raise
     if len(body) > max_bytes:
         raise ValueError("Source exceeds size limit")
-    target.write_bytes(body)
+    with NamedTemporaryFile(dir=target.parent, delete=False) as temporary:
+        temporary_path = Path(temporary.name)
+        try:
+            temporary.write(body)
+            temporary.close()
+            temporary_path.replace(target)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+    if revalidate:
+        if etag:
+            etag_path.write_text(etag, encoding="utf-8")
+        else:
+            etag_path.unlink(missing_ok=True)
     return len(body)
 
 
-def acquire(url, cache, refresh=False):
-    match = re.fullmatch(r"https://www\.lidl\.pl/l/pl/gazetki/([a-z0-9-]+)/ar/0(?:\?_ab=1)?", url)
+def leaflet_metadata(url, cache, refresh=False):
+    match = re.fullmatch(LEAFLET_URL, url)
     if not match:
         raise ValueError("Use an official Polish nationwide leaflet URL")
     slug = match.group(1)
-    metadata_path = cache / f"{slug}.json"
-    total_bytes = 0
-    requests = 0
-    source_due = refresh or not metadata_path.exists() or time.time() - metadata_path.stat().st_mtime > 21600
-    if source_due:
+    target = cache / f"{slug}.json"
+    size = 0
+    fetched = refresh or not target.exists() or time.time() - target.stat().st_mtime > 21600
+    if fetched:
         api = "https://endpoints.leaflets.schwarz/v4/flyer?" + urlencode({"flyer_identifier": slug, "region_id": 0, "region_code": 0})
-        total_bytes += fetch(api, "endpoints.leaflets.schwarz", metadata_path, 5_000_000)
-        requests += 1
-    payload = json.loads(metadata_path.read_text())
+        try:
+            size = fetch(api, "endpoints.leaflets.schwarz", target, 5_000_000)
+        except HTTPError as error:
+            if error.code in {404, 410}:
+                error.close()
+                raise ValueError("LEAFLET_SOURCE_RETIRED") from error
+            raise
+    payload = json.loads(target.read_text())
     metadata = payload["flyer"]
     if not payload.get("success") or metadata.get("clientLocale") != "lidl/pl-PL" or not metadata.get("pages"):
         raise ValueError("Unsupported leaflet metadata")
     UUID(metadata["id"])
-    pdf_path = cache / f"{metadata['id']}.pdf"
-    if source_due or not pdf_path.exists():
-        total_bytes += fetch(metadata["pdfUrl"], "assets.leaflets.schwarz", pdf_path, 60_000_000)
-        requests += 1
-    return metadata, pdf_path, total_bytes, requests
+    if not re.fullmatch(LEAFLET_URL, metadata["flyerUrlAbsolute"]):
+        raise ValueError("Unsupported leaflet URL")
+    return metadata, size, int(fetched)
+
+
+def leaflet_pdf(metadata, cache, refresh=False):
+    revision = hashlib.sha256(metadata["pdfUrl"].encode()).hexdigest()[:16]
+    target = cache / f"{metadata['id']}-{revision}.pdf"
+    if refresh or not target.exists() or time.time() - target.stat().st_mtime > 21600:
+        return target, fetch(metadata["pdfUrl"], "assets.leaflets.schwarz", target, 60_000_000, timeout=30, revalidate=True), 1
+    return target, 0, 0
+
+
+def acquire(url, cache, refresh=False):
+    metadata, size, requests = leaflet_metadata(url, cache, refresh)
+    pdf, pdf_size, pdf_requests = leaflet_pdf(metadata, cache, refresh)
+    return metadata, pdf, size + pdf_size, requests + pdf_requests
+
+
+def discover_current(cache, today, refresh=False):
+    overview = cache / "leaflets-overview.html"
+    transferred = fetch(LEAFLETS_PAGE, "www.lidl.pl", overview, 2_000_000, timeout=10)
+    requests = 1
+    urls = list(dict.fromkeys(WEEKLY_LINK.findall(overview.read_text(encoding="utf-8"))))
+    if not urls or len(urls) > 8:
+        raise ValueError("Unsupported weekly leaflet list")
+    matches = []
+    for url in urls:
+        # The link date is only a prefilter. Publication dates come from the official metadata.
+        slug = re.fullmatch(LEAFLET_URL, url).group(1)
+        link_dates = dates_in(slug[8:13].replace("-", "."), today)
+        if not link_dates or not today - timedelta(days=14) <= date.fromisoformat(link_dates[0]) <= today:
+            continue
+        try:
+            metadata, size, fetched = leaflet_metadata(url, cache, refresh=True)
+        except ValueError as error:
+            if str(error) == "LEAFLET_SOURCE_RETIRED":
+                continue
+            raise
+        transferred += size
+        requests += fetched
+        start = date.fromisoformat(metadata["offerStartDate"])
+        end = date.fromisoformat(metadata["offerEndDate"])
+        if metadata["name"] == "Gazetka" and start <= today <= end:
+            matches.append((start, metadata))
+    if not matches:
+        raise ValueError("NO_CURRENT_LEAFLET")
+    _, metadata = max(matches, key=lambda entry: entry[0])
+    pdf, size, fetched = leaflet_pdf(metadata, cache, refresh)
+    return metadata, pdf, transferred + size, requests + fetched
 
 
 def render_review(result, pdf_path, output):
@@ -491,7 +574,9 @@ def run(metadata, pdf_path, output, cache, render=False):
 def main():
     started = time.perf_counter()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--flyer-url")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--flyer-url")
+    source.add_argument("--current", action="store_true", help="Download the active Polish weekly Lidl leaflet")
     parser.add_argument("--metadata", type=Path)
     parser.add_argument("--pdf", type=Path)
     parser.add_argument("--output", type=Path, required=True)
@@ -502,18 +587,29 @@ def main():
     parser.add_argument("--publication-review", type=Path, help="Complete reviewed publication allowlist, bound to source SHA-256")
     args = parser.parse_args()
     args.cache_dir.mkdir(parents=True, exist_ok=True)
+    if args.current:
+        cutoff = time.time() - 14 * 86400
+        for pattern in ("gazetka-*.json", "extracted-*.json", "*.pdf", "*.pdf.etag"):
+            for entry in args.cache_dir.glob(pattern):
+                if entry.is_file() and entry.stat().st_mtime < cutoff:
+                    entry.unlink(missing_ok=True)
     if args.flyer_url:
         metadata, pdf_path, downloaded, requests = acquire(args.flyer_url, args.cache_dir, args.refresh)
+    elif args.current:
+        metadata, pdf_path, downloaded, requests = discover_current(
+            args.cache_dir, datetime.now(ZoneInfo("Europe/Warsaw")).date(), args.refresh)
     elif args.metadata and args.pdf:
         payload = json.loads(args.metadata.read_text())
         metadata, pdf_path, downloaded, requests = payload.get("flyer", payload), args.pdf, 0, 0
     else:
-        parser.error("Provide --flyer-url or both --metadata and --pdf")
+        parser.error("Provide --current, --flyer-url or both --metadata and --pdf")
     result = run(metadata, pdf_path, args.output, args.cache_dir, args.render_review)
     if args.publication_review:
-        apply_publication_review(result, json.loads(args.publication_review.read_text()))
-        if args.render_review:
-            render_review(result, pdf_path, args.output)
+        review = json.loads(args.publication_review.read_text())
+        if not args.current or review["pdfSha256"] == result["pdfSha256"]:
+            apply_publication_review(result, review)
+            if args.render_review:
+                render_review(result, pdf_path, args.output)
     if args.audit:
         apply_audit(result, json.loads(args.audit.read_text()))
         verified = [r for r in result["offers"] if r.get("verification") == "VERIFIED_AGAINST_SOURCE"]

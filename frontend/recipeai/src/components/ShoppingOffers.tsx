@@ -55,7 +55,11 @@ export default function ShoppingOffers({ planId }: { planId?: string | null }) {
     {failed && <p role="alert">{pl ? 'Nie udało się pobrać promocji. Spróbuj ponownie. Dostępne zapisane ceny pozostają widoczne.' : 'Could not load offers. Try again. Available saved prices remain visible.'}</p>}
     {offers && <>
       <p role="status">{offers.length ? (pl ? `Dostępne produkty z obsługiwaną ceną: ${productCount}. Wybierz w tygodniu dni i posiłki.` : `${productCount} products with supported prices available. Choose days and meals in your week.`) : (pl ? 'Brak aktualnych promocji. Nadal możesz zaplanować posiłki.' : 'No current offers. You can still plan meals.')}</p>
-      {summary && !expired ? <div className="space-y-2 rounded-lg bg-primary/5 p-3 text-sm">
+      {summary && !expired ? <div
+        className="space-y-2 rounded-lg bg-primary/5 p-3 text-sm"
+        role="group"
+        aria-label={pl ? 'Wynik importu gazetki' : 'Leaflet import result'}
+      >
         <p>Lidl · {summary.title}</p>
         {automatic && <p>{pl ? 'Wyświetlamy promocje z jednoznaczną ceną, okresem ważności i warunkami.' : 'Offers with clear prices, dates and terms are shown.'}</p>}
         <a className="underline" href={summary.sourceUrl} target="_blank" rel="noopener noreferrer">{pl ? 'Otwórz gazetkę źródłową' : 'Open source leaflet'}</a>

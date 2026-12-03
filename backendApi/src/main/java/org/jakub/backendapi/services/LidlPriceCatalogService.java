@@ -25,7 +25,7 @@ public class LidlPriceCatalogService {
     public synchronized LidlCatalogStore.Result refresh(boolean force) {
         if (!enabled) return store.latest();
         Instant now = Instant.now(); var latest = store.latest();
-        long lifetime = force ? 60 : latest != null && Set.of("LIVE_FETCH_INCOMPLETE", "LIVE_NO_SUPPORTED_PRICES", "LIVE_LEAFLET_FETCH_FAILED", "LIVE_LEAFLET_REVIEW_REQUIRED").contains(latest.status()) ? 300 : 21600;
+        long lifetime = force ? 5 : latest != null && Set.of("LIVE_FETCH_INCOMPLETE", "LIVE_NO_SUPPORTED_PRICES", "LIVE_LEAFLET_FETCH_FAILED", "LIVE_LEAFLET_REVIEW_REQUIRED", "LIVE_LEAFLET_EXPIRED", "LIVE_LEAFLET_NO_SUPPORTED_PRICES").contains(latest.status()) ? 300 : 21600;
         if (latest != null && latest.sourceVersion() == LidlCatalogStore.SOURCE_VERSION && latest.fetchedAt().isAfter(now.minusSeconds(lifetime))
                 && leaflet.enabled() == latest.status().startsWith("LIVE_LEAFLET_")
                 && latest.fetchedAt().atZone(ZoneId.of("Europe/Warsaw")).toLocalDate().equals(now.atZone(ZoneId.of("Europe/Warsaw")).toLocalDate())) return latest;
@@ -33,11 +33,18 @@ public class LidlPriceCatalogService {
             LidlLeafletImportService.Batch batch;
             try { batch = leaflet.fetch(force); }
             catch (RuntimeException failed) {
-                String status = "UNREVIEWED_LEAFLET".equals(failed.getMessage()) ? "LIVE_LEAFLET_REVIEW_REQUIRED" : "LIVE_LEAFLET_FETCH_FAILED";
+                String status = switch (Objects.toString(failed.getMessage(), "")) {
+                    case "NO_CURRENT_LEAFLET" -> "LIVE_LEAFLET_EXPIRED";
+                    case "UNREVIEWED_LEAFLET" -> "LIVE_LEAFLET_REVIEW_REQUIRED";
+                    default -> "LIVE_LEAFLET_FETCH_FAILED";
+                };
                 return store.save(List.of(), 0, false, Instant.now(), status, latest == null ? null : latest.leaflet());
             }
-            return store.save(batch.prices(), batch.summary().candidates(), true, Instant.now(),
-                    batch.prices().isEmpty() ? "LIVE_LEAFLET_EXPIRED" : "LIVE_LEAFLET_REVIEWED", batch.summary());
+            String status = batch.reviewed()
+                    ? (batch.prices().isEmpty() ? "LIVE_LEAFLET_EXPIRED" : "LIVE_LEAFLET_REVIEWED")
+                    : (batch.prices().isEmpty() ? "LIVE_LEAFLET_NO_SUPPORTED_PRICES" : "LIVE_LEAFLET_AUTOMATIC");
+            return store.save(batch.prices(), batch.summary().candidates(), !batch.prices().isEmpty() || batch.reviewed(),
+                    Instant.now(), status, batch.summary());
         }
         Map<String, List<LidlPriceParser.Price>> supported = new HashMap<>(); Set<String> seen = new HashSet<>(); Set<String> conflicting = new HashSet<>(); boolean complete = true;
         Integer total = null;
