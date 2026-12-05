@@ -15,7 +15,7 @@ import java.util.*;
 @Service
 public class LidlCatalogStore {
     public static final String SOURCE_TYPE = "LIDL_PUBLIC";
-    public static final int SOURCE_VERSION = 8;
+    public static final int SOURCE_VERSION = 9;
     public record Result(UUID id, Instant fetchedAt, String status, int candidates, int published, int sourceVersion, LeafletSummary leaflet) {
         public Result(UUID id, Instant fetchedAt, String status, int candidates, int published, int sourceVersion) {
             this(id, fetchedAt, status, candidates, published, sourceVersion, null);

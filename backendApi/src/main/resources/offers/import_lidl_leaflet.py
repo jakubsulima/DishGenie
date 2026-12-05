@@ -29,6 +29,7 @@ VERSION = "lidl-native-pdf-2"
 MONEY = re.compile(r"^(\d{1,4}[,.]\d{2})\*?$")
 PACK = re.compile(r"^(?:(\d+)\s*[x×]\s*)?(\d+(?:[,.]\d+)?)\s*(kg|g|ml|l|szt\.?)$", re.I)
 DATE = re.compile(r"(?<!\d)(\d{1,2})\.(\d{2})(?!\d)")
+ONE_DAY = re.compile(r"\btylko\s+we?\s+(?:poniedziałek|wtorek|środę|czwartek|piątek|sobotę|niedzielę),?\s+\d{1,2}\.\d{2}\b", re.I)
 LEAFLETS_PAGE = "https://www.lidl.pl/c/nasze-gazetki/s10008614"
 LEAFLET_URL = r"https://www\.lidl\.pl/l/pl/gazetki/([a-z0-9-]+)/ar/0(?:\?_ab=1)?"
 WEEKLY_LINK = re.compile(r'href="(https://www\.lidl\.pl/l/pl/gazetki/gazetka-\d{2}-\d{2}-(?:[a-z]+-)?kw\d{1,2}/ar/0)(?:\?_ab=1)?"')
@@ -130,6 +131,13 @@ def dates_in(text, anchor):
     return result
 
 
+def offer_dates(text, anchor):
+    dates = dates_in(text, anchor)
+    if len(dates) == 1 and ONE_DAY.search(text):
+        return dates * 2
+    return dates
+
+
 def extract_fields(name, text_lines, header, metadata):
     text = "\n".join(text_lines)
     lower = text.lower()
@@ -162,8 +170,8 @@ def extract_fields(name, text_lines, header, metadata):
     elif quantity:
         quantity["meaning"] = "ADVERTISED_AMOUNT"
     anchor = date.fromisoformat(metadata["offerStartDate"])
-    card_dates = dates_in(text, anchor)
-    page_dates = dates_in(header, anchor)
+    card_dates = offer_dates(text, anchor)
+    page_dates = offer_dates(header, anchor)
     selected_dates = card_dates or page_dates
     validity = {"from": None, "to": None, "basis": "CARD" if card_dates else "PAGE"}
     if len(selected_dates) == 2 and selected_dates[0] <= selected_dates[1]:
@@ -200,6 +208,8 @@ def extract_page(page, metadata):
     names = name_blocks(words)
     prices = [w for w in words if "LidlFontPrice" in w["fontname"] and w["size"] >= 20 and MONEY.fullmatch(w["text"])]
     header = "\n".join(line_text(row) for row in lines([w for w in words if w["top"] < 62 and w["size"] <= 22]))
+    anchor = date.fromisoformat(metadata["offerStartDate"])
+    all_dates = dates_in(" ".join(w["text"] for w in words), anchor)
     regional = any("regionie" in w["text"].lower() for w in words)
     matches = []
     for price in prices:
@@ -244,7 +254,7 @@ def extract_page(page, metadata):
         above = [w for w in words if left - 2 <= w["x0"] < right and previous_bottom < w["top"] < name["bbox"][1]
                  and w["size"] <= 22]
         banner = "\n".join(line_text(row) for row in lines(above))
-        banner_dates = dates_in(banner, date.fromisoformat(metadata["offerStartDate"]))
+        banner_dates = offer_dates(banner, anchor)
         bottom = min([n["bbox"][1] - 5 for n in names if left - 3 <= n["bbox"][0] < right
                       and n["bbox"][1] > max(name["bbox"][3] + 8, price["top"] + price["size"] * .5)], default=page.height - 28)
         bottom = min(bottom, max(name["bbox"][3] + 85, price["bottom"] + 45), page.height - 28)
@@ -254,8 +264,9 @@ def extract_page(page, metadata):
         fields = extract_fields(name["name"], text_lines, banner if len(banner_dates) == 2 else header, metadata)
         if fields["validity"]["basis"] == "PAGE" and len(banner_dates) == 2:
             fields["validity"]["basis"] = "BANNER"
-        all_dates = dates_in(" ".join(w["text"] for w in words), date.fromisoformat(metadata["offerStartDate"]))
-        if fields["validity"]["basis"] == "PAGE" and len(all_dates) > 2:
+        validity = fields["validity"]
+        single_day = validity["from"] is not None and validity["from"] == validity["to"]
+        if validity["basis"] == "PAGE" and len(all_dates) > (1 if single_day else 2):
             fields["validity"] = {"from": None, "to": None, "basis": "AMBIGUOUS_PAGE"}
             fields["reviewReasons"].append("MULTIPLE_VALIDITY_WINDOWS")
         if page.page_number == 1 and len(prices) > 3:
