@@ -162,6 +162,31 @@ class WeekCycleIntegrationTest {
         assertThatThrownBy(()->trips.reviewStock(email,trip.id(),line.id(),new StockReview(completed.version(),UUID.randomUUID(),"HOME",null,null))).hasMessageContaining("complete");
         assertThat(trips.get(email,trip.id()).trip()).isEqualTo(completed.trip());
     }
+
+    @Test void recheckingAnUnknownQuantityPreservesIt() throws Exception {
+        var plan = cycle.create(email, new Start(settings(1), List.of(), Set.of())).view();
+        var slotId = plan.plan().slots().get(0).id();
+        var generationId = UUID.randomUUID();
+        var work = plans.beginGeneration(email, plan.id(), slotId, new Generate(plan.version(), generationId));
+        plan = plans.finishGeneration(email, plan.id(), slotId, generationId, work.view().version(), recipe("Starszy przepis", 0));
+        var trip = trips.prepare(email, plan.id(), new Prepare(plan.version(), UUID.randomUUID(), Set.of()));
+        var line = trip.trip().lines().get(0);
+        assertThat(line.toBuy()).isNull();
+        trip = trips.changeLine(email, trip.id(), line.id(), new LineChange(trip.version(), UUID.randomUUID(), "IN_BASKET"));
+
+        var recheck = new StockReview(trip.version(), UUID.randomUUID(), "CHECK", null, null);
+        mvc.perform(post("/v4/shopping-trips/" + trip.id() + "/lines/" + line.id() + "/stock")
+                .with(user(email).roles("USER")).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(recheck)))
+                .andExpect(status().isOk());
+
+        var saved = trips.get(email, trip.id()).trip().lines().get(0);
+        assertThat(saved.toBuy()).isNull();
+        assertThat(saved.suggestedAmount()).isNull();
+        assertThat(saved.needsReview()).isTrue();
+        assertThat(saved.state()).isEqualTo("NEEDED");
+    }
+
     @Test void keepingAMealForReplanningDoesNotBlockItsCookedPortionManagement() {
         rice(500d,QuantityAccuracy.EXACT);
         var p=generate(cycle.create(email,new Start(settings(1),List.of(),Set.of())).view(),0);

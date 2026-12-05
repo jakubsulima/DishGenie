@@ -41,7 +41,7 @@ public class MealPlanCandidateService {
                 .filter(o -> !Boolean.TRUE.equals(o.details().couponRequired()) || settings.shopping().confirmedCouponOffers().contains(o.id()))
                 .filter(o -> validation.allowedIngredient(email, o.details().productName(), settings.locale()))
                 .toList();
-        return rank(eligible, settings.shopping().selectedOffers());
+        return rank(eligible, settings.shopping().selectedOffers()).stream().limit(100).toList();
     }
     public List<Offer> dealsForPlan(String email, View plan) {
         var settings = plan.plan().settings();
@@ -50,7 +50,7 @@ public class MealPlanCandidateService {
         var today = LocalDate.now(ZoneId.of("Europe/Warsaw"));
         return deals(email, settings).stream().filter(offer -> !offer.details().validTo().isBefore(today)).toList();
     }
-    public List<Offer> recommendedOffers(String email, List<Offer> available) {
+    public List<Offer> catalogOffers(String email, List<Offer> available) {
         return rank(available.stream().filter(o -> validation.allowedIngredient(email, o.details().productName(), "pl")).toList(), Set.of());
     }
     public void requireOffers(String email) { offers.requireAvailableTo(email); }
@@ -59,11 +59,9 @@ public class MealPlanCandidateService {
     }
     /** A store-declared reference price can rank a reduction; it never becomes a current shopping price. */
     public List<Offer> rank(List<Offer> available, Set<UUID> selected) {
-        var sorted = available.stream().sorted(Comparator.comparing((Offer o) -> !selected.contains(o.id()))
+        return available.stream().sorted(Comparator.comparing((Offer o) -> !selected.contains(o.id()))
                 .thenComparing(this::saving, Comparator.reverseOrder())
                 .thenComparing(this::unitPrice).thenComparing(Offer::id)).toList();
-        // Keep the regular-price alternative as well: a coupon limit may cover only part of the basket.
-        return sorted.stream().limit(100).toList();
     }
     private String identity(Offer offer) { return offer.ingredientKey() == null ? "id:" + offer.details().ingredientId() : offer.ingredientKey(); }
     private BigDecimal unitPrice(Offer offer) {

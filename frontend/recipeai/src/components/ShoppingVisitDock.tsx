@@ -43,14 +43,15 @@ export default function ShoppingVisitDock({ manual }: { manual: ReactNode | ((op
       const trips = tripResult.status === 'fulfilled' ? tripResult.value : cachedShoppingTrips(account);
       const summaries = planResult.status === 'fulfilled' ? planResult.value : [];
       setHistory(trips); setPlans(summaries);
-      const currentSimple = !planId && !tripId && !manualOnly
-        ? preferredMealPlan(summaries.filter(item => isSimplePlanSchema(item.schemaVersion))) : undefined;
       const selectedTrip = tripId ? trips.find(item => item.id === tripId) ?? await getTrip(tripId)
-        : manualOnly || currentSimple ? undefined : trips.find(item => (item.status === 'DRAFT' || item.status === 'IN_PROGRESS') && (!planId || item.planId === planId));
+        : manualOnly ? undefined : trips.find(item => (item.status === 'DRAFT' || item.status === 'IN_PROGRESS') && (!planId || item.planId === planId));
       if (ignore) return;
       if (planId && selectedTrip && selectedTrip.planId !== planId) throw new Error('Shopping visit belongs to another plan');
       setTrip(selectedTrip ?? null);tripRef.current=selectedTrip??null;
-      const selectedPlanId = manualOnly ? null : planId ?? currentSimple?.id ?? selectedTrip?.planId ?? (selectedTrip ? null : preferredMealPlan(summaries)?.id);
+      const preferred = !selectedTrip && !planId && !manualOnly
+        ? preferredMealPlan(summaries.filter(item => isSimplePlanSchema(item.schemaVersion))) ?? preferredMealPlan(summaries)
+        : undefined;
+      const selectedPlanId = manualOnly ? null : planId ?? selectedTrip?.planId ?? preferred?.id;
       if (selectedPlanId) {
         const saved = explicitPlan ?? await getMealPlan(selectedPlanId);
         if (!ignore) setPlan(saved);

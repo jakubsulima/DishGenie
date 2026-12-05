@@ -115,7 +115,11 @@ public class ShoppingTripService {
                 unit=in.unit();
             }
             boolean check=in.decision().equals("CHECK");
-            Double amount=in.decision().equals("HOME")?0d:check?line.toBuy():in.amount();
+            Double amount = switch (in.decision()) {
+                case "HOME" -> 0d;
+                case "CHECK" -> line.toBuy();
+                default -> in.amount();
+            };
             var reviewed=new TripLine(line.id(),line.source(),line.manualItemId(),line.requirementKey(),line.name(),line.needed(),line.fromHome(),amount,unit,check,line.slotIds(),"NEEDED",
                 line.purchasedAmount(),line.purchasedUnit(),line.importToFridge(),line.importStatus(),line.actualPrice(),amount,line.department(),line.store(),null);
             var rows=d.lines().stream().map(l->l.id().equals(lineId)?reviewed:l).toList();

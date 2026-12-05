@@ -41,7 +41,10 @@ export class ShoppingTripQueue {
   getSnapshot = () => this.snapshot;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   private update(patch: Partial<TripQueueSnapshot>) {
-    this.snapshot = { ...this.snapshot, ...patch };
+    const currentTrip = this.snapshot.trip;
+    // Replayed commands can acknowledge the edit with an older trip version.
+    const trip = patch.trip && patch.trip.version > currentTrip.version ? patch.trip : currentTrip;
+    this.snapshot = { ...this.snapshot, ...patch, trip };
     localStorage.setItem(this.key, JSON.stringify({ trip: this.snapshot.trip, edits: this.snapshot.edits }));
     this.listeners.forEach(listener => listener());
   }
