@@ -2,6 +2,8 @@ package org.jakub.backendapi.services;
 
 import org.jakub.backendapi.dto.MealPlanDto.Store;
 import org.jakub.backendapi.dto.StoreOfferDto.SourceStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import java.time.*;
@@ -9,6 +11,8 @@ import java.util.*;
 
 @Service
 public class LidlPriceCatalogService {
+    private static final Logger log = LoggerFactory.getLogger(LidlPriceCatalogService.class);
+
     private final LidlReviewCaptureService source;
     private final LidlPriceParser parser;
     private final LidlCatalogStore store;
@@ -33,18 +37,28 @@ public class LidlPriceCatalogService {
             LidlLeafletImportService.Batch batch;
             try { batch = leaflet.fetch(force); }
             catch (RuntimeException failed) {
-                String status = switch (Objects.toString(failed.getMessage(), "")) {
+                String reason = Objects.toString(failed.getMessage(), "");
+                String status = switch (reason) {
                     case "NO_CURRENT_LEAFLET" -> "LIVE_LEAFLET_EXPIRED";
                     case "UNREVIEWED_LEAFLET" -> "LIVE_LEAFLET_REVIEW_REQUIRED";
                     default -> "LIVE_LEAFLET_FETCH_FAILED";
                 };
+                if (status.equals("LIVE_LEAFLET_FETCH_FAILED")) {
+                    log.warn("Lidl leaflet import failed: {}",
+                            reason.matches("LEAFLET_[A-Z_]+") ? reason : failed.getClass().getSimpleName());
+                } else {
+                    log.info("Lidl leaflet catalog status: {}", status);
+                }
                 return store.save(List.of(), 0, false, Instant.now(), status, latest == null ? null : latest.leaflet());
             }
             String status = batch.reviewed()
                     ? (batch.prices().isEmpty() ? "LIVE_LEAFLET_EXPIRED" : "LIVE_LEAFLET_REVIEWED")
                     : (batch.prices().isEmpty() ? "LIVE_LEAFLET_NO_SUPPORTED_PRICES" : "LIVE_LEAFLET_AUTOMATIC");
-            return store.save(batch.prices(), batch.summary().candidates(), !batch.prices().isEmpty() || batch.reviewed(),
+            var result = store.save(batch.prices(), batch.summary().candidates(), !batch.prices().isEmpty() || batch.reviewed(),
                     Instant.now(), status, batch.summary());
+            log.info("Lidl leaflet catalog refreshed: status={}, edition={}, products={}, published={}",
+                    result.status(), batch.summary().startDate(), batch.summary().products(), result.published());
+            return result;
         }
         Map<String, List<LidlPriceParser.Price>> supported = new HashMap<>(); Set<String> seen = new HashSet<>(); Set<String> conflicting = new HashSet<>(); boolean complete = true;
         Integer total = null;
