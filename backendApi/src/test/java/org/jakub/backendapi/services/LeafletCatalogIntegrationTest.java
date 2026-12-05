@@ -24,6 +24,7 @@ import static org.mockito.Mockito.*;
         "app.offers.lidl-price-import-enabled=true", "app.offers.initial-delay-ms=86400000"})
 class LeafletCatalogIntegrationTest {
     @Autowired LidlPriceCatalogService catalog;
+    @Autowired LidlCatalogStore store;
     @Autowired StoreOfferService offers;
     @Autowired StoreOfferRepository repository;
     @Autowired OfferSourceRunRepository runs;
@@ -71,6 +72,17 @@ class LeafletCatalogIntegrationTest {
         var confirmed = pricing.preview(user.getEmail(), plan.id(), new StoreOfferDto.QuoteRequest(plan.version(), today.plusDays(1), Set.of(Store.LIDL), Set.of(coupon.id())));
         assertThat(confirmed.baskets().get(0).knownTotal()).isEqualByComparingTo("4.99");
         assertThat(confirmed.sources().get(0).status()).isEqualTo("LIVE_LEAFLET_REVIEWED");
+    }
+    @Test void planningRevalidatesTheLeafletAndReusesTheRecentResult() {
+        var old = Instant.now().minusSeconds(600);
+        store.save(List.of(), 0, false, old, "LIVE_LEAFLET_REVIEWED", null);
+
+        catalog.ensureFresh(Set.of(Store.LIDL), true);
+        catalog.ensureFresh(Set.of(Store.LIDL), true);
+
+        verify(source, times(1)).fetch(true);
+        assertThat(store.latest().fetchedAt()).isAfter(old);
+        assertThat(offers.eligible(Set.of(Store.LIDL), today.plusDays(1), Instant.now())).isNotEmpty();
     }
     @Test void failedOrChangedLeafletPreservesTheLastValidCatalogAndReportsFailure() {
         catalog.refresh(true); var ids = repository.findAll().stream().map(StoreOffer::getId).toList(); runs.deleteAll();

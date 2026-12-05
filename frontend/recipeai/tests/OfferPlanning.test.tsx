@@ -36,6 +36,67 @@ test('the simplified planner can start without promotions after offers load', as
     shopping: expect.objectContaining({ shoppingDate: null, selectedOffers: [], confirmedCouponOffers: [] }),
   }));
   await screen.findByRole('button', { name: 'Continue planning' });
+  expect(getOffers).toHaveBeenCalledExactlyOnceWith(['LIDL'], localDateInput(), true);
+});
+
+test('planning refreshes the complete catalog and asks for review when selected terms change', async () => {
+  const create = vi.fn().mockResolvedValue(undefined);
+  const revised = { ...offer, version: 1, details: { ...offer.details, maximumPackages: 1 } };
+  vi.mocked(getOffers).mockResolvedValueOnce({ offers: [offer], sourceStatus: 'LIVE_PARTIAL' });
+  vi.mocked(getOffers).mockResolvedValue({ offers: [revised], sourceStatus: 'LIVE_PARTIAL' });
+  render(language(<SimplePlanStart scope="simple-form:7" userId={7} offerSelection={draft}
+    busy={false} onCreate={create} onDraftChange={vi.fn()} />));
+
+  const choice = await screen.findByRole('checkbox', { name: /Use offer: Chicken/ });
+  expect(choice).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Build meal plan' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Promotions changed');
+  expect(choice).not.toBeChecked();
+  expect(create).not.toHaveBeenCalled();
+
+  fireEvent.click(choice);
+  fireEvent.click(screen.getByRole('button', { name: 'Build meal plan' }));
+  await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    planningMode: 'PROMOTIONS_FIRST',
+    shopping: expect.objectContaining({ selectedOffers: ['chicken'], confirmedCouponOffers: ['chicken'] }),
+  })));
+  expect(vi.mocked(getOffers).mock.calls).toEqual(Array.from({ length: 3 }, () => [['LIDL'], localDateInput(), true]));
+  await screen.findByRole('button', { name: 'Continue planning' });
+});
+
+test('a failed source refresh keeps cached offers visible and leaves practical planning available', async () => {
+  const create = vi.fn().mockResolvedValue(undefined);
+  vi.mocked(getOffers).mockResolvedValueOnce({ offers: [offer], sourceStatus: 'LIVE_PARTIAL' });
+  vi.mocked(getOffers).mockResolvedValueOnce({ offers: [offer], sourceStatus: 'LIVE_LEAFLET_FETCH_FAILED' });
+  render(language(<SimplePlanStart scope="simple-form:7" userId={7} offerSelection={draft}
+    busy={false} onCreate={create} onDraftChange={vi.fn()} />));
+
+  const choice = await screen.findByRole('checkbox', { name: /Use offer: Chicken/ });
+  fireEvent.click(screen.getByRole('button', { name: 'Build meal plan' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not check the current promotions');
+  expect(choice).toBeChecked();
+  expect(create).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Plan without promotions' }));
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ planningMode: 'PRACTICAL' }));
+  await screen.findByRole('button', { name: 'Continue planning' });
+});
+
+test('refreshing only verification metadata keeps the selected offer', async () => {
+  const create = vi.fn().mockResolvedValue(undefined);
+  const previous = { ...offer, version: 1, details: { ...offer.details, version: 0 } };
+  const verified = { ...offer, version: 2, details: { ...offer.details, version: 1, verifiedAt: '2026-01-02T00:00:00Z' } };
+  vi.mocked(getOffers).mockResolvedValueOnce({ offers: [previous], sourceStatus: 'LIVE_PARTIAL' });
+  vi.mocked(getOffers).mockResolvedValueOnce({ offers: [verified], sourceStatus: 'LIVE_PARTIAL' });
+  render(language(<SimplePlanStart scope="simple-form:7" userId={7} offerSelection={draft}
+    busy={false} onCreate={create} onDraftChange={vi.fn()} />));
+
+  expect(await screen.findByRole('checkbox', { name: /Use offer: Chicken/ })).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Build meal plan' }));
+  await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    shopping: expect.objectContaining({ selectedOffers: ['chicken'], confirmedCouponOffers: ['chicken'] }),
+  })));
+  await screen.findByRole('button', { name: 'Continue planning' });
 });
 
 test('explicit product and coupon choices move into the planner while ordinary viewing changes no defaults',async()=>{

@@ -25,17 +25,23 @@ public class LidlPriceCatalogService {
         this.source = source; this.parser = parser; this.store = store; this.offers = offers; this.enabled = enabled; this.leaflet = leaflet;
     }
     public boolean enabled() { return enabled; }
-    public void ensureFresh(Set<Store> selected) { if (selected.contains(Store.LIDL)) refresh(false); }
-    public synchronized LidlCatalogStore.Result refresh(boolean force) {
+    public void ensureFresh(Set<Store> selected) { ensureFresh(selected, false); }
+    public void ensureFresh(Set<Store> selected, boolean forPlanning) {
+        if (selected.contains(Store.LIDL)) refresh(false, forPlanning);
+    }
+    public LidlCatalogStore.Result refresh(boolean force) { return refresh(force, false); }
+    private synchronized LidlCatalogStore.Result refresh(boolean force, boolean forPlanning) {
         if (!enabled) return store.latest();
         Instant now = Instant.now(); var latest = store.latest();
-        long lifetime = force ? 5 : latest != null && Set.of("LIVE_FETCH_INCOMPLETE", "LIVE_NO_SUPPORTED_PRICES", "LIVE_LEAFLET_FETCH_FAILED", "LIVE_LEAFLET_REVIEW_REQUIRED", "LIVE_LEAFLET_EXPIRED", "LIVE_LEAFLET_NO_SUPPORTED_PRICES").contains(latest.status()) ? 300 : 21600;
-        if (latest != null && latest.sourceVersion() == LidlCatalogStore.SOURCE_VERSION && latest.fetchedAt().isAfter(now.minusSeconds(lifetime))
+        boolean retry = latest != null && Set.of("LIVE_FETCH_INCOMPLETE", "LIVE_NO_SUPPORTED_PRICES", "LIVE_LEAFLET_FETCH_FAILED",
+                "LIVE_LEAFLET_REVIEW_REQUIRED", "LIVE_LEAFLET_EXPIRED", "LIVE_LEAFLET_NO_SUPPORTED_PRICES").contains(latest.status());
+        Duration lifetime = force ? Duration.ofSeconds(5) : forPlanning || retry ? Duration.ofMinutes(5) : Duration.ofHours(6);
+        if (latest != null && latest.sourceVersion() == LidlCatalogStore.SOURCE_VERSION && latest.fetchedAt().isAfter(now.minus(lifetime))
                 && leaflet.enabled() == latest.status().startsWith("LIVE_LEAFLET_")
                 && latest.fetchedAt().atZone(ZoneId.of("Europe/Warsaw")).toLocalDate().equals(now.atZone(ZoneId.of("Europe/Warsaw")).toLocalDate())) return latest;
         if (leaflet.enabled()) {
             LidlLeafletImportService.Batch batch;
-            try { batch = leaflet.fetch(force); }
+            try { batch = leaflet.fetch(force || forPlanning); }
             catch (RuntimeException failed) {
                 String reason = Objects.toString(failed.getMessage(), "");
                 String status = switch (reason) {

@@ -27,12 +27,14 @@ public class OfferCatalogController {
         catalog.refresh(true);
         return catalog.status(Set.of(Store.values()), LocalDate.now(ZoneId.of("Europe/Warsaw")));
     }
-    @GetMapping("/offers") public StoreOfferDto.Catalog catalog(org.springframework.security.core.Authentication user, @RequestParam Set<Store> stores, @RequestParam LocalDate shoppingDate) {
+    @GetMapping("/offers") public StoreOfferDto.Catalog catalog(org.springframework.security.core.Authentication user,
+            @RequestParam Set<Store> stores, @RequestParam LocalDate shoppingDate,
+            @RequestParam(defaultValue = "false") boolean forPlanning) {
         offers.requireAvailableTo(email(user));
         LocalDate today = LocalDate.now(ZoneId.of("Europe/Warsaw"));
         if (stores.isEmpty() || shoppingDate.isBefore(today) || shoppingDate.isAfter(today.plusDays(7)))
             throw new AppException("Choose stores and a shopping date within seven days.", HttpStatus.BAD_REQUEST);
-        catalog.ensureFresh(stores);
+        catalog.ensureFresh(stores, forPlanning);
         String status = catalog.status(stores, shoppingDate).stream().filter(s -> s.store() == Store.LIDL && catalog.enabled())
                 .map(StoreOfferDto.SourceStatus::status).findFirst().orElse("MANUAL_REVIEW_ONLY");
         return new StoreOfferDto.Catalog(shoppingDate, candidates.catalogOffers(email(user), offers.eligible(stores, shoppingDate, Instant.now())), status,

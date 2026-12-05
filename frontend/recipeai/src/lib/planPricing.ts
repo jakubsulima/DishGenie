@@ -42,5 +42,5 @@ export interface LeafletImportSummary {
   reviewedCandidates: number; products: number; priceVariants: number; excludedReasons: Record<string, number>;
   importSeconds: number; paidApiCostUsd: string; cacheHit: boolean;
 }
-export const getOffers = (stores: PlanStore[], shoppingDate: string) =>
-  apiClient<{ offers: CatalogOffer[]; sourceStatus: string; importSummary?: LeafletImportSummary | null }>(`v2/offers?stores=${stores.join(",")}&shoppingDate=${shoppingDate}`, false, null, { timeoutMs: 120_000 });
+export const getOffers = (stores: PlanStore[], shoppingDate: string, forPlanning = false) =>
+  apiClient<{ offers: CatalogOffer[]; sourceStatus: string; importSummary?: LeafletImportSummary | null }>(`v2/offers?stores=${stores.join(",")}&shoppingDate=${shoppingDate}${forPlanning ? "&forPlanning=true" : ""}`, false, null, { timeoutMs: 120_000 });
