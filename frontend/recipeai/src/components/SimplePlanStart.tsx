@@ -67,7 +67,10 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
     if (!access || recovering) return;
     let active = true;
     void getOffers([store], shoppingDate).then(response => {
-      if (active) setResult({ key, offers: promotionOffers(response.offers), failed: false });
+      const failed = response.sourceStatus === 'LIVE_LEAFLET_FETCH_FAILED'
+        || response.sourceStatus === 'LIVE_LEAFLET_REVIEW_REQUIRED'
+        || response.sourceStatus === 'LIVE_FETCH_INCOMPLETE';
+      if (active) setResult({ key, offers: promotionOffers(response.offers), failed });
     }).catch(() => {
       if (active) setResult({ key, offers: [], failed: true });
     });

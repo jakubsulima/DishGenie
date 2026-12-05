@@ -66,6 +66,16 @@ test('a retired edition links to current leaflets and drops the stale source lin
  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
+test('a failed Lidl import does not claim that there are no current promotions', async () => {
+ vi.mocked(getOffers).mockResolvedValueOnce({sourceStatus:'LIVE_LEAFLET_FETCH_FAILED', offers:[]});
+ render(<LanguageProvider initialLocale="pl"><MemoryRouter><ShoppingOffers /></MemoryRouter></LanguageProvider>);
+ openPromotions();
+ fireEvent.click(screen.getByRole('button',{name:'Pobierz promocje'}));
+ expect(await screen.findByRole('alert')).toHaveTextContent('Nie udało się pobrać promocji');
+ expect(screen.queryByText('Brak aktualnych promocji. Nadal możesz zaplanować posiłki.')).not.toBeInTheDocument();
+ expect(screen.getByRole('link',{name:'Mój tydzień'})).toHaveAttribute('href','/MealPlanner');
+});
+
 test('a failed refresh still reads the available catalog', async () => {
  vi.mocked(refreshStorePrices).mockRejectedValueOnce(new Error('Too many requests'));
  vi.mocked(getOffers).mockResolvedValue({sourceStatus:'LIVE_LEAFLET_REVIEWED', offers:[]});
