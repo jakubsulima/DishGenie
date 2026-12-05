@@ -82,10 +82,11 @@ test('a failed source refresh keeps cached offers visible and leaves practical p
   await screen.findByRole('button', { name: 'Continue planning' });
 });
 
-test('refreshing only the verification date keeps the selected offer', async () => {
+test('refreshing only verification metadata keeps the selected offer', async () => {
   const create = vi.fn().mockResolvedValue(undefined);
-  const verified = { ...offer, version: 1, details: { ...offer.details, verifiedAt: '2026-01-02T00:00:00Z' } };
-  vi.mocked(getOffers).mockResolvedValueOnce({ offers: [offer], sourceStatus: 'LIVE_PARTIAL' });
+  const previous = { ...offer, version: 1, details: { ...offer.details, version: 0 } };
+  const verified = { ...offer, version: 2, details: { ...offer.details, version: 1, verifiedAt: '2026-01-02T00:00:00Z' } };
+  vi.mocked(getOffers).mockResolvedValueOnce({ offers: [previous], sourceStatus: 'LIVE_PARTIAL' });
   vi.mocked(getOffers).mockResolvedValueOnce({ offers: [verified], sourceStatus: 'LIVE_PARTIAL' });
   render(language(<SimplePlanStart scope="simple-form:7" userId={7} offerSelection={draft}
     busy={false} onCreate={create} onDraftChange={vi.fn()} />));

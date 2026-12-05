@@ -24,7 +24,7 @@ async function loadPlanningCatalog(store: PlanStore, shoppingDate: string): Prom
 }
 
 function offerTerms(offer: CatalogOffer) {
-  const details = Object.entries(offer.details).filter(([field]) => field !== 'verifiedAt');
+  const details = Object.entries(offer.details).filter(([field]) => field !== 'verifiedAt' && field !== 'version');
   details.sort(([left], [right]) => left.localeCompare(right));
   return JSON.stringify([offer.ingredientKey, details]);
 }
