@@ -321,6 +321,14 @@ describe("Simplified planner navigation and safeguards", () => {
     expect(api.getMealPlan).not.toHaveBeenCalled();
   });
 
+  test("reports a failed Lidl import when starting a new plan", async () => {
+    vi.mocked(getOffers).mockResolvedValueOnce({ offers: [], sourceStatus: "LIVE_LEAFLET_FETCH_FAILED" });
+    renderPlanner("/MealPlanner?new=1");
+    expect(await screen.findByText("Offers unavailable. You can still plan your week.")).toBeVisible();
+    expect(screen.queryByText("No current verified offers. You can still plan your week.")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Plan without promotions" })).toBeEnabled());
+  });
+
   test("an explicit plan link wins even when the new flag or another current plan exists", async () => {
     vi.mocked(api.listMealPlans).mockResolvedValue([summary("other-plan", api.localDateInput())]);
     renderPlanner("/MealPlanner?plan=plan-1&new=1");

@@ -26,7 +26,8 @@ export default function ShoppingOffers({ planId }: { planId?: string | null }) {
   const expired = sourceStatus === 'LIVE_LEAFLET_EXPIRED';
   const automatic = sourceStatus === 'LIVE_LEAFLET_AUTOMATIC' || sourceStatus === 'LIVE_LEAFLET_NO_SUPPORTED_PRICES';
   const reviewRequired = sourceStatus === 'LIVE_LEAFLET_REVIEW_REQUIRED';
-  const failed = sourceStatus === 'LIVE_LEAFLET_FETCH_FAILED' || sourceStatus === 'LOAD_FAILED';
+  const failed = sourceStatus === 'LIVE_LEAFLET_FETCH_FAILED' || sourceStatus === 'LIVE_FETCH_INCOMPLETE' || sourceStatus === 'LOAD_FAILED';
+  const showEmptyCatalog = !failed && !reviewRequired && !expired;
   async function load() {
     setBusy(true);
     setSourceStatus('');
@@ -52,9 +53,10 @@ export default function ShoppingOffers({ planId }: { planId?: string | null }) {
     </div>
     {expired && <p role="status">{pl ? 'Zapisana gazetka wygasła.' : 'The saved leaflet has expired.'}</p>}
     {reviewRequired && <p role="alert">{pl ? 'Gazetka zmieniła się i wymaga sprawdzenia. Pokazujemy dostępne zapisane ceny.' : 'The leaflet changed and needs review. Available saved prices are shown.'}</p>}
-    {failed && <p role="alert">{pl ? 'Nie udało się pobrać promocji. Spróbuj ponownie. Dostępne zapisane ceny pozostają widoczne.' : 'Could not load offers. Try again. Available saved prices remain visible.'}</p>}
+    {failed && <p role="alert">{pl ? 'Nie udało się pobrać promocji. Spróbuj ponownie.' : 'Could not load offers. Try again.'}{offers?.length ? (pl ? ' Pokazujemy dostępne zapisane promocje.' : ' Showing previously saved offers.') : ''}</p>}
     {offers && <>
-      <p role="status">{offers.length ? (pl ? `Dostępne produkty z obsługiwaną ceną: ${productCount}. Wybierz w tygodniu dni i posiłki.` : `${productCount} products with supported prices available. Choose days and meals in your week.`) : (pl ? 'Brak aktualnych promocji. Nadal możesz zaplanować posiłki.' : 'No current offers. You can still plan meals.')}</p>
+      {offers.length ? <p role="status">{pl ? `Dostępne produkty z obsługiwaną ceną: ${productCount}. Wybierz w tygodniu dni i posiłki.` : `${productCount} products with supported prices available. Choose days and meals in your week.`}</p>
+        : showEmptyCatalog && <p role="status">{pl ? 'Brak aktualnych promocji. Nadal możesz zaplanować posiłki.' : 'No current offers. You can still plan meals.'}</p>}
       {summary && !expired ? <div
         className="space-y-2 rounded-lg bg-primary/5 p-3 text-sm"
         role="group"
