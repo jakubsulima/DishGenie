@@ -62,6 +62,30 @@ class LidlAutomaticLeafletTest {
                 .containsEntry("AMBIGUOUS_LAYOUT", 1).containsEntry("CONFLICTING_CARDS", 1);
     }
 
+    @Test
+    void importsVerifiedBakeryAndFixedPackMeatCardsFromTheDecemberLeaflet() throws Exception {
+        try (var source = getClass().getResourceAsStream("/offers/lidl-2026-12-03-packaged-cards.json")) {
+            var batch = importer.parse(json.readTree(source), Instant.parse("2026-12-05T07:00:00Z"));
+            var promotions = batch.prices().stream().filter(price -> price.variant().equals("promotion")).toList();
+            assertThat(promotions).extracting(price -> price.ingredient().key()).containsExactlyInAnyOrder(
+                    "provita-roll", "sourdough-roll", "poznan-roll", "skyr-roll", "olive-oil-roll", "milk-roll",
+                    "mustard-bread", "pork-shoulder-belly-mince", "black-forest-ham", "ham-frankfurter", "parma-ham");
+            assertThat(promotions).anySatisfy(price -> {
+                assertThat(price.ingredient().key()).isEqualTo("poznan-roll");
+                assertThat(price.price()).isEqualByComparingTo("0.79");
+                assertThat(price.amount()).isEqualByComparingTo("95");
+                assertThat(price.minimum()).isEqualTo(6);
+                assertThat(price.multiple()).isEqualTo(6);
+            }).anySatisfy(price -> {
+                assertThat(price.ingredient().key()).isEqualTo("pork-shoulder-belly-mince");
+                assertThat(price.price()).isEqualByComparingTo("9.99");
+                assertThat(price.amount()).isEqualByComparingTo("500");
+                assertThat(price.maximum()).isEqualTo(4);
+                assertThat(price.ingredient().weighted()).isFalse();
+            });
+        }
+    }
+
     private JsonNode edition(String rows, int count) {
         return json.readTree("""
                 {"source":{"title":"30.11","offerStartDate":"2026-11-30",
