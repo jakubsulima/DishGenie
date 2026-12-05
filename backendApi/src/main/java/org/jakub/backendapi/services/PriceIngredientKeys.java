@@ -20,6 +20,7 @@ public final class PriceIngredientKeys {
         add("pork-ham-raw", "szynka wieprzowa surowa", "raw pork ham");
         add("duck-whole", "kaczka tuszka", "whole duck"); add("mayonnaise", "majonez", "mayonnaise");
         add("tomato", "pomidor", "pomidory", "tomato", "tomatoes");
+        add("broccoli", "brokuł", "brokuły", "broccoli");
         add("onion", "cebula", "onion", "onions"); add("garlic", "czosnek", "garlic", "garlic cloves");
         add("carrot", "marchew", "marchewka", "carrot", "carrots");
         add("potato", "ziemniak", "ziemniaki", "potato", "potatoes");
@@ -66,6 +67,7 @@ public final class PriceIngredientKeys {
         add("ham-frankfurter", "frankfurterki z szynki", "ham frankfurters");
         add("cooked-whole-shrimp", "krewetki całe gotowane z głową", "cooked whole head-on shrimp");
         add("krolewiecki-cheese", "ser Królewiecki Szwajcar", "Królewiecki Szwajcar cheese");
+        add("vanilla-homogenized-cheese", "serek homogenizowany waniliowy", "vanilla homogenized cheese");
         add("fruit-skyr", "skyr owocowy", "fruit skyr");
         add("protein-cream-cheese", "serek proteinowy", "protein cream cheese");
         add("freeze-dried-strawberry", "truskawka liofilizowana", "truskawki liofilizowane", "freeze dried strawberry", "freeze dried strawberries");
@@ -92,8 +94,9 @@ public final class PriceIngredientKeys {
         // A brand prefix does not change the ingredient; variants and preparation still do.
         value = value.replaceFirst("^(?:mlekovita|pilos)\\s+", "");
         // Match food names plus explicit merchandising/variety suffixes, never arbitrary substring matches.
-        if (value.matches("pomidory(?: truskawowe| malinowe| koktajlowe| karbowane)?(?:, luzem)?"))
+        if (value.matches("pomidory(?: truskawowe| malinowe| koktajlowe| karbowane| fioletowe)?(?:, luzem)?"))
             return new Product("tomato", "pomidor", "VEGETABLES", value.endsWith(", luzem"));
+        if (value.matches("brokuly?")) return new Product("broccoli", "brokuł", "VEGETABLES", false);
         if (value.equals("borowki amerykanskie")) return new Product("blueberry", "borówki amerykańskie", "FRUIT", false);
         if (value.equals("polskie pieczarki")) return new Product("mushroom", "pieczarki", "VEGETABLES", false);
         if (value.equals("polska zurawina, luzem")) return new Product("cranberry", "żurawina", "FRUIT", true);
@@ -117,11 +120,16 @@ public final class PriceIngredientKeys {
         if (value.equals("cukinia, luzem")) return new Product("zucchini", "cukinia", "VEGETABLES", true);
         if (value.equals("dynia pizmowa, luzem")) return new Product("butternut-squash", "dynia piżmowa", "VEGETABLES", true);
         if (value.matches("awokado(?: zielone| hass)?")) return new Product("avocado", "awokado", "FRUIT", false);
-        if (value.matches("ser gouda (?:w kawalku|w plastrach)(?:, xxl)?")) return new Product("gouda", "ser gouda", "DAIRY", false);
+        if (value.matches("ser gouda (?:w kawalku|w plastrach|holenderska w plastrach)(?:, xxl)?"))
+            return new Product("gouda", "ser gouda", "DAIRY", false);
+        if (value.equals("serenada ser dojrzewajacy krolewiecki szwajcar"))
+            return new Product("krolewiecki-cheese", "ser Królewiecki Szwajcar", "DAIRY", false);
+        if (value.equals("rolmlecz serek homogenizowany waniliowy"))
+            return new Product("vanilla-homogenized-cheese", "serek homogenizowany waniliowy", "DAIRY", false);
         if (value.equals("mieso mielone z lopatki wieprzowej, xxl")) return new Product("pork-mince", "mięso mielone wieprzowe", "MEAT_FISH", false);
-        if (value.matches("(?:polskie )?jablka czerwone, luzem")) return new Product("apple", "jabłko", "FRUIT", true);
+        if (value.matches("(?:polskie )?jablka (?:czerwone|pola), luzem")) return new Product("apple", "jabłko", "FRUIT", true);
         if (value.matches("sliwki okragle, luzem")) return new Product("plum", "śliwka", "FRUIT", true);
-        if (value.equals("banany, luzem")) return new Product("banana", "banan", "FRUIT", true);
+        if (value.matches("banany? ?, luzem")) return new Product("banana", "banan", "FRUIT", true);
         if (value.equals("mango, luzem")) return new Product("mango", "mango", "FRUIT", true);
         if (value.equals("mandarynki, luzem")) return new Product("mandarin", "mandarynka", "FRUIT", true);
         if (value.equals("granat, luzem")) return new Product("pomegranate", "granat", "FRUIT", true);
