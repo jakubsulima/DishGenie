@@ -65,7 +65,7 @@ public class MealPlanGenerationService {
                 var selected = available.stream().filter(o -> settings.shopping().selectedOffers().contains(o.id())).toList();
                 if (!simple && !selected.stream().map(StoreOfferDto.Offer::id).collect(java.util.stream.Collectors.toSet()).containsAll(settings.shopping().selectedOffers()))
                     throw new AppException("Selected offers are no longer eligible. Check the shopping date, cards and coupons before retrying.", HttpStatus.UNPROCESSABLE_ENTITY);
-                if (!simple || !selected.isEmpty()) available = selected;
+                available = selected;
             }
             if (strictPrices && available.isEmpty())
                 throw new AppException("No current priced products match these stores, shopping date and dietary preferences. Refresh offers or choose another store/date.", HttpStatus.UNPROCESSABLE_ENTITY);

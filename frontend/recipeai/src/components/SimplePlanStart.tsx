@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLanguage } from '../context/languageContext';
 import { useOffersAccessStatus } from '../context/offersAccessContext';
 import { getShoppingPreferences, localDateInput, type MealType, type PlanSettings, type PlanStore } from '../lib/mealPlans';
@@ -13,6 +13,21 @@ const field = 'mt-1 min-h-11 w-full rounded-lg border border-primary/20 bg-white
 const button = 'min-h-12 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-50';
 type OfferResult = { key: string; offers: CatalogOffer[]; failed: boolean };
 type StartBody = Omit<PlanSettings, 'requestId'>;
+
+async function loadPlanningCatalog(store: PlanStore, shoppingDate: string): Promise<OfferResult> {
+  const response = await getOffers([store], shoppingDate, true);
+  return {
+    key: `${store}/${shoppingDate}`,
+    offers: promotionOffers(response.offers),
+    failed: ['LIVE_LEAFLET_FETCH_FAILED', 'LIVE_LEAFLET_REVIEW_REQUIRED', 'LIVE_FETCH_INCOMPLETE'].includes(response.sourceStatus),
+  };
+}
+
+function offerTerms(offer: CatalogOffer) {
+  const details = Object.entries(offer.details).filter(([field]) => field !== 'verifiedAt');
+  details.sort(([left], [right]) => left.localeCompare(right));
+  return JSON.stringify([offer.ingredientKey, details]);
+}
 
 function pendingStart(scope: string): PlanSettings | null {
   try {
@@ -43,6 +58,10 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
   const [confirmed, setConfirmed] = useState<string[]>(carried?.confirmedCouponOffers ?? []);
   const [preferencesReady, setPreferencesReady] = useState(false);
   const [result, setResult] = useState<OfferResult | null>(null);
+  const [checkingOffers, setCheckingOffers] = useState(false);
+  const [offerNotice, setOfferNotice] = useState<'changed' | 'failed' | null>(null);
+  const pendingCheck = useRef<symbol | null>(null);
+  useEffect(() => () => { pendingCheck.current = null; }, []);
   const [unfinished, setUnfinished] = useState(() => pendingStart(scope));
   const recovering = unfinished !== null;
   const key = `${store}/${shoppingDate}`;
@@ -66,11 +85,8 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
   useEffect(() => {
     if (!access || recovering) return;
     let active = true;
-    void getOffers([store], shoppingDate).then(response => {
-      const failed = response.sourceStatus === 'LIVE_LEAFLET_FETCH_FAILED'
-        || response.sourceStatus === 'LIVE_LEAFLET_REVIEW_REQUIRED'
-        || response.sourceStatus === 'LIVE_FETCH_INCOMPLETE';
-      if (active) setResult({ key, offers: promotionOffers(response.offers), failed });
+    void loadPlanningCatalog(store, shoppingDate).then(current => {
+      if (active) setResult(current);
     }).catch(() => {
       if (active) setResult({ key, offers: [], failed: true });
     });
@@ -79,6 +95,7 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
 
   function changeCatalog() {
     setResult(null);
+    setOfferNotice(null);
     setSelected([]);
     setConfirmed([]);
   }
@@ -88,11 +105,50 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
     setUnfinished(pendingStart(scope));
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function checkSelectedOffers() {
+    const token = Symbol();
+    pendingCheck.current = token;
+    setCheckingOffers(true);
+    setOfferNotice(null);
+    try {
+      const current = await loadPlanningCatalog(store, shoppingDate);
+      if (pendingCheck.current !== token) return false;
+      setResult(current);
+      if (current.failed) {
+        setOfferNotice('failed');
+        return false;
+      }
+      const previous = new Map(offers.map(offer => [offer.id, offer]));
+      const latest = new Map(current.offers.map(offer => [offer.id, offer]));
+      const retained = selected.filter(id => {
+        const before = previous.get(id);
+        const after = latest.get(id);
+        return before && after && offerTerms(before) === offerTerms(after);
+      });
+      if (retained.length !== selected.length || !current.offers.length) {
+        setSelected(retained);
+        setConfirmed(confirmed.filter(id => retained.includes(id)));
+        setOfferNotice('changed');
+        return false;
+      }
+      return true;
+    } catch {
+      if (pendingCheck.current === token) setOfferNotice('failed');
+      return false;
+    } finally {
+      if (pendingCheck.current === token) {
+        pendingCheck.current = null;
+        setCheckingOffers(false);
+      }
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!meals.length || busy) return;
+    if (!meals.length || busy || pendingCheck.current) return;
     const withPromotions = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') !== 'skip' && offers.length > 0;
-    const selectedOffers = withPromotions ? selected.filter(id => offers.some(offer => offer.id === id)) : [];
+    if (withPromotions && !await checkSelectedOffers()) return;
+    const selectedOffers = withPromotions ? selected : [];
     const body: StartBody = {
       startDate, dayCount, servings, mealTypes: meals, locale: 'pl',
       stores: [store], maxMinutes, budget: null, budgetMode: 'NONE',
@@ -124,14 +180,18 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
       </button>
     </section>
   </>;
-  return <form onSubmit={submit} onChange={() => onDraftChange(true)}>
+  return <form onSubmit={event => void submit(event)} onChange={() => onDraftChange(true)}>
     <SimplePlanSteps step="Promotions" />
-    <fieldset disabled={busy || !preferencesReady} className="min-w-0">
+    <fieldset disabled={busy || checkingOffers || !preferencesReady} className="min-w-0">
       <section className="rounded-2xl border border-primary/10 bg-accent/12 px-4 py-5 sm:rounded-3xl sm:p-7" aria-labelledby="simple-offers-title">
         <div className="mb-4 sm:mb-5">
           <h2 id="simple-offers-title" className="text-2xl font-bold tracking-tight sm:text-3xl">{t('Current promotions')}</h2>
           <p className="mt-1.5 max-w-lg text-sm text-primary/75">{t('Select products you want to use, or let us pick from the available offers.')}</p>
         </div>
+        {offerNotice && <p role="alert" className="mb-3 text-sm">{t(offerNotice === 'changed'
+          ? 'Promotions changed. Review the current list before starting your meal plan.'
+          : 'Could not check the current promotions. Try again or plan without promotions.')}</p>}
+        {offersFailed && hasOffers && <p role="status" className="mb-3 text-sm">{t('Showing the last verified offers. The latest promotions could not be loaded.')}</p>}
         {offersLoading ? <p role="status" className="text-sm">{t('Loading offers...')}</p>
           : offers.length ? <OfferPicker key={key} compact offers={offers} stores={[store]} loyaltyStores={loyalty}
             selected={selected.filter(id => offers.some(offer => offer.id === id))} confirmed={confirmed} onSelected={setSelected}
@@ -176,7 +236,7 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
       </details>
       <div className="simple-plan-actions flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
         {hasOffers && <button className={`${button} w-full sm:w-auto`} type="submit" disabled={!meals.length}>
-          {t(busy ? 'Starting your meal plan…' : 'Build meal plan')}
+          {t(checkingOffers ? 'Checking current promotions…' : busy ? 'Starting your meal plan…' : 'Build meal plan')}
         </button>}
         <button className={hasOffers ? 'min-h-11 px-2 text-sm font-semibold underline disabled:opacity-50' : `${button} w-full sm:w-auto`}
           type="submit" value="skip" disabled={!meals.length}>
