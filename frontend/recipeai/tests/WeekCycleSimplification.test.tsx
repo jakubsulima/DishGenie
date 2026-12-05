@@ -410,7 +410,9 @@ test('future requirements recalculate through current-list options without mixin
  const list=await screen.findByRole('region',{name:'Shopping list'});
  expect(cycle.prepareTrip).not.toHaveBeenCalled();
  fireEvent.click(within(list).getByRole('button',{name:'Shopping options'}));
- fireEvent.click(within(list).getByRole('button',{name:'Recalculate list'}));
+ const recalculate = within(list).getByRole('button', {name:'Recalculate list'});
+ await waitFor(() => expect(recalculate).toBeEnabled());
+ fireEvent.click(recalculate);
  await waitFor(()=>expect(cycle.prepareTrip).toHaveBeenCalledWith(plan,[]));
  expect(screen.getByRole('button',{name:'Shopping history'})).toHaveAttribute('aria-expanded','false');
 });
@@ -426,9 +428,9 @@ test('shopping opened from navigation finds the preferred week without creating 
   expect(cycle.prepareTrip).not.toHaveBeenCalled();
 });
 
-test('an active visit takes precedence over another preferred week', async () => {
+test.each([4, 5])('an active visit takes precedence over a preferred schema %i plan', async schemaVersion => {
   vi.mocked(cycle.listTrips).mockResolvedValue([trip]);
-  vi.mocked(plans.listMealPlans).mockResolvedValue([{id:'other',version:1,startDate:plans.localDateInput(),dayCount:7,status:'DRAFT',plannedSlots:1,totalSlots:1}]);
+  vi.mocked(plans.listMealPlans).mockResolvedValue([{id:'other',version:1,startDate:plans.localDateInput(),dayCount:7,status:'DRAFT',plannedSlots:1,totalSlots:1,schemaVersion}]);
   renderShopping('/ShoppingList');
   await screen.findByRole('button',{name:'Finish shopping'});
   expect(plans.getMealPlan).toHaveBeenCalledWith('plan');

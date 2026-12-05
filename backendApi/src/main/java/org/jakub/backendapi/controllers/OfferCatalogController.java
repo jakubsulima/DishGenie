@@ -35,7 +35,7 @@ public class OfferCatalogController {
         catalog.ensureFresh(stores);
         String status = catalog.status(stores, shoppingDate).stream().filter(s -> s.store() == Store.LIDL && catalog.enabled())
                 .map(StoreOfferDto.SourceStatus::status).findFirst().orElse("MANUAL_REVIEW_ONLY");
-        return new StoreOfferDto.Catalog(shoppingDate, candidates.recommendedOffers(email(user), offers.eligible(stores, shoppingDate, Instant.now())), status,
+        return new StoreOfferDto.Catalog(shoppingDate, candidates.catalogOffers(email(user), offers.eligible(stores, shoppingDate, Instant.now())), status,
                 stores.contains(Store.LIDL) ? catalog.importSummary() : null);
     }
     private String email(org.springframework.security.core.Authentication user) {

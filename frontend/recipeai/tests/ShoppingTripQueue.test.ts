@@ -26,6 +26,30 @@ test('a lost response survives reload and retries its original identity and vers
  expect(vi.mocked(apiClient).mock.calls[1][2]).toEqual(original);expect(restored.getSnapshot().edits).toHaveLength(0);
  expect(cachedShoppingTrips('8')).toHaveLength(0);expect(cachedShoppingTrips('7')[0].version).toBe(2);
 });
+test('a replay acknowledges the edit and keeps the newer trip for the next write', async () => {
+  vi.mocked(apiClient).mockRejectedValueOnce(new Error('response lost'));
+  const queue = new ShoppingTripQueue('7', trip);
+  queue.enqueue({ lineId: 'rice', state: 'IN_BASKET' });
+  await vi.waitFor(() => expect(queue.getSnapshot().error).toBe('offline'));
+  const original = vi.mocked(apiClient).mock.calls[0][2];
+  queue.enqueue({ lineId: 'oil', state: 'IN_BASKET' });
+
+  const newer = { ...trip, version: 3 };
+  const restored = new ShoppingTripQueue('7', newer);
+  let versionAfterReplay: number | undefined;
+  const send = vi.mocked(apiClient);
+  send.mockResolvedValueOnce({ ...trip, version: 2 }).mockImplementationOnce(async () => {
+    versionAfterReplay = cachedShoppingTrips('7')[0].version;
+    return { ...newer, version: 4 };
+  });
+  await restored.flush();
+
+  expect(send.mock.calls[1][2]).toEqual(original);
+  expect(versionAfterReplay).toBe(3);
+  expect(send.mock.calls[2][2]).toMatchObject({ version: 3, state: 'IN_BASKET' });
+  expect(restored.getSnapshot().trip.version).toBe(4);
+  expect(restored.getSnapshot().edits).toHaveLength(0);
+});
 test('conflicts preserve all choices and retry with fresh identities after refreshing the list',async()=>{
  vi.mocked(apiClient).mockRejectedValueOnce({status:409}).mockResolvedValueOnce({...trip,version:8});
  const queue=new ShoppingTripQueue('7',trip);queue.enqueue({lineId:'rice',state:'IN_BASKET'});
