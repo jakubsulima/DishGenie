@@ -46,7 +46,9 @@ COPY --from=builder --chown=appuser:appgroup /app/build/libs/*.jar app.jar
 USER appuser
 ENV LIDL_LEAFLET_PYTHON=/opt/leaflet/bin/python LIDL_LEAFLET_WORK_DIR=/var/lib/dishgenie/leaflets
 COPY config/offers/ocr-header.png /tmp/ocr-header.png
-RUN tesseract /tmp/ocr-header.png stdout -l pol --psm 6 | grep -Fq '7.12 do 13.12'
+RUN tesseract /tmp/ocr-header.png /tmp/ocr-header -l pol --psm 6 && \
+    grep -Fq '7.12 do 13.12' /tmp/ocr-header.txt && \
+    rm /tmp/ocr-header.txt
 
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
