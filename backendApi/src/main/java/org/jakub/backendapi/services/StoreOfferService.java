@@ -26,7 +26,7 @@ public class StoreOfferService {
         SourceCard(StoreOffer offer) { this(offer.getSourceCardKey(), offer.getSourceRevision()); }
     }
     public StoreOfferService(StoreOfferRepository offers, IngredientRepository ingredients, ObjectMapper json, OfferFeatureService feature,
-                             @Value("${app.offers.lidl-leaflet-mode:LEGACY}") LidlPriceCatalogService.LeafletMode mode,
+                             @Value("${app.offers.lidl-leaflet-mode:PUBLISH}") LidlPriceCatalogService.LeafletMode mode,
                              @Value("${app.offers.lidl-leaflet-import-enabled:true}") boolean leafletEnabled) {
         this.offers = offers; this.ingredients = ingredients; this.json = json; this.feature = feature;
         this.enhancedLeaflets = leafletEnabled && mode == LidlPriceCatalogService.LeafletMode.PUBLISH;

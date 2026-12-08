@@ -23,7 +23,8 @@ import static org.mockito.Mockito.*;
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:leaflet-catalog-it",
         "security.jwt.token.secret-key=leaflet-catalog-test-secret-key-at-least-32-characters",
         "posthog.enabled=false", "spring.jpa.show-sql=false", "app.planner.jobs-enabled=false",
-        "app.offers.lidl-price-import-enabled=true", "app.offers.initial-delay-ms=86400000"})
+        "app.offers.lidl-price-import-enabled=true", "app.offers.lidl-leaflet-mode=LEGACY",
+        "app.offers.initial-delay-ms=86400000"})
 class LeafletCatalogIntegrationTest {
     @Autowired LidlPriceCatalogService catalog;
     @Autowired LidlCatalogStore store;

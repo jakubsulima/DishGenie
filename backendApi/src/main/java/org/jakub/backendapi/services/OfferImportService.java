@@ -28,7 +28,7 @@ public class OfferImportService {
     private final LidlPriceCatalogService.LeafletMode leafletMode;
     public OfferImportService(OfferImportBatchRepository batches, StoreOfferService offers, ObjectMapper json,
                               StoreOfferRepository storeOffers, LidlCatalogStore catalog, JdbcTemplate jdbc,
-                              @Value("${app.offers.lidl-leaflet-mode:LEGACY}") LidlPriceCatalogService.LeafletMode leafletMode) {
+                              @Value("${app.offers.lidl-leaflet-mode:PUBLISH}") LidlPriceCatalogService.LeafletMode leafletMode) {
         this.batches = batches; this.offers = offers; this.json = json;
         this.storeOffers = storeOffers; this.catalog = catalog; this.jdbc = jdbc; this.leafletMode = leafletMode;
     }

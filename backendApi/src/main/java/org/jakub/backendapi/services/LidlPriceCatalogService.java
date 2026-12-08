@@ -37,7 +37,7 @@ public class LidlPriceCatalogService {
                                     StoreOfferService offers, LidlLeafletImportService leaflet,
                                     OfferImportService imports, JdbcTemplate jdbc,
                                     @Qualifier("applicationTaskExecutor") Executor executor,
-                                    @Value("${app.offers.lidl-leaflet-mode:LEGACY}") LeafletMode mode,
+                                    @Value("${app.offers.lidl-leaflet-mode:PUBLISH}") LeafletMode mode,
                                     @Value("${app.offers.lidl-price-import-enabled:false}") boolean enabled) {
         this.source = source; this.parser = parser; this.store = store; this.offers = offers; this.enabled = enabled; this.leaflet = leaflet;
         this.imports = imports; this.jdbc = jdbc; this.executor = executor; this.mode = mode;

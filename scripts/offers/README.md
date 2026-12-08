@@ -45,10 +45,10 @@ bez uprawnień roota.
 
 ## Pilotaż PDF i OCR
 
-- `LIDL_LEAFLET_MODE=LEGACY` wybiera dotychczasową publikację i jest wartością domyślną.
+- `LIDL_LEAFLET_MODE=LEGACY` wybiera dotychczasową publikację.
 - `LIDL_LEAFLET_MODE=SHADOW` zapisuje porównanie i kolejkę kontroli dla administratora.
   Publikacja korzysta z dotychczasowej ścieżki. Akceptacja karty zapisuje decyzję do weryfikacji.
-- `LIDL_LEAFLET_MODE=PUBLISH` dopuszcza do katalogu kompletny i poprawny wynik OCR.
+- `LIDL_LEAFLET_MODE=PUBLISH` jest wartością domyślną i dopuszcza do katalogu kompletny i poprawny wynik OCR.
   Przed zmianą trybu obowiązują kryteria odbioru z [planu wdrożenia](../../docs/PLAN_WDROZENIA_ODCZYTU_GAZETEK_LIDLA.md).
   Powrót do `LEGACY` przywraca dotychczasowy import i dostęp do jego cen.
 
