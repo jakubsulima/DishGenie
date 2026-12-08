@@ -73,6 +73,10 @@ const polishTranslations: Record<string, string> = {
   "Selected products: {count}": "Wybrane produkty: {count}",
   "Show recommended products": "Pokaż polecane produkty",
   "Show all products ({count})": "Pokaż wszystkie produkty ({count})",
+  "Checking current promotions…": "Sprawdzam aktualne promocje…",
+  "Promotions changed. Review the current list before starting your meal plan.": "Promocje się zmieniły. Sprawdź aktualną listę przed ułożeniem jadłospisu.",
+  "Could not check the current promotions. Try again or plan without promotions.": "Nie udało się sprawdzić aktualnych promocji. Spróbuj ponownie lub zaplanuj bez promocji.",
+  "Showing the last verified offers. The latest promotions could not be loaded.": "Nie udało się pobrać najnowszych promocji. Wyświetlam ostatnie zweryfikowane oferty.",
   "Choose the products you want. We will combine them with food from your fridge when planning.": "Zaznacz produkty, które chcesz wykorzystać. Podczas planowania połączymy je z zapasami z Twojej lodówki.",
   "Verified reductions come first where a reference price is known. Check dates, quantities and coupon conditions.": "Najpierw pokazujemy potwierdzone obniżki, gdy znamy cenę odniesienia. Sprawdź daty, ilości i warunki kuponów.",
 

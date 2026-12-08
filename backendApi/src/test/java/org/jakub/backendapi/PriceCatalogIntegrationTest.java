@@ -87,7 +87,7 @@ class PriceCatalogIntegrationTest {
                     Instant.now(), true, true, true));
         }
 
-        var result = controller.catalog(new TestingAuthenticationToken(admin.getEmail(), ""), Set.of(Store.BIEDRONKA), today);
+        var result = controller.catalog(new TestingAuthenticationToken(admin.getEmail(), ""), Set.of(Store.BIEDRONKA), today, false);
         assertThat(result.offers()).hasSize(101);
         assertThat(result.offers().get(100).details().productName()).isEqualTo("Ryż testowy 101");
     }
@@ -139,7 +139,7 @@ class PriceCatalogIntegrationTest {
         assertThat(result.status()).isEqualTo("LIVE_FETCH_INCOMPLETE"); assertThat(result.published()).isZero();
         assertThat(offerRepository.count()).isEqualTo(before);
         assertThat(offers.eligible(Set.of(Store.LIDL), LocalDate.now(), Instant.now())).isNotEmpty();
-        assertThat(controller.catalog(new org.springframework.security.authentication.TestingAuthenticationToken("test@example.com", ""), Set.of(Store.LIDL), LocalDate.now()).sourceStatus()).isEqualTo("LIVE_FETCH_INCOMPLETE");
+        assertThat(controller.catalog(new org.springframework.security.authentication.TestingAuthenticationToken("test@example.com", ""), Set.of(Store.LIDL), LocalDate.now(), false).sourceStatus()).isEqualTo("LIVE_FETCH_INCOMPLETE");
     }
     @Test void expandedSourceVersionRefreshesEvenWhenTheOldCatalogWasJustFetched() {
         var first = catalog.refresh(true);

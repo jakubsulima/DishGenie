@@ -1,0 +1,271 @@
+{
+  "source": {
+    "title": "3.12",
+    "flyerUrlAbsolute": "https://www.lidl.pl/l/pl/gazetki/gazetka-03-12-czw-kw49/ar/0?_ab=1",
+    "offerStartDate": "2026-12-03"
+  },
+  "pdfSha256": "ae6ec3d40b49fdbd804a6126f0c925341d361be99136aaeb22ca1b46226cbee3",
+  "summary": {
+    "pages": 102,
+    "candidates": 12
+  },
+  "pages": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}],
+  "offers": [
+    {
+      "name": "Bułka pełnoziarnista Provita z niskim indeksem glikemicznym",
+      "page": 54,
+      "currency": "PLN",
+      "advertisedPrice": "1.49",
+      "quantity": {
+        "amount": "100",
+        "unit": "g",
+        "meaning": "ADVERTISED_AMOUNT"
+      },
+      "validity": {
+        "from": "2026-11-30",
+        "to": "2026-12-06"
+      },
+      "minimumItems": 4,
+      "multipleItems": 4,
+      "loyaltyRequired": false,
+      "couponRequired": false,
+      "reviewReasons": [],
+      "conditionsText": "Bułka pełnoziarnista\nProvita z niskim indeksem\nglikemicznym\nprzy zakupie 4\n100 g\nCena przed obniżką/cena poza\n1,75\npromocją: 1,75/szt.\n* cena za 1 szt. przy zakupie 4 szt.\nlub wielokrotności 4 szt."
+    },
+    {
+      "name": "DELUXE Bułka na zakwasie z wydłużonej fermentacji",
+      "page": 54,
+      "currency": "PLN",
+      "advertisedPrice": "1.19",
+      "quantity": {
+        "amount": "60",
+        "unit": "g",
+        "meaning": "ADVERTISED_AMOUNT"
+      },
+      "validity": {
+        "from": "2026-11-30",
+        "to": "2026-12-06"
+      },
+      "minimumItems": 3,
+      "multipleItems": 3,
+      "loyaltyRequired": false,
+      "couponRequired": false,
+      "reviewReasons": [],
+      "conditionsText": "Od pon., 30.11\nDELUXE\nBułka na zakwasie\ndo ndz., 6.12\nz wydłużonej\nfermentacji\n60 g\n100 g = 1,98\nprzy zakupie 3\nCena przed obniżką/\ncena poza promocją:\n1,39\n1,39/szt., 100 g = 2,32\n* cena za 1 szt. przy zakupie 3 szt.\nlub wielokrotności 3 szt."
+    },
+    {
+      "name": "Bułka poznańska, XXL",
+      "page": 55,
+      "currency": "PLN",
+      "advertisedPrice": "0.79",
+      "quantity": {
+        "amount": "95",
+        "unit": "g",
+        "meaning": "ADVERTISED_AMOUNT"
+      },
+      "validity": {
+        "from": "2026-11-30",
+        "to": "2026-12-06"
+      },
+      "minimumItems": 6,
+      "multipleItems": 6,
+      "loyaltyRequired": false,
+      "couponRequired": false,
+      "reviewReasons": [],
+      "conditionsText": "Bułka\npoznańska, XXL\n95 g\nprzy zakupie 6\n100 g = 0,83\nCena przed obniżką/cena poza\n0,90\npromocją: 0,90/szt., 100 g = 0,95\n* cena za 1 szt. przy zakupie 6 szt.\nlub wielokrotności 6 szt."
+    },
+    {
+      "name": "Bułka ze skyrem",
+      "page": 55,
+      "currency": "PLN",
+      "advertisedPrice": "1.25",
+      "quantity": {
+        "amount": "80",
+        "unit": "g",
+        "meaning": "ADVERTISED_AMOUNT"
+      },
+      "validity": {
+        "from": "2026-11-30",
+        "to": "2026-12-06"
+      },
+      "minimumItems": 4,
+      "multipleItems": 4,
+      "loyaltyRequired": false,
+      "couponRequired": false,
+      "reviewReasons": [],
+      "conditionsText": "Bułka ze skyrem\n80 g\nprzy zakupie 4\n100 g = 1,56\nCena przed obniżką/cena poza\n1,45\npromocją: 1,45/szt., 100 g = 1,81\n* cena za 1 szt. przy zakupie 4 szt.\nlub wielokrotności 4 szt."
+    },
+    {
+      "name": "Bułka z oliwą z oliwek, z wydłużonej fermentacji",
+      "page": 55,
+      "currency": "PLN",
+      "advertisedPrice": "1.45",
+      "quantity": {
+        "amount": "80",
+        "unit": "g",
+        "meaning": "ADVERTISED_AMOUNT"
+      },
+      "validity": {
+        "from": "2026-11-30",
+        "to": "2026-12-06"
+      },
+      "minimumItems": 2,
+      "multipleItems": 2,
+      "loyaltyRequired": false,
+      "couponRequired": false,
+      "reviewReasons": [],
+      "conditionsText": "Bułka z oliwą z oliwek,\nz wydłużonej fermentacji\n80 g\nprzy zakupie 2\n100 g = 1,81\nCena przed obniżką/cena poza promocją:\n1,65\n1,65/szt., 100 g = 2,06\n* cena za 1 szt. przy zakupie 2 szt.\nlub wielokrotności 2 szt."
+    },
+    {
+      "name": "Bułka mleczna",
+      "page": 55,
+      "currency": "PLN",
+      "advertisedPrice": "1.15",
+      "quantity": {
+        "amount": "60",
+        "unit": "g",
+        "meaning": "ADVERTISED_AMOUNT"
+      },
+      "validity": {
+        "from": "2026-11-30",
+        "to": "2026-12-06"
+      },
+      "minimumItems": 4,
+      "multipleItems": 4,
+      "loyaltyRequired": false,
+      "couponRequired": false,
+      "reviewReasons": [],
+      "conditionsText": "Bułka mleczna\n60 g\nprzy zakupie 4\n100 g = 1,92\nCena przed obniżką/cena poza\n1,29\npromocją: 1,29/szt., 100 g = 2,15\n* cena za 1 szt. przy zakupie 4 szt.\nlub wielokrotności 4 szt."
+    },
+    {
+      "name": "Zapiekanka z pieczarkami i serem",
+      "page": 56,
+      "currency": "PLN",
+      "advertisedPrice": "3.75",
+      "quantity": {
+        "amount": "150",
+        "unit": "g",
+        "meaning": "ADVERTISED_AMOUNT"
+      },
+      "validity": {
+        "from": "2026-11-30",
+        "to": "2026-12-06"
+      },
+      "minimumItems": 2,
+      "multipleItems": 2,
+      "loyaltyRequired": false,
+      "couponRequired": false,
+      "reviewReasons": [],
+      "conditionsText": "Zapiekanka z pieczarkami\ni serem\n150 g\n100 g = 2,50\nprzy zakupie 2\nCena przed obniżką/\ncena poza promocją:\n4,19\n4,19/szt., 100 g = 2,79\n* cena za 1 szt. przy zakupie 2 szt.\nlub wielokrotności 2 szt."
+    },
+    {
+      "name": "DELUXE Chleb z musztardą francuską",
+      "page": 56,
+      "currency": "PLN",
+      "advertisedPrice": "6.99",
+      "quantity": {
+        "amount": "500",
+        "unit": "g",
+        "meaning": "ADVERTISED_AMOUNT"
+      },
+      "validity": {
+        "from": "2026-11-30",
+        "to": "2026-12-06"
+      },
+      "minimumItems": 2,
+      "multipleItems": 2,
+      "loyaltyRequired": false,
+      "couponRequired": false,
+      "reviewReasons": [],
+      "conditionsText": "DELUXE\nChleb z musztardą\nOd pon., 30.11\nfrancuską\ndo ndz., 6.12\n500 g\n1 kg = 13,98\nCena przed obniżką/\ncena poza promocją:\n7,99/szt., 1 kg = 15,98\nprzy zakupie 2\n* cena za 1 szt.\nprzy zakupie 2 szt.\n7,99\nlub wielokrotności 2 szt.\nPromocja nie łączy się\nz innymi promocjami."
+    },
+    {
+      "name": "RZEŹNIK Mięso mielone z łopatki i boczku",
+      "page": 61,
+      "currency": "PLN",
+      "advertisedPrice": "9.99",
+      "quantity": {
+        "amount": "500",
+        "unit": "g",
+        "meaning": "ADVERTISED_AMOUNT"
+      },
+      "validity": {
+        "from": "2026-11-30",
+        "to": "2026-12-06"
+      },
+      "minimumItems": 1,
+      "multipleItems": 1,
+      "loyaltyRequired": false,
+      "couponRequired": false,
+      "reviewReasons": [],
+      "conditionsText": "RZEŹNIK\nMięso mielone\nz łopatki i boczku\n500 g\n1 kg = 19,98\n* cena przed obniżką/\ncena poza promocją:\n12,99/opak., 1 kg = 25,98\nLimit: 4 opak. na paragon.\n12,99*\nWołowina"
+    },
+    {
+      "name": "DULANO SELECTION Szynka szwarcwaldzka, XXL",
+      "page": 63,
+      "currency": "PLN",
+      "advertisedPrice": "12.99",
+      "quantity": {
+        "amount": "250",
+        "unit": "g",
+        "meaning": "ADVERTISED_AMOUNT"
+      },
+      "validity": {
+        "from": "2026-12-03",
+        "to": "2026-12-06"
+      },
+      "minimumItems": 1,
+      "multipleItems": 1,
+      "loyaltyRequired": false,
+      "couponRequired": false,
+      "reviewReasons": [],
+      "conditionsText": "DULANO SELECTION\nSzynka\nszwarcwaldzka, XXL\n250 g\n100 g = 5,20\n* cena przed obniżką/\ncena poza promocją:\n17,99/opak., 100 g = 7,20\nLimit: 6 opak. na paragon.\n17,99*"
+    },
+    {
+      "name": "PIKOK Parówki z szynki, XXL",
+      "page": 63,
+      "currency": "PLN",
+      "advertisedPrice": "6.99",
+      "quantity": {
+        "amount": "520",
+        "unit": "g",
+        "meaning": "ADVERTISED_AMOUNT"
+      },
+      "validity": {
+        "from": "2026-12-03",
+        "to": "2026-12-06"
+      },
+      "minimumItems": 1,
+      "multipleItems": 1,
+      "loyaltyRequired": false,
+      "couponRequired": false,
+      "reviewReasons": [],
+      "conditionsText": "PIKOK\nParówki\nz szynki, XXL\n520 g\n1 kg = 13,44\n* cena przed obniżką/\ncena poza promocją:\n11,39/opak., 1 kg = 21,90\nLimit: 6 opak. na paragon.\n11,39*"
+    },
+    {
+      "name": "DELUXE Szynka parmeńska",
+      "page": 72,
+      "currency": "PLN",
+      "advertisedPrice": "8.99",
+      "quantity": {
+        "amount": "90",
+        "unit": "g",
+        "meaning": "ADVERTISED_AMOUNT"
+      },
+      "validity": {
+        "from": "2026-11-30",
+        "to": "2026-12-06"
+      },
+      "minimumItems": 1,
+      "multipleItems": 1,
+      "loyaltyRequired": false,
+      "couponRequired": false,
+      "reviewReasons": [],
+      "conditionsText": "DELUXE\nSzynka\nparmeńska\n90 g\n100 g = 9,99\n* cena przed obniżką:\n13,99/opak., 100 g = 15,54\nPromocja nie łączy się\nz innymi promocjami.\nOd pon., 30.11\ndo ndz., 6.12\n13,99*"
+    }
+  ],
+  "measurement": {
+    "totalSeconds": 0.0,
+    "cacheHit": false
+  }
+}

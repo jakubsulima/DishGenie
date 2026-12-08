@@ -79,9 +79,13 @@ public final class PriceIngredientKeys {
         add("dry-krakowska", "kiełbasa krakowska sucha staropolska", "dry Krakowska sausage");
         add("mysliwska-sausage", "kiełbasa myśliwska staropolska", "hunter's sausage");
         add("kabanos", "kabanosy staropolskie", "traditional kabanos");
-        add("ham-frankfurter", "frankfurterki z szynki", "ham frankfurters");
+        add("ham-frankfurter", "frankfurterki z szynki", "parówki z szynki", "ham frankfurters");
+        add("pork-shoulder-belly-mince", "mięso mielone z łopatki i boczku", "ground pork shoulder and belly");
+        add("black-forest-ham", "szynka szwarcwaldzka", "black forest ham");
+        add("parma-ham", "szynka parmeńska", "parma ham", "prosciutto di parma");
         add("cooked-whole-shrimp", "krewetki całe gotowane z głową", "cooked whole head-on shrimp");
         add("krolewiecki-cheese", "ser Królewiecki Szwajcar", "Królewiecki Szwajcar cheese");
+        add("vanilla-homogenized-cheese", "serek homogenizowany waniliowy", "vanilla homogenized cheese");
         add("fruit-skyr", "skyr owocowy", "fruit skyr");
         add("protein-cream-cheese", "serek proteinowy", "protein cream cheese");
         add("freeze-dried-strawberry", "truskawka liofilizowana", "truskawki liofilizowane", "freeze dried strawberry", "freeze dried strawberries");
@@ -193,6 +197,7 @@ public final class PriceIngredientKeys {
         // Match food names plus explicit merchandising/variety suffixes, never arbitrary substring matches.
         if (value.matches("pomidory(?: truskawk?owe| malinowe| koktajlowe(?: kisciowe)?| karbowane| fioletowe| trimix)?(?:, luzem)?"))
             return new Product("tomato", "pomidor", "VEGETABLES", value.endsWith(", luzem"));
+        if (value.matches("brokuly?")) return new Product("broccoli", "brokuł", "VEGETABLES", false);
         if (value.equals("borowki amerykanskie")) return new Product("blueberry", "borówki amerykańskie", "FRUIT", false);
         if (value.equals("polskie pieczarki")) return new Product("mushroom", "pieczarki", "VEGETABLES", false);
         if (value.equals("polska zurawina, luzem")) return new Product("cranberry", "żurawina", "FRUIT", true);
@@ -217,16 +222,19 @@ public final class PriceIngredientKeys {
         if (value.equals("dynia pizmowa, luzem")) return new Product("butternut-squash", "dynia piżmowa", "VEGETABLES", true);
         if (value.matches("awokado(?: zielone| hass)?")) return new Product("avocado", "awokado", "FRUIT", false);
         if (value.matches("ser gouda(?: holenderska)? (?:w kawalku|w plastrach)(?:, xxl)?")) return new Product("gouda", "ser gouda", "DAIRY", false);
+        if (value.equals("serenada ser dojrzewajacy krolewiecki szwajcar"))
+            return new Product("krolewiecki-cheese", "ser Królewiecki Szwajcar", "DAIRY", false);
+        if (value.equals("rolmlecz serek homogenizowany waniliowy"))
+            return new Product("vanilla-homogenized-cheese", "serek homogenizowany waniliowy", "DAIRY", false);
         if (value.equals("mieso mielone z lopatki wieprzowej, xxl")) return new Product("pork-mince", "mięso mielone wieprzowe", "MEAT_FISH", false);
         if (value.matches("(?:polskie )?jablka (?:czerwone|pola), luzem")) return new Product("apple", "jabłko", "FRUIT", true);
         if (value.matches("sliwki okragle, luzem")) return new Product("plum", "śliwka", "FRUIT", true);
-        if (value.equals("banany, luzem")) return new Product("banana", "banan", "FRUIT", true);
+        if (value.matches("banany? ?, luzem")) return new Product("banana", "banan", "FRUIT", true);
         if (value.equals("mango, luzem")) return new Product("mango", "mango", "FRUIT", true);
         if (value.equals("mandarynki, luzem")) return new Product("mandarin", "mandarynka", "FRUIT", true);
         if (value.equals("granat, luzem")) return new Product("pomegranate", "granat", "FRUIT", true);
         if (value.equals("kiwi gold")) return new Product("kiwi-gold", "kiwi gold", "FRUIT", false);
         if (value.equals("kiwi")) return new Product("kiwi", "kiwi", "FRUIT", false);
-        if (value.equals("brokuly")) return new Product("broccoli", "brokuł", "VEGETABLES", false);
         if (value.equals("buraki gotowane")) return new Product("cooked-beetroot", "buraki gotowane", "VEGETABLES", false);
         if (value.equals("imbir, luzem")) return new Product("ginger", "imbir", "VEGETABLES", true);
         if (value.equals("cytryny, luzem")) return new Product("lemon", "cytryna", "FRUIT", true);
@@ -274,6 +282,25 @@ public final class PriceIngredientKeys {
         if (value.equals("kielbasa slaska, xxl")) return new Product("silesian-sausage", "kiełbasa śląska", "MEAT_FISH", false);
         // Meat advertised per kg can still require a whole variable-weight pack or carcass; its minimum is unknown.
         if (value.equals("majonez klasyczny z zoltkami jaj od kur z wolnego wybiegu")) return new Product("mayonnaise", "majonez", "OTHER", false);
-        return null;
+        return switch (value) {
+            case "bulka pelnoziarnista provita", "bulka pelnoziarnista provita z niskim indeksem glikemicznym" ->
+                    new Product("provita-roll", "bułka pełnoziarnista Provita", "DRY", false);
+            case "bulka na zakwasie z wydluzonej fermentacji", "deluxe bulka na zakwasie z wydluzonej fermentacji" ->
+                    new Product("sourdough-roll", "bułka na zakwasie", "DRY", false);
+            case "bulka poznanska", "bulka poznanska, xxl" -> new Product("poznan-roll", "bułka poznańska", "DRY", false);
+            case "bulka ze skyrem" -> new Product("skyr-roll", "bułka ze skyrem", "DRY", false);
+            case "bulka z oliwa z oliwek", "bulka z oliwa z oliwek, z wydluzonej fermentacji" ->
+                    new Product("olive-oil-roll", "bułka z oliwą z oliwek", "DRY", false);
+            case "bulka mleczna" -> new Product("milk-roll", "bułka mleczna", "DRY", false);
+            case "chleb z musztarda francuska", "deluxe chleb z musztarda francuska" ->
+                    new Product("mustard-bread", "chleb z musztardą francuską", "DRY", false);
+            case "rzeznik mieso mielone z lopatki i boczku" ->
+                    new Product("pork-shoulder-belly-mince", "mięso mielone z łopatki i boczku", "MEAT_FISH", false);
+            case "dulano selection szynka szwarcwaldzka, xxl" ->
+                    new Product("black-forest-ham", "szynka szwarcwaldzka", "MEAT_FISH", false);
+            case "pikok parowki z szynki, xxl" -> new Product("ham-frankfurter", "parówki z szynki", "MEAT_FISH", false);
+            case "deluxe szynka parmenska" -> new Product("parma-ham", "szynka parmeńska", "MEAT_FISH", false);
+            default -> null;
+        };
     }
 }

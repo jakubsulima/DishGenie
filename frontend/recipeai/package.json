@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",
-    "@tailwindcss/vite": "^4.0.13",
+    "@tailwindcss/vite": "^4.3.5",
     "@vitest/ui": "^4.1.12",
     "@zxing/browser": "^0.1.5",
     "@zxing/library": "^0.21.3",

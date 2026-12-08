@@ -140,4 +140,23 @@ class LidlPriceParserTest {
         assertThat(PriceIngredientKeys.isMealIngredient("st-martin-croissant")).isFalse();
         assertThat(PriceIngredientKeys.isMealIngredient(null)).isFalse();
     }
+
+    @Test void recognizesAdditionalLeafletNamesWithoutMappingDifferentProducts() {
+        Map.of("Banan , luzem", "banana",
+                "Brokuły", "broccoli",
+                "Pomidory fioletowe, luzem", "tomato",
+                "Polskie jabłka Pola, luzem", "apple",
+                "PILOS Ser gouda holenderska w plastrach", "gouda",
+                "SERENADA Ser dojrzewający Królewiecki Szwajcar", "krolewiecki-cheese",
+                "ROLMLECZ Serek homogenizowany waniliowy", "vanilla-homogenized-cheese").forEach((title, key) -> {
+            var product = PriceIngredientKeys.product(title);
+            assertThat(product).as(title).isNotNull();
+            assertThat(product.key()).isEqualTo(key);
+            assertThat(PriceIngredientKeys.recipeKey(product.ingredientName())).isEqualTo(key);
+            assertThat(PriceIngredientKeys.isMealIngredient(key)).isTrue();
+        });
+        for (String title : List.of("Chipsy z banana, luzem", "Brokuły w sosie", "Serek homogenizowany czekoladowy")) {
+            assertThat(PriceIngredientKeys.product(title)).as(title).isNull();
+        }
+    }
 }

@@ -77,6 +77,21 @@ class LeafletCatalogIntegrationTest {
         assertThat(confirmed.baskets().get(0).knownTotal()).isEqualByComparingTo("4.99");
         assertThat(confirmed.sources().get(0).status()).isEqualTo("LIVE_LEAFLET_REVIEWED");
     }
+    @Test void planningRevalidatesTheLeafletAndReusesTheRecentResult() {
+        var old = Instant.now().minusSeconds(600);
+        store.save(List.of(), 0, false, old, "LIVE_LEAFLET_REVIEWED", null);
+
+        catalog.ensureFresh(Set.of(Store.LIDL), true);
+        catalog.ensureFresh(Set.of(Store.LIDL), true);
+
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).untilAsserted(() -> {
+            assertThat(store.latest().fetchedAt()).isAfter(old);
+            assertThat(catalog.status(Set.of(Store.LIDL), today).get(0).status()).isEqualTo("LIVE_LEAFLET_REVIEWED");
+        });
+        catalog.ensureFresh(Set.of(Store.LIDL), true);
+        verify(source, times(1)).fetch(true);
+        assertThat(offers.eligible(Set.of(Store.LIDL), today.plusDays(1), Instant.now())).isNotEmpty();
+    }
     @Test void failedOrChangedLeafletPreservesTheLastValidCatalogAndReportsFailure() {
         catalog.refresh(true); var ids = repository.findAll().stream().map(StoreOffer::getId).toList(); runs.deleteAll();
         when(source.fetch(true)).thenThrow(new IllegalStateException("UNREVIEWED_LEAFLET"));

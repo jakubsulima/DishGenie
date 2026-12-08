@@ -140,7 +140,7 @@ class PromotionFirstPlannerIntegrationTest {
         var reduction = publish("marchew", "1000", "g", "2.00", false, "4.00");
         var coupon = publish("brokuł", "500", "g", "1.00", true, "5.00");
         var auth = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(email, null, List.of());
-        var result = catalogController.catalog(auth, Set.of(Store.LIDL), LocalDate.now());
+        var result = catalogController.catalog(auth, Set.of(Store.LIDL), LocalDate.now(), false);
         assertThat(result.offers()).extracting(Offer::id).containsExactly(coupon.id(), reduction.id(), regular.id());
         assertThat(result.offers().get(2).details().regularPrice()).isNull();
     }
@@ -179,7 +179,8 @@ class PromotionFirstPlannerIntegrationTest {
         assertThat(fridge.findById(stock.getId()).orElseThrow().getAmount()).isEqualTo(200d);
     }
 
-    @Test void simplifiedPlanStillGeneratesWhenASelectedOfferIsNoLongerAvailable() {
+    @Test void simplifiedPlanDoesNotSubstituteUnselectedPromotionsWhenTheSelectedOfferDisappears() {
+        publish("marchew", "1000", "g", "2.00", false, "4.00");
         var defaults = settings(1);
         var input = new Create(defaults.requestId(), defaults.startDate(), defaults.dayCount(), defaults.servings(),
                 defaults.mealTypes(), defaults.stores(), null, defaults.locale(), defaults.maxMinutes(),
@@ -191,6 +192,9 @@ class PromotionFirstPlannerIntegrationTest {
         var saved = generation.generate(email, plan.id(), plan.plan().slots().get(0).id(), new Generate(plan.version(), UUID.randomUUID()));
         assertThat(saved.plan().slots().get(0).recipe().getName()).isEqualTo("Ryż na obiad");
         assertThat(cycle.previewShopping(email, plan.id()).items()).anyMatch(item -> item.name().equals("ryż"));
+        var request = org.mockito.ArgumentCaptor.forClass(RecipeGenerationRequestDto.class);
+        verify(gemini).generateRecipes(request.capture(), any());
+        assertThat(request.getValue().getPlanningIngredients()).isEmpty();
     }
 
     private Create settings(int days) {

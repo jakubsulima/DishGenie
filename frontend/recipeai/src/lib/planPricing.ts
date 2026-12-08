@@ -44,5 +44,5 @@ export interface LeafletImportSummary {
   diagnostics?: { priceAnchors: number; needsReview: number; rejected: number; duplicates: number;
     ocrPages: number[]; ocrCalls: number; ocrCacheHits: number; pdfSeconds: number; ocrSeconds: number; partialReason: string | null } | null;
 }
-export const getOffers = (stores: PlanStore[], shoppingDate: string, signal?: AbortSignal) =>
-  apiClient<{ offers: CatalogOffer[]; sourceStatus: string; importSummary?: LeafletImportSummary | null }>(`v2/offers?stores=${stores.join(",")}&shoppingDate=${shoppingDate}`, false, null, { signal });
+export const getOffers = (stores: PlanStore[], shoppingDate: string, { forPlanning = false, signal }: { forPlanning?: boolean; signal?: AbortSignal } = {}) =>
+  apiClient<{ offers: CatalogOffer[]; sourceStatus: string; importSummary?: LeafletImportSummary | null }>(`v2/offers?stores=${stores.join(",")}&shoppingDate=${shoppingDate}${forPlanning ? "&forPlanning=true" : ""}`, false, null, { signal });

@@ -231,6 +231,26 @@ class LeafletImportTest(unittest.TestCase):
     def layout_page(words):
         return SimpleNamespace(width=468, height=791, page_number=2, extract_words=lambda **_: words)
 
+    def test_single_day_banner_applies_to_the_card_in_its_own_section(self):
+        def word(text, left, top, size=12, font="Body"):
+            return {"text": text, "x0": left, "x1": left + len(text) * 5,
+                    "top": top, "bottom": top + size, "size": size, "fontname": font}
+
+        words = [word("Tylko w sobotę, 5.12", 150, 15, 19),
+                 word("Bakłażan", 25, 100, font="CondPro-Bold"),
+                 word("500 g", 25, 122), word("5,29", 25, 185, 35, "LidlFontPrice"),
+                 word("Tylko w niedzielę, 6.12", 150, 410, 19),
+                 word("Pomarańcze deserowe, luzem", 25, 500, font="CondPro-Bold"),
+                 word("1 kg", 25, 525), word("3,49", 25, 647, 35, "LidlFontPrice")]
+        page = Mock(page_number=5, width=468, height=800)
+        page.extract_words.return_value = words
+
+        rows, _ = extract_page(page, {"offerStartDate": "2026-12-03"})
+
+        self.assertEqual([(r["validity"]["from"], r["validity"]["to"]) for r in rows],
+                         [("2026-12-05", "2026-12-05"), ("2026-12-06", "2026-12-06")])
+        self.assertNotIn("END_DATE_NOT_STATED", rows[1]["reviewReasons"])
+
     def test_six_dairy_cards_do_not_borrow_the_next_cards_quantity(self):
         rows, stats = extract_page(Page(55), self.metadata)
         self.assertEqual(stats["priceAnchors"], 6)
