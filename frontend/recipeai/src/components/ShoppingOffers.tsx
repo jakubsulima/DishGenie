@@ -2,9 +2,10 @@ import PlannerDisclosure from './PlannerDisclosure';
 import OfferPicker from './OfferPicker';
 import { offerGroups, promotionOffers, type OfferSelectionDraft } from '../lib/offerSelection';
 import { useUser } from '../context/context';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getOffers, refreshStorePrices, type CatalogOffer, type LeafletImportSummary } from '../lib/planPricing';
+import { refreshStorePrices, type CatalogOffer, type LeafletImportSummary } from '../lib/planPricing';
+import { watchOffers } from '../lib/watchOffers';
 import { localDateInput } from '../lib/mealPlans';
 import { useLanguage } from '../context/languageContext';
 import { useOffersAccess } from '../context/offersAccessContext';
@@ -22,25 +23,37 @@ export default function ShoppingOffers({ planId }: { planId?: string | null }) {
   const [offers, setOffers] = useState<CatalogOffer[] | null>(null);
   const [summary, setSummary] = useState<LeafletImportSummary | null>(null);
   const [sourceStatus, setSourceStatus] = useState('');
+  const activeRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => activeRequest.current?.abort(), []);
   const productCount = offerGroups(offers ?? []).length;
   const expired = sourceStatus === 'LIVE_LEAFLET_EXPIRED';
   const automatic = sourceStatus === 'LIVE_LEAFLET_AUTOMATIC' || sourceStatus === 'LIVE_LEAFLET_NO_SUPPORTED_PRICES';
   const reviewRequired = sourceStatus === 'LIVE_LEAFLET_REVIEW_REQUIRED';
-  const failed = sourceStatus === 'LIVE_LEAFLET_FETCH_FAILED' || sourceStatus === 'LOAD_FAILED';
+  const refreshing = sourceStatus === 'LIVE_REFRESHING';
+  const partial = sourceStatus === 'LIVE_LEAFLET_PARTIAL';
+  const failed = sourceStatus === 'LIVE_LEAFLET_FETCH_FAILED' || sourceStatus === 'LIVE_FETCH_INCOMPLETE' || sourceStatus === 'LOAD_FAILED';
+  const showEmptyCatalog = !failed && !reviewRequired && !expired && !refreshing && !partial;
   async function load() {
+    activeRequest.current?.abort();
+    const request = new AbortController();
+    activeRequest.current = request;
     setBusy(true);
     setSourceStatus('');
     try {
       await refreshStorePrices().catch(() => undefined);
-      const result = await getOffers(['LIDL'], shoppingDate);
-      setSummary(result.importSummary ?? null);
-      setSourceStatus(result.sourceStatus);
-      const promotions = promotionOffers(result.offers);
-      setOffers(promotions);
-      const currentIds=new Set(promotions.map(o=>o.id));
-      setSelected(ids=>ids.filter(id=>currentIds.has(id))); setConfirmed(ids=>ids.filter(id=>currentIds.has(id)));
-    } catch { setSourceStatus('LOAD_FAILED'); }
-    finally { setBusy(false); }
+      await watchOffers(['LIDL'], shoppingDate, result => {
+        setSummary(result.importSummary ?? null);
+        setSourceStatus(result.sourceStatus);
+        const promotions = promotionOffers(result.offers);
+        setOffers(promotions);
+        if (result.sourceStatus !== 'LIVE_REFRESHING') {
+          const currentIds = new Set(promotions.map(offer => offer.id));
+          setSelected(ids => ids.filter(id => currentIds.has(id)));
+          setConfirmed(ids => ids.filter(id => currentIds.has(id)));
+        }
+      }, request.signal);
+    } catch { if (!request.signal.aborted) setSourceStatus('LOAD_FAILED'); }
+    finally { if (!request.signal.aborted) setBusy(false); }
   }
   const selection:OfferSelectionDraft={userId:user?.id ?? -1,shoppingDate,stores:['LIDL'],selectedOffers:selected,confirmedCouponOffers:confirmed,loyaltyStores};
   if (!available) return null;
@@ -51,15 +64,14 @@ export default function ShoppingOffers({ planId }: { planId?: string | null }) {
       <a className="underline" href="https://www.lidl.pl/c/nasze-gazetki/s10008614" target="_blank" rel="noopener noreferrer">{pl ? 'Zobacz pełne gazetki Lidla' : 'View Lidl’s full leaflets'}</a>
     </div>
     {expired && <p role="status">{pl ? 'Zapisana gazetka wygasła.' : 'The saved leaflet has expired.'}</p>}
+    {refreshing && <p role="status">{t('Lidl is refreshing in the background. Saved offers are available.')}</p>}
+    {partial && <p role="status">{t('Lidl leaflet import is incomplete. Saved offers are available while it retries.')}</p>}
     {reviewRequired && <p role="alert">{pl ? 'Gazetka zmieniła się i wymaga sprawdzenia. Pokazujemy dostępne zapisane ceny.' : 'The leaflet changed and needs review. Available saved prices are shown.'}</p>}
-    {failed && <p role="alert">{pl ? 'Nie udało się pobrać promocji. Spróbuj ponownie. Dostępne zapisane ceny pozostają widoczne.' : 'Could not load offers. Try again. Available saved prices remain visible.'}</p>}
+    {failed && <p role="alert">{pl ? 'Nie udało się pobrać promocji. Spróbuj ponownie.' : 'Could not load offers. Try again.'}{offers?.length ? (pl ? ' Pokazujemy dostępne zapisane promocje.' : ' Showing previously saved offers.') : ''}</p>}
     {offers && <>
-      <p role="status">{offers.length ? (pl ? `Dostępne produkty z obsługiwaną ceną: ${productCount}. Wybierz w tygodniu dni i posiłki.` : `${productCount} products with supported prices available. Choose days and meals in your week.`) : (pl ? 'Brak aktualnych promocji. Nadal możesz zaplanować posiłki.' : 'No current offers. You can still plan meals.')}</p>
-      {summary && !expired ? <div
-        className="space-y-2 rounded-lg bg-primary/5 p-3 text-sm"
-        role="group"
-        aria-label={pl ? 'Wynik importu gazetki' : 'Leaflet import result'}
-      >
+      {offers.length ? <p role="status">{pl ? `Dostępne produkty z obsługiwaną ceną: ${productCount}. Wybierz w tygodniu dni i posiłki.` : `${productCount} products with supported prices available. Choose days and meals in your week.`}</p>
+        : showEmptyCatalog && <p role="status">{pl ? 'Brak aktualnych promocji. Nadal możesz zaplanować posiłki.' : 'No current offers. You can still plan meals.'}</p>}
+      {summary && !expired ? <div className="space-y-2 rounded-lg bg-primary/5 p-3 text-sm">
         <p>Lidl · {summary.title}</p>
         {automatic && <p>{pl ? 'Wyświetlamy promocje z jednoznaczną ceną, okresem ważności i warunkami.' : 'Offers with clear prices, dates and terms are shown.'}</p>}
         <a className="underline" href={summary.sourceUrl} target="_blank" rel="noopener noreferrer">{pl ? 'Otwórz gazetkę źródłową' : 'Open source leaflet'}</a>

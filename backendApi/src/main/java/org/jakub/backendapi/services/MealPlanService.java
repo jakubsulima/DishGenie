@@ -317,7 +317,10 @@ public class MealPlanService {
         if (d.slots().stream().anyMatch(this::isRunning)) throw conflict("Wait for the current meal to finish generating.");
     }
     void assertSimpleGenerationIdle(UUID id, Document document) {
-        if (document.schemaVersion() == SIMPLE_PLAN_SCHEMA && jobs.existsByPlanIdAndStatusIn(id, List.of("QUEUED", "RUNNING")))
+        if (document.schemaVersion() == SIMPLE_PLAN_SCHEMA) assertWeekGenerationIdle(id);
+    }
+    void assertWeekGenerationIdle(UUID id) {
+        if (jobs.existsByPlanIdAndStatusIn(id, List.of("QUEUED", "RUNNING")))
             throw conflict("Wait for meal planning to finish before changing this plan.");
     }
     private boolean isRunning(Slot slot) {

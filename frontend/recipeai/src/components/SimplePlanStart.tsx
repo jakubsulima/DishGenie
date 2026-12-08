@@ -3,7 +3,8 @@ import { useLanguage } from '../context/languageContext';
 import { useOffersAccessStatus } from '../context/offersAccessContext';
 import { getShoppingPreferences, localDateInput, type MealType, type PlanSettings, type PlanStore } from '../lib/mealPlans';
 import { promotionOffers, type OfferSelectionDraft } from '../lib/offerSelection';
-import { getOffers, type CatalogOffer } from '../lib/planPricing';
+import type { CatalogOffer } from '../lib/planPricing';
+import { watchOffers } from '../lib/watchOffers';
 import { clearIntent, durableIntent } from '../lib/weekCycle';
 import OfferPicker from './OfferPicker';
 import SimplePlanSteps from './SimplePlanSteps';
@@ -65,13 +66,19 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
 
   useEffect(() => {
     if (!access || recovering) return;
-    let active = true;
-    void getOffers([store], shoppingDate).then(response => {
-      if (active) setResult({ key, offers: promotionOffers(response.offers), failed: false });
-    }).catch(() => {
-      if (active) setResult({ key, offers: [], failed: true });
+    const request = new AbortController();
+    void watchOffers([store], shoppingDate, response => {
+      const failed = response.sourceStatus === 'LIVE_LEAFLET_FETCH_FAILED'
+        || response.sourceStatus === 'LIVE_LEAFLET_REVIEW_REQUIRED'
+        || response.sourceStatus === 'LIVE_FETCH_INCOMPLETE'
+        || response.sourceStatus === 'LIVE_LEAFLET_PARTIAL';
+      if (response.sourceStatus !== 'LIVE_REFRESHING' || response.offers.length) {
+        setResult({ key, offers: promotionOffers(response.offers), failed });
+      }
+    }, request.signal).catch(() => {
+      if (!request.signal.aborted) setResult({ key, offers: [], failed: true });
     });
-    return () => { active = false; };
+    return () => request.abort();
   }, [access, key, recovering, shoppingDate, store]);
 
   function changeCatalog() {
@@ -110,7 +117,7 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
   }
 
   const offersFailed = access && result?.key === key && result.failed;
-  const action = offers.length ? 'Build meal plan' : 'Plan without promotions';
+  const hasOffers = offers.length > 0;
   if (unfinished) return <>
     <SimplePlanSteps step="Promotions" />
     <section className="rounded-2xl bg-secondary/60 p-5 sm:p-7">
@@ -172,11 +179,13 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
         </div>
       </details>
       <div className="simple-plan-actions flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
-        {offersLoading && !busy
-          ? <button className="min-h-11 px-2 text-sm font-semibold underline" type="submit" value="skip" disabled={!meals.length}>{t('Plan without promotions')}</button>
-          : <button className={`${button} w-full sm:w-auto`} type="submit" disabled={busy || !meals.length}>
-            {t(busy ? 'Starting your meal plan…' : action)}
-          </button>}
+        {hasOffers && <button className={`${button} w-full sm:w-auto`} type="submit" disabled={!meals.length}>
+          {t(busy ? 'Starting your meal plan…' : 'Build meal plan')}
+        </button>}
+        <button className={hasOffers ? 'min-h-11 px-2 text-sm font-semibold underline disabled:opacity-50' : `${button} w-full sm:w-auto`}
+          type="submit" value="skip" disabled={!meals.length}>
+          {t(busy && !hasOffers ? 'Starting your meal plan…' : 'Plan without promotions')}
+        </button>
       </div>
     </fieldset>
   </form>;

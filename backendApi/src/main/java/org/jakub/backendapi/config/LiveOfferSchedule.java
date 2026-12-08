@@ -11,6 +11,6 @@ import org.springframework.scheduling.annotation.*;
 public class LiveOfferSchedule {
     private final LidlPriceCatalogService catalog;
     public LiveOfferSchedule(LidlPriceCatalogService catalog) { this.catalog = catalog; }
-    @Scheduled(initialDelayString = "${app.offers.initial-delay-ms:5000}", fixedDelayString = "${app.offers.refresh-delay-ms:21600000}")
-    public void refresh() { catalog.refresh(false); }
+    @Scheduled(initialDelayString = "${app.offers.initial-delay-ms:5000}", fixedDelayString = "${app.offers.refresh-delay-ms:300000}")
+    public void refresh() { catalog.requestRefresh(false); }
 }

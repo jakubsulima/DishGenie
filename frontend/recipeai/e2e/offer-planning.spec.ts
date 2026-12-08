@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { mockShoppingListApi } from './apiMocks';
 import type { MealPlan, PlanSettings, PlanShopping } from '../src/lib/mealPlans';
 
-for (const width of [360, 390, 1440]) test(`promotions, editable plan and one shopping list at ${width}px`, async ({ page }) => {
+for (const width of [320, 390, 1440]) test(`promotions, editable plan and one shopping list at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await mockShoppingListApi(page);
   const today = new Date().toLocaleDateString('en-CA');
@@ -20,6 +20,9 @@ for (const width of [360, 390, 1440]) test(`promotions, editable plan and one sh
   let saved: MealPlan | undefined;
   let startRequests = 0;
   let shoppingVisits = 0;
+  const checks: { key: string; checked: boolean; version: number }[] = [];
+  let releaseFirstCheck!: () => void;
+  const firstCheckGate = new Promise<void>(resolve => { releaseFirstCheck = resolve; });
   const legacySummary = { id: 'old', schemaVersion: 4, startDate: '2025-01-01', dayCount: 1, status: 'DRAFT', plannedSlots: 0, totalSlots: 1, version: 1 };
   await page.route('**/v3/meal-plans', route => route.fulfill({ json: saved ? [
     { ...legacySummary, id: saved.id, schemaVersion: 5, startDate: today, plannedSlots: 1, version: saved.version }, legacySummary,
@@ -41,6 +44,7 @@ for (const width of [360, 390, 1440]) test(`promotions, editable plan and one sh
       items: [
         { key: `rice-${amount}`, name: 'Rice', amount, usedFromFridge: 200, unit: 'g', slotIds: ['slot'], needsReview: false },
         { key: 'pepper', name: 'Pepper', amount: null, usedFromFridge: 0, unit: 'g', slotIds: ['slot'], needsReview: true },
+        { key: 'oil', name: 'Oil', amount: 0, usedFromFridge: 15, unit: 'ml', slotIds: ['slot'], needsReview: false },
       ],
     };
   };
@@ -74,11 +78,18 @@ for (const width of [360, 390, 1440]) test(`promotions, editable plan and one sh
     return route.fulfill({ json: saved });
   });
   await page.route('**/v4/meal-plans/plan/shopping-preview', route => route.fulfill({ json: saved?.plan.shopping ?? shopping() }));
-  await page.route('**/v4/meal-plans/plan/shopping-list/check', route => {
+  await page.route('**/v4/meal-plans/plan/shopping-list/check', async route => {
     const { key, checked, version } = route.request().postDataJSON();
+    checks.push({ key, checked, version });
     expect(version).toBe(saved!.version);
-    saved!.plan.shopping = shopping(checked ? [key] : []);
+    const checkedKeys = new Set(saved!.plan.shopping?.checkedKeys);
+    if (checked) checkedKeys.add(key); else checkedKeys.delete(key);
+    saved!.plan.shopping = shopping([...checkedKeys]);
     saved!.version++;
+    if (checks.length === 1) {
+      await firstCheckGate;
+      return route.abort('failed');
+    }
     return route.fulfill({ json: saved });
   });
   await page.route('**/v4/meal-plans/plan/quote-preview', route => route.fulfill({ json: { baskets: [], expiresAt: new Date(Date.now() + 60_000).toISOString() } }));
@@ -102,15 +113,44 @@ for (const width of [360, 390, 1440]) test(`promotions, editable plan and one sh
   await expect(page.getByRole('button', { name: 'Mark as cooked' })).toHaveCount(0);
   await page.screenshot({ path: `/tmp/simple-plan-meals-${width}.png`, fullPage: true });
   await page.getByRole('link', { name: 'See what to buy' }).click();
-  await expect(page.getByRole('heading', { name: 'To buy', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shopping list', exact: true, level: 1 })).toBeVisible();
   await expect(page.getByText('100 g', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Check at home' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start shopping' })).toHaveCount(0);
-  await page.getByRole('checkbox', { name: 'Rice' }).check();
-  await expect(page.getByRole('checkbox', { name: 'Rice' })).toBeChecked();
-  await expect(page.getByRole('checkbox', { name: 'Rice' })).toBeEnabled();
+  await page.getByText('At home (1)', { exact: true }).click();
+  await expect(page.getByText('15 ml', { exact: true })).toBeVisible();
+  const rice = page.getByRole('checkbox', { name: 'Rice' });
+  const pepper = page.getByRole('checkbox', { name: 'Pepper' });
+  if (width === 1440) {
+    await rice.press('Space');
+    await expect(pepper).toBeFocused();
+    await pepper.press('Space');
+    await expect(page.getByText('Checked items (2)', { exact: true })).toBeFocused();
+  } else {
+    await rice.click();
+    await pepper.click();
+  }
+  await expect(page.getByText('2 of 2 checked', { exact: true })).toBeVisible();
+  await expect(page.getByText('Checked items (2)', { exact: true })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Rice' })).toBeHidden();
+  releaseFirstCheck();
+  await expect(page.getByText('Saving change…', { exact: true })).toBeHidden();
+  expect(checks).toEqual([
+    { key: 'rice-100', checked: true, version: 2 },
+    { key: 'pepper', checked: true, version: 3 },
+  ]);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Pepper' })).not.toBeChecked();
+  await expect(page.getByText('Saving change…', { exact: true })).toBeHidden();
   await page.reload();
+  await page.getByText('Checked items (1)', { exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Rice' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Pepper' })).not.toBeChecked();
+  await page.getByRole('button', { name: 'List options', exact: true }).click();
+  const options = page.getByRole('dialog', { name: 'List options' });
+  await expect(options.getByLabel('List source')).toHaveValue('plan');
+  await expect(options.getByRole('link', { name: 'Manual list and history' })).toHaveAttribute('href', '/ShoppingList?manual=1');
+  await options.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('link', { name: 'Back to meal plan' }).click();
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -126,7 +166,10 @@ for (const width of [360, 390, 1440]) test(`promotions, editable plan and one sh
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `/tmp/simple-plan-shopping-${width}.png`, fullPage: true });
   await page.goto('/ShoppingList');
-  await expect(page.getByRole('heading', { name: 'To buy', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shopping list', exact: true, level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'List options', exact: true }).click();
+  await page.getByRole('combobox', { name: 'List source' }).selectOption('old');
+  await expect(page).toHaveURL(/\/ShoppingList\?plan=old$/);
   await page.goto('/MealPlanner');
   await page.getByRole('button', { name: 'Saved meal plans' }).click();
   await page.getByRole('dialog', { name: 'Saved meal plans' }).getByRole('button', { name: /^2025-01-01/ }).click();

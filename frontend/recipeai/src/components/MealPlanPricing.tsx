@@ -4,6 +4,7 @@ import { useLanguage } from "../context/languageContext";
 import { type MealPlan, type PlanStore, selectPlanBasket } from "../lib/mealPlans";
 import { planPricingDates } from "../lib/planPricingDates";
 import { quoteMealPlan, type PlanQuote } from "../lib/planPricing";
+import { watchOffers } from "../lib/watchOffers";
 import PlanPriceEntry from "./PlanPriceEntry";
 import PlannerDisclosure from "./PlannerDisclosure";
 import StorePriceSources from "./StorePriceSources";
@@ -33,6 +34,7 @@ export default function MealPlanPricing({ plan, disabled, auto = false, compact 
     && quote.shoppingDate === shoppingDate && !expired && Date.parse(quote.expiresAt) > Date.now() ? quote : null;
   const summaryBasket = validQuote?.baskets.find(b => b.option === plan.plan.shopping?.basketOption) ?? validQuote?.baskets[0];
   const needsQuantityReview = validQuote?.baskets.some(b => b.items.some(item => item.missingReason === "CHECK_QUANTITY"));
+  const waitingForLeaflet = validQuote?.sources?.some(source => source.status === "LIVE_REFRESHING");
   const money = (value: number) => new Intl.NumberFormat(locale, { style: "currency", currency: "PLN" }).format(value);
   const label = (store: string) => store === "LIDL" ? "Lidl" : store === "BIEDRONKA" ? "Biedronka" : t("Both stores");
 
@@ -64,6 +66,21 @@ export default function MealPlanPricing({ plan, disabled, auto = false, compact 
       .finally(() => { if (!ignore && token === request.current) setLoading(false); });
     return () => { ignore = true; };
   }, [auto, disabled, planId, planVersion, selectedBasket, shoppingDate, validDate, loyaltyStores, t]);
+
+  useEffect(() => {
+    if (!waitingForLeaflet || disabled) return;
+    const controller = new AbortController();
+    const token = request.current;
+    let finished = false;
+    void watchOffers(["LIDL"], shoppingDate, catalog => {
+      finished = catalog.sourceStatus !== "LIVE_REFRESHING";
+    }, controller.signal).then(async () => {
+      if (!finished || controller.signal.aborted || token !== request.current) return;
+      const updated = await quoteMealPlan(latestPlan.current, shoppingDate, loyaltyStores);
+      if (!controller.signal.aborted && token === request.current) setQuote(updated);
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [waitingForLeaflet, disabled, planId, planVersion, shoppingDate, loyaltyStores]);
 
   const calculate = async () => {
     if (locked || !validDate) return;
@@ -119,6 +136,8 @@ export default function MealPlanPricing({ plan, disabled, auto = false, compact 
       </div>}
       {validQuote.sources && validQuote.sources.length > 0 && <div className="mt-4 space-y-1 text-sm text-primary/70">{validQuote.sources.map(source => <p key={source.store}>
         {label(source.store)}: {t(source.status === "FEATURE_DISABLED" ? "Store promotions are currently available to administrators only."
+          : source.status === "LIVE_REFRESHING" ? "Lidl is refreshing in the background. Saved offers are available."
+          : source.status === "LIVE_LEAFLET_PARTIAL" ? "Lidl leaflet import is incomplete. Saved offers are available while it retries."
           : source.status === "LIVE_LEAFLET_AUTOMATIC" ? "Prices taken from Lidl leaflet offers with clear prices, dates and terms."
           : source.status === "LIVE_LEAFLET_NO_SUPPORTED_PRICES" ? "No supported current prices were found. You can add your own prices."
           : source.status === "LIVE_LEAFLET_REVIEWED" ? "Prices imported from the complete Lidl leaflet; only reviewed meal ingredients are used."

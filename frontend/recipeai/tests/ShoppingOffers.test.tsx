@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
+import OfferImportAdmin from '../src/components/OfferImportAdmin';
+import { apiClient } from '../src/lib/hooks';
 import ShoppingOffers from '../src/components/ShoppingOffers';
 import { LanguageProvider } from '../src/context/languageContext';
 import { getOffers, refreshStorePrices } from '../src/lib/planPricing';
@@ -66,6 +68,16 @@ test('a retired edition links to current leaflets and drops the stale source lin
  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
+test('a failed Lidl import does not claim that there are no current promotions', async () => {
+ vi.mocked(getOffers).mockResolvedValueOnce({sourceStatus:'LIVE_LEAFLET_FETCH_FAILED', offers:[]});
+ render(<LanguageProvider initialLocale="pl"><MemoryRouter><ShoppingOffers /></MemoryRouter></LanguageProvider>);
+ openPromotions();
+ fireEvent.click(screen.getByRole('button',{name:'Pobierz promocje'}));
+ expect(await screen.findByRole('alert')).toHaveTextContent('Nie udało się pobrać promocji');
+ expect(screen.queryByText('Brak aktualnych promocji. Nadal możesz zaplanować posiłki.')).not.toBeInTheDocument();
+ expect(screen.getByRole('link',{name:'Mój tydzień'})).toHaveAttribute('href','/MealPlanner');
+});
+
 test('a failed refresh still reads the available catalog', async () => {
  vi.mocked(refreshStorePrices).mockRejectedValueOnce(new Error('Too many requests'));
  vi.mocked(getOffers).mockResolvedValue({sourceStatus:'LIVE_LEAFLET_REVIEWED', offers:[]});
@@ -106,6 +118,20 @@ test('fetching and reopening offers never writes planning defaults and My week r
  expect(refreshStorePrices).toHaveBeenCalledTimes(2);
 });
 
+test('the admin panel reads cached diagnostics and displays the record count separately from reasons', async () => {
+ vi.mocked(getOffers).mockResolvedValue({sourceStatus:'LIVE_LEAFLET_REVIEWED',offers:[],importSummary:{title:'12.11',sourceUrl:'https://www.lidl.pl/c/nasze-gazetki/s10008614',pdfSha256:'hash',pages:97,candidates:313,reviewedCandidates:313,products:50,priceVariants:85,excludedReasons:{REGIONAL_AVAILABILITY:7, OUT_OF_SCOPE:3},importSeconds:5.4,paidApiCostUsd:'0.00',cacheHit:true,
+  diagnostics:{priceAnchors:320,needsReview:244,rejected:7,duplicates:12,ocrPages:[],ocrCalls:0,ocrCacheHits:0,pdfSeconds:5.4,ocrSeconds:0,partialReason:null}}});
+ render(<LanguageProvider initialLocale="pl"><OfferImportAdmin/></LanguageProvider>);
+ fireEvent.click(screen.getByRole('button',{name:'Wczytaj importy i oferty'}));
+ const diagnostics=await screen.findByText('Diagnostyka importu gazetki'); fireEvent.click(diagnostics);
+ expect(screen.getByText(/Odczytane strony: 97/)).toBeVisible();
+ expect(screen.getByText(/Odrzucone oferty: 7/)).toBeVisible();
+ expect(screen.getByText(/Koszt API: 0.00 USD/)).toBeVisible();
+ expect(screen.getByText('REGIONAL_AVAILABILITY: 7')).toBeVisible();
+ expect(refreshStorePrices).not.toHaveBeenCalled();
+ expect(vi.mocked(apiClient).mock.calls.every(call=>call[1]!==true)).toBe(true);
+});
+
 test('shows the current edition and still uses saved prices when the refresh is rate limited', async () => {
  vi.mocked(refreshStorePrices).mockRejectedValueOnce(new Error('Too many requests'));
  const sourceUrl = 'https://www.lidl.pl/l/pl/gazetki/gazetka-30-11-pon-kw49/ar/0?_ab=1';
@@ -117,7 +143,7 @@ test('shows the current edition and still uses saved prices when the refresh is 
  render(<LanguageProvider initialLocale="pl"><MemoryRouter><ShoppingOffers /></MemoryRouter></LanguageProvider>);
  openPromotions();
  fireEvent.click(screen.getByRole('button',{name:'Pobierz promocje'}));
- expect(await screen.findByRole('group', {name:'Wynik importu gazetki'})).toHaveTextContent('Lidl · 30.11');
+ expect(await screen.findByText('Lidl · 30.11')).toBeVisible();
  expect(screen.getByRole('link',{name:'Otwórz gazetkę źródłową'})).toHaveAttribute('href',sourceUrl);
  expect(screen.queryByText(/sprawdzono 0 ofert/)).not.toBeInTheDocument();
  expect(screen.queryByRole('alert')).not.toBeInTheDocument();

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/languageContext';
 import { useFridge } from '../context/fridgeContext';
 import { useOffersAccess } from '../context/offersAccessContext';
-import { acceptMealPlan, checkPlanShopping, getMealPlan, isSlotGenerating, refreshPlanShopping, replanFromOffers, type MealPlan, type PlanShopping } from '../lib/mealPlans';
+import { acceptMealPlan, checkPlanShopping, getMealPlan, getWeekGeneration, isSlotGenerating, refreshPlanShopping, replanFromOffers, type MealPlan, type PlanShopping } from '../lib/mealPlans';
 import { confirmInventoryReview, cycleResources, pendingManual, prepareTrip, shoppingPreview, type CycleResources, type ShoppingTrip } from '../lib/weekCycle';
 import { cycleError } from '../lib/cycleErrors';
 import { captureEvent } from '../lib/posthog';
@@ -30,6 +30,7 @@ export default function PlanShoppingWorkspace({ plan, trip, onSaved, onTripSaved
   const [manual, setManual] = useState<{ id: number; name: string }[]>([]);
   const [selectedManual, setSelectedManual] = useState<number[]>([]);
   const [loading, setLoading] = useState(plan.plan.schemaVersion >= 4);
+  const [planning, setPlanning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [offersOpen, setOffersOpen] = useState(false);
@@ -47,17 +48,40 @@ export default function PlanShoppingWorkspace({ plan, trip, onSaved, onTripSaved
   useEffect(() => {
     if (!modern) return;
     let ignore = false;
+    let timer: number | undefined;
     setLoading(true);
+    setPlanning(false);
     setError('');
-    void Promise.all([shoppingPreview(plan.id), pendingManual(), cycleResources(plan.id)])
-      .then(([preview, extras, stock]) => {
+    async function load() {
+      try {
+        const job = await getWeekGeneration(plan.id);
+        const latest = await getMealPlan(plan.id);
+        if (ignore) return;
+        const generating = job?.status === 'QUEUED' || job?.status === 'RUNNING' || latest.plan.slots.some(isSlotGenerating);
+        setPlanning(generating);
+        if (generating) {
+          timer = window.setTimeout(() => void load(), 2500);
+          return;
+        }
+        if (latest.version > plan.version) {
+          onSaved(latest);
+          return;
+        }
+        const [preview, extras, stock] = await Promise.all([shoppingPreview(plan.id), pendingManual(), cycleResources(plan.id)]);
         if (ignore) return;
         setShopping(preview); setManual(extras); setResources(stock);
-      })
-      .catch(() => { if (!ignore) setError(t('Could not load the latest data. Refresh before confirming.')); })
-      .finally(() => { if (!ignore) setLoading(false); });
-    return () => { ignore = true; };
-  }, [plan.id, plan.version, modern, reload, t]);
+        setLoading(false);
+      } catch {
+        if (!ignore) {
+          setError(t('Could not load the latest data. Refresh before confirming.'));
+          setLoading(false);
+          setPlanning(false);
+        }
+      }
+    }
+    void load();
+    return () => { ignore = true; window.clearTimeout(timer); };
+  }, [plan.id, plan.version, onSaved, modern, reload, t]);
 
   const run = async (operation: () => Promise<void>) => {
     if (working.current) return;
@@ -85,6 +109,7 @@ export default function PlanShoppingWorkspace({ plan, trip, onSaved, onTripSaved
       {plan.plan.cycle?.inventoryReview && <p role="status" className="rounded-lg bg-amber-50 p-3">{t('Inventory needs checking after cooking without full stock confirmation.')}</p>}
       {Boolean(resources?.overlappingPlanIds.length) && <p role="status" className="rounded-lg bg-amber-50 p-3">{t('Another active week uses these stocks. Recalculate before shopping.')}</p>}
       {plan.plan.cycle?.inventoryReview && resources && <button className={button} disabled={disabled} onClick={() => void run(async () => savePlan(await confirmInventoryReview(plan, resources.inventoryFingerprint)))}>{t('I checked and corrected my fridge quantities')}</button>}
+      {planning && <p role="status">{t('Your shopping list will be ready when meal planning finishes.')}</p>}
       {trip ? <ShoppingTripPanel key={trip.id} trip={trip} extraMenuItems={<>{listOptions}{trip.status !== 'COMPLETED' && <button className="block min-h-11 w-full rounded-lg px-3 py-2 text-left text-sm font-semibold disabled:opacity-40" disabled={disabled || Boolean(error)} onClick={prepare}>{t('Recalculate list')}</button>}</>}
         onSaved={saved => {
           onTripSaved(saved);
@@ -94,7 +119,7 @@ export default function PlanShoppingWorkspace({ plan, trip, onSaved, onTripSaved
               if (mounted.current) { setShopping(preview); setResources(stock); }
             }).catch(() => { if (mounted.current) setError(t('Could not load the latest data. Refresh before confirming.')); });
           }
-        }} /> : loading ? <p role="status">{t('Loading shopping list...')}</p> : <>
+        }} /> : loading ? !planning && <p role="status">{t('Loading shopping list...')}</p> : <>
         {!shopping?.items.length && !error && <p>{t('No ingredients to buy yet.')}</p>}
         {shopping && <PlanShoppingGroups plan={plan} shopping={shopping} disabled={disabled} readOnly />}
       </>}

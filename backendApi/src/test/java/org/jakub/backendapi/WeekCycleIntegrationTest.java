@@ -112,6 +112,25 @@ class WeekCycleIntegrationTest {
         assertThat(plans.checkShopping(email, plan.id(), check).plan().shopping().checkedKeys()).containsExactly(row.key());
     }
 
+    @Test void shoppingVisitWaitsForQueuedWeekGeneration() throws Exception {
+        var started = cycle.create(email, new Start(settings(2), List.of(), Set.of()));
+        var plan = generate(started.view(), 0);
+        var job = jobs.start(email, plan.id(), new Generate(plan.version(), UUID.randomUUID()));
+        assertThat(job.status()).isEqualTo("QUEUED");
+        var request = new Prepare(plan.version(), UUID.randomUUID(), Set.of());
+        var endpoint = "/v4/meal-plans/" + plan.id() + "/trips";
+
+        mvc.perform(post(endpoint).with(user(email).roles("USER")).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(request)))
+                .andExpect(status().isConflict());
+        assertThat(trips.list(email)).isEmpty();
+
+        new MealPlanJobWorker(jobs, jobRepository, plans, generation).execute(jobs.claim(job.id()));
+        var ready = plans.get(email, plan.id());
+        var visit = trips.prepare(email, plan.id(), new Prepare(ready.version(), UUID.randomUUID(), Set.of()));
+        assertThat(visit.trip().lines()).singleElement().extracting(TripLine::toBuy).isEqualTo(600d);
+    }
+
     @Test void simpleChecklistDoesNotDeductEstimatedStock() {
         rice(200d, QuantityAccuracy.ESTIMATED);
         var plan = generate(cycle.createSimple(email, settings(1)).view(), 0);
@@ -162,6 +181,31 @@ class WeekCycleIntegrationTest {
         assertThatThrownBy(()->trips.reviewStock(email,trip.id(),line.id(),new StockReview(completed.version(),UUID.randomUUID(),"HOME",null,null))).hasMessageContaining("complete");
         assertThat(trips.get(email,trip.id()).trip()).isEqualTo(completed.trip());
     }
+
+    @Test void recheckingAnUnknownQuantityPreservesIt() throws Exception {
+        var plan = cycle.create(email, new Start(settings(1), List.of(), Set.of())).view();
+        var slotId = plan.plan().slots().get(0).id();
+        var generationId = UUID.randomUUID();
+        var work = plans.beginGeneration(email, plan.id(), slotId, new Generate(plan.version(), generationId));
+        plan = plans.finishGeneration(email, plan.id(), slotId, generationId, work.view().version(), recipe("Starszy przepis", 0));
+        var trip = trips.prepare(email, plan.id(), new Prepare(plan.version(), UUID.randomUUID(), Set.of()));
+        var line = trip.trip().lines().get(0);
+        assertThat(line.toBuy()).isNull();
+        trip = trips.changeLine(email, trip.id(), line.id(), new LineChange(trip.version(), UUID.randomUUID(), "IN_BASKET"));
+
+        var recheck = new StockReview(trip.version(), UUID.randomUUID(), "CHECK", null, null);
+        mvc.perform(post("/v4/shopping-trips/" + trip.id() + "/lines/" + line.id() + "/stock")
+                .with(user(email).roles("USER")).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(recheck)))
+                .andExpect(status().isOk());
+
+        var saved = trips.get(email, trip.id()).trip().lines().get(0);
+        assertThat(saved.toBuy()).isNull();
+        assertThat(saved.suggestedAmount()).isNull();
+        assertThat(saved.needsReview()).isTrue();
+        assertThat(saved.state()).isEqualTo("NEEDED");
+    }
+
     @Test void keepingAMealForReplanningDoesNotBlockItsCookedPortionManagement() {
         rice(500d,QuantityAccuracy.EXACT);
         var p=generate(cycle.create(email,new Start(settings(1),List.of(),Set.of())).view(),0);

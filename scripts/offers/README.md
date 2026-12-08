@@ -5,12 +5,12 @@
 Administrator może wyłączyć dostęp zwykłych użytkowników w panelu:
 **Promocje z gazetek → Udostępniaj promocje użytkownikom**. Ustawienie jest
 zapamiętywane w bazie; administratorzy zachowują dostęp do importera i promocji.
-Od poprawki z 12 listopada dostęp zwykłych kont jest domyślnie wyłączony;
-migracja V34 zamyka również wcześniejszy publiczny dostęp na czas testów admina.
 Backend blokuje też użycie zapisanych cen automatycznych przez zwykłe konta.
 Podstawowy planer oraz prywatne ceny ręczne pozostają dostępne.
 
-Przycisk **Lista zakupów → Pobierz promocje** sprawdza aktualny wykaz Lidla.
+Przycisk **Lista zakupów → Pobierz promocje** pobiera ceny z bazy i zleca sprawdzenie
+aktualnego wykazu Lidla w tle. W trakcie pracy importera aplikacja pokazuje zapisany
+katalog i sprawdza wynik po zakończeniu.
 Importer pobiera ogólnopolską gazetkę tygodniową, której okres obowiązywania
 obejmuje bieżący dzień w Polsce. Każda cena jest filtrowana według daty zakupów.
 Zapisuje oferty składników z jednoznaczną ceną, jednostką, okresem ważności
@@ -33,14 +33,73 @@ Uruchomienie na bieżącym wydaniu:
 python scripts/offers/import_lidl_leaflet.py --current --output reports/lidl-current
 ```
 
-Produkcyjny Dockerfile instaluje zależności i ustawia interpreter. Lokalnie bez
-kontenera należy utworzyć venv i wskazać go zmienną powyżej. Klucze AI nie są
-potrzebne. Import ma limit 90 sekund, limity rozmiarów i cache. Przycisk pokazuje
-liczbę stron, produktów, powody pominięcia, czas i koszt płatnego API.
+Produkcyjny Dockerfile i lokalny Dockerfile.dev instalują zależności Pythona
+i Tesseract z językiem polskim.
+Lokalnie bez kontenera potrzebny jest venv oraz język `pol` widoczny w
+`tesseract --list-langs`. Import ma limit 90 sekund. Diagnostyka administratora
+pokazuje liczbę kart, rozłączne wyniki walidacji, powody pominięcia oraz czas PDF i OCR.
 Na ARM64 Linux przypięto sprawdzoną wersję `cryptography` 46.0.7 po odtworzeniu
 SIGILL w 50.0.2. Obraz wykonuje `import pdfplumber` już podczas budowania;
 testy rzeczywistego przycisku przeszły również na tym obrazie jako użytkownik
 bez uprawnień roota.
+
+## Pilotaż PDF i OCR
+
+- `LIDL_LEAFLET_MODE=LEGACY` wybiera dotychczasową publikację i jest wartością domyślną.
+- `LIDL_LEAFLET_MODE=SHADOW` zapisuje porównanie i kolejkę kontroli dla administratora.
+  Publikacja korzysta z dotychczasowej ścieżki. Akceptacja karty zapisuje decyzję do weryfikacji.
+- `LIDL_LEAFLET_MODE=PUBLISH` dopuszcza do katalogu kompletny i poprawny wynik OCR.
+  Przed zmianą trybu obowiązują kryteria odbioru z [planu wdrożenia](../../docs/PLAN_WDROZENIA_ODCZYTU_GAZETEK_LIDLA.md).
+  Powrót do `LEGACY` przywraca dotychczasowy import i dostęp do jego cen.
+
+Domyślny budżet OCR obejmuje 32 nowe strony w przebiegu, pojedynczy proces Tesseract
+i czas do 78 sekund od startu skryptu. Po osiągnięciu limitu aplikacja korzysta z ostatniego
+zapisanego katalogu. Następna próba wykorzystuje już odczytane fragmenty. Zapisane ceny
+mają maksymalnie 48 godzin świeżości oraz własne daty ważności. Czas weryfikacji wynika
+z potwierdzenia źródła danej oferty. Na zmianę pliku wskazuje jego SHA-256.
+
+Instancje backendu korzystające z tego samego PostgreSQL współdzielą blokadę
+przetwarzania i publikacji. Przy wielu replikach należy współdzielić katalog
+`LIDL_LEAFLET_WORK_DIR` do ponownego użycia OCR oraz podglądu kart. Compose używa
+wolumenu na katalog `/var/lib/dishgenie/leaflets`. Cache przechowuje źródło przez
+14 dni, a partie i decyzje pozostają w bazie danych.
+
+Porównanie z zapisanego źródłowego PDF-u:
+
+```bash
+python scripts/offers/import_lidl_leaflet.py --metadata flyer.json --pdf leaflet.pdf \
+  --enhanced --ocr-pages 0 --cache-dir reports/lidl-cache --output reports/lidl-native
+python scripts/offers/import_lidl_leaflet.py --metadata flyer.json --pdf leaflet.pdf \
+  --enhanced --cache-dir reports/lidl-cache --output reports/lidl-ocr
+```
+
+Wyniki zawierają współrzędne i dowody OCR. Pomiary 3–6.12 i 7–9.12 na Linux ARM64
+wykazały odpowiednio 9,45 i 6,61 s odczytu PDF oraz 11,06 i 13,30 s na uzupełnienie
+OCR po zbudowaniu cache PDF. Kolejny przebieg z wynikiem obu etapów w cache trwał
+0,12 i 0,17 s. Każdy przebieg miał zero płatnych wywołań. Pomiary dotyczą
+plików lokalnych. Referencyjne fragmenty do testów zawierają wydania, SHA-256,
+wymiary stron, pozycje pól i odczyty obu metod.
+[Dane referencyjne](../../backendApi/src/test/resources/offers/lidl-december-reference.json)
+
+Test przeglądarkowy uruchamia izolowany backend i Chromium, zapisuje oferty
+z grudniowych kart i porównuje koszt wagowy przed i po potwierdzeniu kuponu:
+
+```bash
+cd backendApi
+RUN_LIDL_LEAFLET_BROWSER=1 ./gradlew test --tests '*LidlLeafletBrowserIT'
+```
+
+Test odbioru pokrycia czyta pełne pliki `offers.json` z trybu `--enhanced`.
+Użyj zarchiwizowanych plików PDF i metadanych z obu grudniowych wydań, a wynik
+odczytu zapisz w podkatalogach `prior` (3–6.12) i `current` (7–9.12) jednego
+katalogu. Test sprawdza sumy SHA-256, porównuje pola z ręcznym spisem
+i wymaga co najmniej 80% zgodnych ofert w każdym wydaniu oraz zera błędnie
+dopuszczonych kart na badanych stronach.
+
+```bash
+cd backendApi
+LIDL_LEAFLET_AUDIT_DIR=/path/to/leaflet-audit ./gradlew test --tests '*LidlLeafletCoverageTest'
+```
 
 ```bash
 python scripts/offers/import_lidl_leaflet.py \

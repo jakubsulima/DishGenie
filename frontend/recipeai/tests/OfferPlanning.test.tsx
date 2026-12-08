@@ -6,6 +6,7 @@ import { LanguageProvider } from '../src/context/languageContext';
 import ShoppingOffers from '../src/components/ShoppingOffers';
 import MealPlanForm from '../src/components/MealPlanForm';
 import OfferPicker from '../src/components/OfferPicker';
+import SimplePlanStart from '../src/components/SimplePlanStart';
 import { getOffers } from '../src/lib/planPricing';
 import type { CatalogOffer } from '../src/lib/planPricing';
 import { getShoppingPreferences, localDateInput, type PlanSettings } from '../src/lib/mealPlans';
@@ -20,6 +21,22 @@ const offer:CatalogOffer={id:'chicken',version:0,ingredientKey:'chicken',details
 beforeEach(()=>{vi.clearAllMocks();localStorage.clear();vi.mocked(getShoppingPreferences).mockResolvedValue(preferences);vi.mocked(getOffers).mockResolvedValue({offers:[offer],sourceStatus:'LIVE_PARTIAL'});});
 const language=(element:React.ReactNode)=><LanguageProvider initialLocale="en">{element}</LanguageProvider>;
 const draft:OfferSelectionDraft={userId:7,stores:['LIDL'],shoppingDate:localDateInput(),selectedOffers:['chicken'],loyaltyStores:['LIDL'],confirmedCouponOffers:['chicken']};
+
+test('the simplified planner can start without promotions after offers load', async () => {
+  const create = vi.fn().mockResolvedValue(undefined);
+  render(language(<SimplePlanStart scope="simple-form:7" userId={7} offerSelection={draft}
+    busy={false} onCreate={create} onDraftChange={vi.fn()} />));
+
+  expect(await screen.findByRole('checkbox', { name: /Use offer: Chicken/ })).toBeChecked();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Build meal plan' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Plan without promotions' }));
+
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    planningMode: 'PRACTICAL',
+    shopping: expect.objectContaining({ shoppingDate: null, selectedOffers: [], confirmedCouponOffers: [] }),
+  }));
+  await screen.findByRole('button', { name: 'Continue planning' });
+});
 
 test('explicit product and coupon choices move into the planner while ordinary viewing changes no defaults',async()=>{
  const create=vi.fn();
@@ -118,7 +135,7 @@ test('changing the shopping date invalidates the previous selection before start
  fireEvent.change(screen.getByLabelText('Shopping date'),{target:{value:localDateInput(1)}});
  expect(screen.queryByRole('link',{name:'New plan from selected promotions'})).not.toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'Load offers'})); await screen.findByText('Chicken');
- expect(getOffers).toHaveBeenLastCalledWith(['LIDL'],localDateInput(1));
+ expect(getOffers).toHaveBeenLastCalledWith(['LIDL'],localDateInput(1),expect.any(AbortSignal));
  expect(screen.getByRole('checkbox',{name:/Use offer: Chicken/})).not.toBeChecked();
 });
 

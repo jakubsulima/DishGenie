@@ -1,0 +1,4032 @@
+{
+  "pdfSha256": "ea4a641cde1975c3735706b1d6df080ba5a441d33fa81838f10c901735d10c42",
+  "source": {
+    "id": "01a1c5e7-cac0-7917-96c7-5b9362c8c4ec",
+    "title": "12.11",
+    "pdfUrl": "https://assets.leaflets.schwarz/leaflets/pdfs/01a1c5e7-cac0-7917-96c7-5b9362c8c4ec/Gazetka-12-11-00.pdf",
+    "flyerUrlAbsolute": "https://www.lidl.pl/l/pl/gazetki/gazetka-12-11-czw-kw46/ar/0?_ab=1",
+    "offerStartDate": "2026-11-12",
+    "offerEndDate": "2026-11-14"
+  },
+  "summary": {
+    "pages": 98
+  },
+  "pages": [
+    {
+      "page": 1
+    },
+    {
+      "page": 2
+    },
+    {
+      "page": 3
+    },
+    {
+      "page": 4
+    },
+    {
+      "page": 5
+    },
+    {
+      "page": 6
+    },
+    {
+      "page": 7
+    },
+    {
+      "page": 8
+    },
+    {
+      "page": 9
+    },
+    {
+      "page": 10
+    },
+    {
+      "page": 11
+    },
+    {
+      "page": 12
+    },
+    {
+      "page": 13
+    },
+    {
+      "page": 14
+    },
+    {
+      "page": 15
+    },
+    {
+      "page": 16
+    },
+    {
+      "page": 17
+    },
+    {
+      "page": 18
+    },
+    {
+      "page": 19
+    },
+    {
+      "page": 20
+    },
+    {
+      "page": 21
+    },
+    {
+      "page": 22
+    },
+    {
+      "page": 23
+    },
+    {
+      "page": 24
+    },
+    {
+      "page": 25
+    },
+    {
+      "page": 26
+    },
+    {
+      "page": 27
+    },
+    {
+      "page": 28
+    },
+    {
+      "page": 29
+    },
+    {
+      "page": 30
+    },
+    {
+      "page": 31
+    },
+    {
+      "page": 32
+    },
+    {
+      "page": 33
+    },
+    {
+      "page": 34
+    },
+    {
+      "page": 35
+    },
+    {
+      "page": 36
+    },
+    {
+      "page": 37
+    },
+    {
+      "page": 38
+    },
+    {
+      "page": 39
+    },
+    {
+      "page": 40
+    },
+    {
+      "page": 41
+    },
+    {
+      "page": 42
+    },
+    {
+      "page": 43
+    },
+    {
+      "page": 44
+    },
+    {
+      "page": 45
+    },
+    {
+      "page": 46
+    },
+    {
+      "page": 47
+    },
+    {
+      "page": 48
+    },
+    {
+      "page": 49
+    },
+    {
+      "page": 50
+    },
+    {
+      "page": 51
+    },
+    {
+      "page": 52
+    },
+    {
+      "page": 53
+    },
+    {
+      "page": 54
+    },
+    {
+      "page": 55
+    },
+    {
+      "page": 56
+    },
+    {
+      "page": 57
+    },
+    {
+      "page": 58
+    },
+    {
+      "page": 59
+    },
+    {
+      "page": 60
+    },
+    {
+      "page": 61
+    },
+    {
+      "page": 62
+    },
+    {
+      "page": 63
+    },
+    {
+      "page": 64
+    },
+    {
+      "page": 65
+    },
+    {
+      "page": 66
+    },
+    {
+      "page": 67
+    },
+    {
+      "page": 68
+    },
+    {
+      "page": 69
+    },
+    {
+      "page": 70
+    },
+    {
+      "page": 71
+    },
+    {
+      "page": 72
+    },
+    {
+      "page": 73
+    },
+    {
+      "page": 74
+    },
+    {
+      "page": 75
+    },
+    {
+      "page": 76
+    },
+    {
+      "page": 77
+    },
+    {
+      "page": 78
+    },
+    {
+      "page": 79
+    },
+    {
+      "page": 80
+    },
+    {
+      "page": 81
+    },
+    {
+      "page": 82
+    },
+    {
+      "page": 83
+    },
+    {
+      "page": 84
+    },
+    {
+      "page": 85
+    },
+    {
+      "page": 86
+    },
+    {
+      "page": 87
+    },
+    {
+      "page": 88
+    },
+    {
+      "page": 89
+    },
+    {
+      "page": 90
+    },
+    {
+      "page": 91
+    },
+    {
+      "page": 92
+    },
+    {
+      "page": 93
+    },
+    {
+      "page": 94
+    },
+    {
+      "page": 95
+    },
+    {
+      "page": 96
+    },
+    {
+      "page": 97
+    },
+    {
+      "page": 98
+    }
+  ],
+  "offers": [
+    {
+      "id": "offer-001",
+      "page": 1,
+      "priceBbox": [
+        10.63,
+        323.78,
+        60.83,
+        363.78
+      ],
+      "advertisedPrice": "2.49",
+      "name": "PILOS Masło 82% Mleczna Krowa"
+    },
+    {
+      "id": "offer-002",
+      "page": 1,
+      "priceBbox": [
+        164.43,
+        347.43,
+        216.35,
+        387.43
+      ],
+      "advertisedPrice": "2.99",
+      "name": "MLEKOVITA Ser gouda Kuchmistrza w plastrach, XXL"
+    },
+    {
+      "id": "offer-003",
+      "page": 1,
+      "priceBbox": [
+        325.21,
+        347.43,
+        377.93,
+        387.43
+      ],
+      "advertisedPrice": "4.99",
+      "name": "Mandarynki, luzem"
+    },
+    {
+      "id": "offer-005",
+      "page": 1,
+      "priceBbox": [
+        162.99,
+        543.94,
+        215.27,
+        583.94
+      ],
+      "advertisedPrice": "9.99",
+      "name": "Wszystkie krewetki mrożone Ocean Sea"
+    },
+    {
+      "id": "offer-006",
+      "page": 1,
+      "priceBbox": [
+        325.13,
+        543.94,
+        391.57,
+        583.94
+      ],
+      "advertisedPrice": "14.99",
+      "name": "RZEŹNIK Polski kurczak – filety z piersi, XXL"
+    },
+    {
+      "id": "offer-004",
+      "page": 1,
+      "priceBbox": [
+        10.63,
+        505.56,
+        77.07,
+        545.56
+      ],
+      "advertisedPrice": "14.99",
+      "name": "MLEKOVITA Ser gouda Kuchmistrza w plastrach, XXL"
+    },
+    {
+      "id": "offer-007",
+      "page": 2,
+      "priceBbox": [
+        14.17,
+        312.58,
+        127.29,
+        392.58
+      ],
+      "advertisedPrice": "2.49",
+      "name": "PILOS Masło 82% Mleczna Krowa"
+    },
+    {
+      "id": "offer-008",
+      "page": 2,
+      "priceBbox": [
+        14.41,
+        633.42,
+        147.29,
+        713.42
+      ],
+      "advertisedPrice": "14.99",
+      "name": "RZEŹNIK Polski kurczak – filety z piersi, XXL"
+    },
+    {
+      "id": "offer-009",
+      "page": 3,
+      "priceBbox": [
+        13.89,
+        309.91,
+        118.45,
+        389.91
+      ],
+      "advertisedPrice": "9.99",
+      "name": "RZEŹNIK Schab wieprzowy bez kości"
+    },
+    {
+      "id": "offer-010",
+      "page": 3,
+      "priceBbox": [
+        14.17,
+        658.93,
+        119.61,
+        738.93
+      ],
+      "advertisedPrice": "4.99",
+      "name": "RZEŹNIK Polski kurczak – ćwiartki, XXL"
+    },
+    {
+      "id": "offer-011",
+      "page": 6,
+      "priceBbox": [
+        14.17,
+        660.11,
+        79.17,
+        710.11
+      ],
+      "advertisedPrice": "4.79",
+      "name": "Arbuzy drobnopestkowe, luzem"
+    },
+    {
+      "id": "offer-013",
+      "page": 7,
+      "priceBbox": [
+        14.17,
+        656.12,
+        119.61,
+        736.12
+      ],
+      "advertisedPrice": "4.99",
+      "name": "Mandarynki, luzem"
+    },
+    {
+      "id": "offer-012",
+      "page": 7,
+      "priceBbox": [
+        14.17,
+        315.4,
+        118.01,
+        395.4
+      ],
+      "advertisedPrice": "2.99",
+      "name": "Banany, luzem"
+    },
+    {
+      "id": "offer-014",
+      "page": 9,
+      "priceBbox": [
+        14.17,
+        660.61,
+        150.09,
+        740.61
+      ],
+      "advertisedPrice": "14.90",
+      "name": "PIKOK Kiełbasa śląska, XXL"
+    },
+    {
+      "id": "offer-016",
+      "page": 10,
+      "priceBbox": [
+        14.17,
+        657.47,
+        128.49,
+        737.47
+      ],
+      "advertisedPrice": "2.25",
+      "name": "ŁACIATE Mleko UHT 3,2%, edycja limitowana"
+    },
+    {
+      "id": "offer-015",
+      "page": 10,
+      "priceBbox": [
+        14.17,
+        311.48,
+        147.05,
+        391.48
+      ],
+      "advertisedPrice": "14.99",
+      "name": "MLEKOVITA Ser gouda Kuchmistrza w plastrach, XXL"
+    },
+    {
+      "id": "offer-017",
+      "page": 11,
+      "priceBbox": [
+        14.17,
+        310.88,
+        154.09,
+        390.88
+      ],
+      "advertisedPrice": "39.90",
+      "name": "TARG RYBNY LIDLA Pstrąg tęczowy, filet ze skórą"
+    },
+    {
+      "id": "offer-018",
+      "page": 14,
+      "priceBbox": [
+        14.17,
+        309.32,
+        108.65,
+        389.32
+      ],
+      "advertisedPrice": "7.98",
+      "name": "Pepsi, Pepsi Zero, Mirinda lub 7UP"
+    },
+    {
+      "id": "offer-019",
+      "page": 14,
+      "priceBbox": [
+        14.17,
+        661.02,
+        145.05,
+        741.02
+      ],
+      "advertisedPrice": "12.98",
+      "name": "Pepsi Zero, Mirinda lub 7UP"
+    },
+    {
+      "id": "offer-020",
+      "page": 15,
+      "priceBbox": [
+        14.17,
+        657.72,
+        142.17,
+        737.72
+      ],
+      "advertisedPrice": "15.98",
+      "name": "Coca-Cola"
+    },
+    {
+      "id": "offer-021",
+      "page": 16,
+      "priceBbox": [
+        14.17,
+        332.46,
+        116.17,
+        412.46
+      ],
+      "advertisedPrice": "3.99",
+      "name": "Harnaś Jasne Pełne"
+    },
+    {
+      "id": "offer-022",
+      "page": 16,
+      "priceBbox": [
+        14.17,
+        659.27,
+        148.57,
+        739.27
+      ],
+      "advertisedPrice": "23.92",
+      "name": "Lech"
+    },
+    {
+      "id": "offer-024",
+      "page": 17,
+      "priceBbox": [
+        14.79,
+        659.46,
+        118.79,
+        739.46
+      ],
+      "advertisedPrice": "4.39",
+      "name": "Żubr"
+    },
+    {
+      "id": "offer-023",
+      "page": 17,
+      "priceBbox": [
+        14.79,
+        339.43,
+        114.79,
+        419.43
+      ],
+      "advertisedPrice": "5.69",
+      "name": "Budweiser Budvar"
+    },
+    {
+      "id": "offer-025",
+      "page": 19,
+      "priceBbox": [
+        394.7,
+        517.9,
+        443.46,
+        557.9
+      ],
+      "advertisedPrice": "5.49",
+      "name": "LIPTON Ice Tea"
+    },
+    {
+      "id": "offer-026",
+      "page": 19,
+      "priceBbox": [
+        14.17,
+        573.89,
+        66.45,
+        613.89
+      ],
+      "advertisedPrice": "9.99",
+      "name": "CHEF SELECT Pizza z pieca kamiennego"
+    },
+    {
+      "id": "offer-027",
+      "page": 20,
+      "priceBbox": [
+        279.56,
+        246.69,
+        341.64,
+        286.69
+      ],
+      "advertisedPrice": "11.99",
+      "name": "PILOS Ser gouda w plastrach, XXL"
+    },
+    {
+      "id": "offer-034",
+      "page": 21,
+      "priceBbox": [
+        14.17,
+        645.09,
+        76.25,
+        685.09
+      ],
+      "advertisedPrice": "11.99",
+      "name": "PILOS Ser Carski w plastrach, XXL"
+    },
+    {
+      "id": "offer-031",
+      "page": 21,
+      "priceBbox": [
+        14.17,
+        395.67,
+        66.77,
+        435.67
+      ],
+      "advertisedPrice": "8.99",
+      "name": "PILOS Ser Carski w plastrach"
+    },
+    {
+      "id": "offer-028",
+      "page": 21,
+      "priceBbox": [
+        14.17,
+        164.65,
+        65.17,
+        204.65
+      ],
+      "advertisedPrice": "3.99",
+      "name": "PILOS Ser Carski w plastrach, w opakowaniu typu koperta"
+    },
+    {
+      "id": "offer-035",
+      "page": 21,
+      "priceBbox": [
+        166.87,
+        645.09,
+        228.95,
+        685.09
+      ],
+      "advertisedPrice": "11.99",
+      "name": "PILOS Ser gouda w plastrach, XXL"
+    },
+    {
+      "id": "offer-032",
+      "page": 21,
+      "priceBbox": [
+        162.97,
+        395.67,
+        215.57,
+        435.67
+      ],
+      "advertisedPrice": "8.99",
+      "name": "PILOS Ser salami w plastrach"
+    },
+    {
+      "id": "offer-029",
+      "page": 21,
+      "priceBbox": [
+        162.97,
+        164.65,
+        213.97,
+        204.65
+      ],
+      "advertisedPrice": "4.49",
+      "name": "PILOS Ser w plastrach"
+    },
+    {
+      "id": "offer-036",
+      "page": 21,
+      "priceBbox": [
+        311.77,
+        645.09,
+        380.77,
+        685.09
+      ],
+      "advertisedPrice": "22.99",
+      "name": "PILOS Ser gouda w plastrach, XXL"
+    },
+    {
+      "id": "offer-033",
+      "page": 21,
+      "priceBbox": [
+        313.27,
+        395.67,
+        365.87,
+        435.67
+      ],
+      "advertisedPrice": "8.99",
+      "name": "PILOS Ser tylżycki w plastrach"
+    },
+    {
+      "id": "offer-030",
+      "page": 21,
+      "priceBbox": [
+        311.77,
+        164.65,
+        362.65,
+        204.65
+      ],
+      "advertisedPrice": "8.49",
+      "name": "PILOS Ser gouda w plastrach"
+    },
+    {
+      "id": "offer-037",
+      "page": 22,
+      "priceBbox": [
+        246.84,
+        184.91,
+        297.84,
+        224.91
+      ],
+      "advertisedPrice": "3.99",
+      "name": "PILOS Napój wysokobiałkowy czekoladowy lub waniliowy**"
+    },
+    {
+      "id": "offer-043",
+      "page": 23,
+      "priceBbox": [
+        162.97,
+        400.04,
+        213.25,
+        440.04
+      ],
+      "advertisedPrice": "3.39",
+      "name": "PILOS Deser twarogowy wysokobiałkowy"
+    },
+    {
+      "id": "offer-044",
+      "page": 23,
+      "priceBbox": [
+        14.17,
+        619.84,
+        60.85,
+        659.84
+      ],
+      "advertisedPrice": "3.19",
+      "name": "PILOS Deser mleczno-ryżowy wysokobiałkowy"
+    },
+    {
+      "id": "offer-038",
+      "page": 23,
+      "priceBbox": [
+        14.17,
+        160.39,
+        65.17,
+        200.39
+      ],
+      "advertisedPrice": "3.99",
+      "name": "PILOS Napój wysokobiałkowy czekoladowy**"
+    },
+    {
+      "id": "offer-041",
+      "page": 23,
+      "priceBbox": [
+        14.17,
+        394.52,
+        64.45,
+        434.52
+      ],
+      "advertisedPrice": "3.39",
+      "name": "PILOS Serek wysokobiałkowy"
+    },
+    {
+      "id": "offer-045",
+      "page": 23,
+      "priceBbox": [
+        162.97,
+        619.84,
+        213.25,
+        659.84
+      ],
+      "advertisedPrice": "3.39",
+      "name": "PILOS Kaszka wysokobiałkowa"
+    },
+    {
+      "id": "offer-039",
+      "page": 23,
+      "priceBbox": [
+        164.55,
+        160.39,
+        215.55,
+        200.39
+      ],
+      "advertisedPrice": "4.49",
+      "name": "PILOS Napój wysokobiałkowy"
+    },
+    {
+      "id": "offer-046",
+      "page": 23,
+      "priceBbox": [
+        311.77,
+        619.84,
+        362.05,
+        659.84
+      ],
+      "advertisedPrice": "3.39",
+      "name": "PILOS Pudding wysokobiałkowy"
+    },
+    {
+      "id": "offer-040",
+      "page": 23,
+      "priceBbox": [
+        311.77,
+        160.39,
+        359.21,
+        200.39
+      ],
+      "advertisedPrice": "7.99",
+      "name": "Pełnowartościowy posiłek w butelce"
+    },
+    {
+      "id": "offer-042",
+      "page": 23,
+      "priceBbox": [
+        312.25,
+        394.52,
+        364.17,
+        434.52
+      ],
+      "advertisedPrice": "2.99",
+      "name": "PILOS Jogurt owocowy wysokobiałkowy"
+    },
+    {
+      "id": "offer-047",
+      "page": 24,
+      "priceBbox": [
+        344.44,
+        308.25,
+        395.44,
+        348.25
+      ],
+      "advertisedPrice": "3.99",
+      "name": "VEMONDO BIO Napój owsiany**"
+    },
+    {
+      "id": "offer-053",
+      "page": 25,
+      "priceBbox": [
+        14.17,
+        614.17,
+        66.89,
+        654.17
+      ],
+      "advertisedPrice": "4.99",
+      "name": "VEMONDO BIO Napój owsiany kakaowy"
+    },
+    {
+      "id": "offer-050",
+      "page": 25,
+      "priceBbox": [
+        14.17,
+        387.55,
+        66.89,
+        427.55
+      ],
+      "advertisedPrice": "4.99",
+      "name": "VEMONDO BIO Napój migdałowy bez dodatku cukrów"
+    },
+    {
+      "id": "offer-048",
+      "page": 25,
+      "priceBbox": [
+        14.33,
+        147.92,
+        65.33,
+        187.92
+      ],
+      "advertisedPrice": "3.99",
+      "name": "VEMONDO BIO Napój owsiany**"
+    },
+    {
+      "id": "offer-052",
+      "page": 25,
+      "priceBbox": [
+        239.94,
+        614.09,
+        287.38,
+        654.09
+      ],
+      "advertisedPrice": "7.99",
+      "name": "ALPRO Napój roślinny Barista"
+    },
+    {
+      "id": "offer-051",
+      "page": 25,
+      "priceBbox": [
+        236.72,
+        387.55,
+        287.72,
+        427.55
+      ],
+      "advertisedPrice": "3.99",
+      "name": "VEMONDO BIO Napój sojowy bez dodatku cukrów"
+    },
+    {
+      "id": "offer-049",
+      "page": 25,
+      "priceBbox": [
+        236.53,
+        147.92,
+        289.25,
+        187.92
+      ],
+      "advertisedPrice": "4.99",
+      "name": "VEMONDO BIO Napój kokosowy bez dodatku cukrów"
+    },
+    {
+      "id": "offer-054",
+      "page": 32,
+      "priceBbox": [
+        162.63,
+        687.13,
+        249.13,
+        737.13
+      ],
+      "advertisedPrice": "24.99",
+      "name": "[ 2 ]"
+    },
+    {
+      "id": "offer-055",
+      "page": 33,
+      "priceBbox": [
+        31.38,
+        687.56,
+        113.43,
+        737.56
+      ],
+      "advertisedPrice": "12.99",
+      "name": "PARKSIDE Zestaw tarcz tnących"
+    },
+    {
+      "id": "offer-056",
+      "page": 36,
+      "priceBbox": [
+        14.17,
+        689.15,
+        80.07,
+        739.15
+      ],
+      "advertisedPrice": "4.99",
+      "name": "Mandarynki, luzem"
+    },
+    {
+      "id": "offer-058",
+      "page": 37,
+      "priceBbox": [
+        14.17,
+        612.2,
+        80.07,
+        662.2
+      ],
+      "advertisedPrice": "4.99",
+      "name": "Kaki"
+    },
+    {
+      "id": "offer-059",
+      "page": 37,
+      "priceBbox": [
+        125.36,
+        613.78,
+        185.6,
+        661.78
+      ],
+      "advertisedPrice": "2.49",
+      "name": "Kaki"
+    },
+    {
+      "id": "offer-057",
+      "page": 37,
+      "priceBbox": [
+        248.03,
+        501.52,
+        314.48,
+        551.52
+      ],
+      "advertisedPrice": "6.99",
+      "name": "Śliwki okrągłe, luzem"
+    },
+    {
+      "id": "offer-060",
+      "page": 37,
+      "priceBbox": [
+        248.03,
+        689.1,
+        325.63,
+        739.1
+      ],
+      "advertisedPrice": "11.99",
+      "name": "Granaty, luzem"
+    },
+    {
+      "id": "offer-064",
+      "page": 38,
+      "priceBbox": [
+        260.79,
+        514.04,
+        344.39,
+        564.04
+      ],
+      "advertisedPrice": "16.99",
+      "name": "Nektarynki, luzem"
+    },
+    {
+      "id": "offer-061",
+      "page": 38,
+      "priceBbox": [
+        14.17,
+        239.8,
+        77.27,
+        289.8
+      ],
+      "advertisedPrice": "5.99",
+      "name": "Awokado zielone"
+    },
+    {
+      "id": "offer-062",
+      "page": 38,
+      "priceBbox": [
+        125.36,
+        241.37,
+        187.66,
+        289.37
+      ],
+      "advertisedPrice": "2.99",
+      "name": "Awokado zielone"
+    },
+    {
+      "id": "offer-066",
+      "page": 38,
+      "priceBbox": [
+        260.79,
+        689.1,
+        320.09,
+        739.1
+      ],
+      "advertisedPrice": "7.99",
+      "name": "Awokado Hass"
+    },
+    {
+      "id": "offer-063",
+      "page": 38,
+      "priceBbox": [
+        14.17,
+        514.04,
+        76.92,
+        564.04
+      ],
+      "advertisedPrice": "2.49",
+      "name": "Polskie jabłka czerwone, luzem"
+    },
+    {
+      "id": "offer-065",
+      "page": 38,
+      "priceBbox": [
+        14.17,
+        689.1,
+        77.92,
+        739.1
+      ],
+      "advertisedPrice": "3.99",
+      "name": "Polskie gruszki"
+    },
+    {
+      "id": "offer-067",
+      "page": 39,
+      "priceBbox": [
+        14.17,
+        311.67,
+        79.07,
+        361.67
+      ],
+      "advertisedPrice": "2.99",
+      "name": "Banany, luzem"
+    },
+    {
+      "id": "offer-068",
+      "page": 39,
+      "priceBbox": [
+        14.17,
+        612.98,
+        75.77,
+        662.98
+      ],
+      "advertisedPrice": "3.49",
+      "name": "Kiwi Gold"
+    },
+    {
+      "id": "offer-069",
+      "page": 39,
+      "priceBbox": [
+        125.36,
+        614.56,
+        182.38,
+        662.56
+      ],
+      "advertisedPrice": "1.74",
+      "name": "Kiwi Gold"
+    },
+    {
+      "id": "offer-070",
+      "page": 39,
+      "priceBbox": [
+        247.67,
+        689.1,
+        306.97,
+        739.1
+      ],
+      "advertisedPrice": "7.99",
+      "name": "Pomelo żółte, luzem"
+    },
+    {
+      "id": "offer-072",
+      "page": 40,
+      "priceBbox": [
+        14.17,
+        689.1,
+        77.92,
+        739.1
+      ],
+      "advertisedPrice": "3.99",
+      "name": "Polska dynia Hokkaido, luzem"
+    },
+    {
+      "id": "offer-071",
+      "page": 40,
+      "priceBbox": [
+        14.17,
+        310.26,
+        80.07,
+        360.26
+      ],
+      "advertisedPrice": "4.99",
+      "name": "Cukinia, luzem"
+    },
+    {
+      "id": "offer-073",
+      "page": 40,
+      "priceBbox": [
+        274.96,
+        689.1,
+        335.91,
+        739.1
+      ],
+      "advertisedPrice": "5.49",
+      "name": "Grejpfrut czerwony, luzem"
+    },
+    {
+      "id": "offer-076",
+      "page": 41,
+      "priceBbox": [
+        14.17,
+        689.1,
+        74.62,
+        739.1
+      ],
+      "advertisedPrice": "1.99",
+      "name": "Polskie ziemniaki jadalne myte, luzem"
+    },
+    {
+      "id": "offer-077",
+      "page": 41,
+      "priceBbox": [
+        269.01,
+        689.1,
+        334.16,
+        739.1
+      ],
+      "advertisedPrice": "4.89",
+      "name": "Polska kapusta stożkowa, luzem"
+    },
+    {
+      "id": "offer-075",
+      "page": 41,
+      "priceBbox": [
+        14.17,
+        499.42,
+        96.22,
+        549.42
+      ],
+      "advertisedPrice": "12.99",
+      "name": "Pomidory koktajlowe kiściowe"
+    },
+    {
+      "id": "offer-074",
+      "page": 41,
+      "priceBbox": [
+        14.17,
+        310.26,
+        86.12,
+        360.26
+      ],
+      "advertisedPrice": "2.39",
+      "name": "Ogórki zielone"
+    },
+    {
+      "id": "offer-080",
+      "page": 42,
+      "priceBbox": [
+        14.24,
+        689.1,
+        77.34,
+        739.1
+      ],
+      "advertisedPrice": "5.99",
+      "name": "Pizza ovale z kurczakiem"
+    },
+    {
+      "id": "offer-078",
+      "page": 42,
+      "priceBbox": [
+        14.17,
+        472.25,
+        77.27,
+        522.25
+      ],
+      "advertisedPrice": "5.99",
+      "name": "Panini z szynką z indyka i serem"
+    },
+    {
+      "id": "offer-079",
+      "page": 42,
+      "priceBbox": [
+        247.56,
+        472.25,
+        310.31,
+        522.25
+      ],
+      "advertisedPrice": "2.49",
+      "name": "Gniazdko z lukrem"
+    },
+    {
+      "id": "offer-081",
+      "page": 42,
+      "priceBbox": [
+        247.56,
+        689.1,
+        311.31,
+        739.1
+      ],
+      "advertisedPrice": "3.99",
+      "name": "Twist z serem mimolette"
+    },
+    {
+      "id": "offer-084",
+      "page": 43,
+      "priceBbox": [
+        252.28,
+        469.52,
+        321.83,
+        519.52
+      ],
+      "advertisedPrice": "3.49",
+      "name": "Donut Lotus"
+    },
+    {
+      "id": "offer-082",
+      "page": 43,
+      "priceBbox": [
+        14.17,
+        224.33,
+        85.87,
+        274.33
+      ],
+      "advertisedPrice": "3.99",
+      "name": "Malinianka"
+    },
+    {
+      "id": "offer-085",
+      "page": 43,
+      "priceBbox": [
+        14.17,
+        689.1,
+        80.62,
+        739.1
+      ],
+      "advertisedPrice": "6.99",
+      "name": "Pączki krówki, 2-pak"
+    },
+    {
+      "id": "offer-083",
+      "page": 43,
+      "priceBbox": [
+        14.17,
+        469.52,
+        78.97,
+        519.52
+      ],
+      "advertisedPrice": "2.29",
+      "name": "Donut Lotus"
+    },
+    {
+      "id": "offer-086",
+      "page": 43,
+      "priceBbox": [
+        252.28,
+        689.1,
+        315.38,
+        739.1
+      ],
+      "advertisedPrice": "5.99",
+      "name": "Pączki maxi ciacho, 2-pak"
+    },
+    {
+      "id": "offer-088",
+      "page": 44,
+      "priceBbox": [
+        14.17,
+        465.77,
+        85.27,
+        515.77
+      ],
+      "advertisedPrice": "3.69",
+      "name": "Chleb górski"
+    },
+    {
+      "id": "offer-090",
+      "page": 44,
+      "priceBbox": [
+        14.17,
+        689.1,
+        77.17,
+        739.1
+      ],
+      "advertisedPrice": "1.19",
+      "name": "Bułka na zakwasie z wydłużonej fermentacji"
+    },
+    {
+      "id": "offer-091",
+      "page": 44,
+      "priceBbox": [
+        242.65,
+        689.1,
+        317.3,
+        739.1
+      ],
+      "advertisedPrice": "0.79",
+      "name": "Bułka poznańska, XXL"
+    },
+    {
+      "id": "offer-089",
+      "page": 44,
+      "priceBbox": [
+        242.65,
+        465.77,
+        308.95,
+        515.77
+      ],
+      "advertisedPrice": "3.19",
+      "name": "Chleb drwala"
+    },
+    {
+      "id": "offer-087",
+      "page": 44,
+      "priceBbox": [
+        14.17,
+        227.06,
+        75.12,
+        277.06
+      ],
+      "advertisedPrice": "5.49",
+      "name": "DELUXE Chleb z musztardą francuską"
+    },
+    {
+      "id": "offer-096",
+      "page": 45,
+      "priceBbox": [
+        14.17,
+        689.1,
+        81.67,
+        739.1
+      ],
+      "advertisedPrice": "1.79",
+      "name": "Pasztecik grzybowy"
+    },
+    {
+      "id": "offer-092",
+      "page": 45,
+      "priceBbox": [
+        15.59,
+        218.55,
+        85.09,
+        268.55
+      ],
+      "advertisedPrice": "3.75",
+      "name": "Zapiekanka z pieczarkami i serem"
+    },
+    {
+      "id": "offer-095",
+      "page": 45,
+      "priceBbox": [
+        238.11,
+        465.77,
+        299.81,
+        515.77
+      ],
+      "advertisedPrice": "1.15",
+      "name": "Bułka mleczna"
+    },
+    {
+      "id": "offer-094",
+      "page": 45,
+      "priceBbox": [
+        14.17,
+        465.77,
+        81.17,
+        515.77
+      ],
+      "advertisedPrice": "1.25",
+      "name": "Bułka ze skyrem"
+    },
+    {
+      "id": "offer-093",
+      "page": 45,
+      "priceBbox": [
+        238.11,
+        218.55,
+        303.06,
+        268.55
+      ],
+      "advertisedPrice": "1.45",
+      "name": "Bułka z wydłużonej fermentacji z oliwą z oliwek"
+    },
+    {
+      "id": "offer-099",
+      "page": 46,
+      "priceBbox": [
+        273.61,
+        659.74,
+        328.66,
+        709.74
+      ],
+      "advertisedPrice": "1.19",
+      "name": "Bułka wysokobłonnikowa z mąką żytnią, z niskim indeksem glikemicznym"
+    },
+    {
+      "id": "offer-098",
+      "page": 46,
+      "priceBbox": [
+        14.17,
+        659.74,
+        80.42,
+        709.74
+      ],
+      "advertisedPrice": "1.49",
+      "name": "Bułka pełnoziarnista Provita z niskim indeksem glikemicznym"
+    },
+    {
+      "id": "offer-097",
+      "page": 46,
+      "priceBbox": [
+        14.17,
+        421.46,
+        62.01,
+        461.46
+      ],
+      "advertisedPrice": "3.45",
+      "name": "Chleb żytni bez drożdży, z niskim indeksem glikemicznym"
+    },
+    {
+      "id": "offer-100",
+      "page": 47,
+      "priceBbox": [
+        14.17,
+        151.17,
+        80.07,
+        201.17
+      ],
+      "advertisedPrice": "4.99",
+      "name": "MISTER CHOC Baton proteinowy"
+    },
+    {
+      "id": "offer-101",
+      "page": 47,
+      "priceBbox": [
+        14.17,
+        390.05,
+        77.27,
+        440.05
+      ],
+      "advertisedPrice": "5.99",
+      "name": "MISTER CHOC Orzechy laskowe lub migdały w belgijskiej czekoladzie"
+    },
+    {
+      "id": "offer-103",
+      "page": 47,
+      "priceBbox": [
+        14.17,
+        655.49,
+        77.92,
+        705.49
+      ],
+      "advertisedPrice": "3.99",
+      "name": "SONDEY Ciastka"
+    },
+    {
+      "id": "offer-104",
+      "page": 47,
+      "priceBbox": [
+        247.89,
+        655.49,
+        311.64,
+        705.49
+      ],
+      "advertisedPrice": "4.49",
+      "name": "SONDEY Ciastka wegańskie"
+    },
+    {
+      "id": "offer-102",
+      "page": 47,
+      "priceBbox": [
+        247.89,
+        390.05,
+        307.19,
+        440.05
+      ],
+      "advertisedPrice": "7.99",
+      "name": "FIN CARRÉ Czekolada"
+    },
+    {
+      "id": "offer-106",
+      "page": 48,
+      "priceBbox": [
+        14.17,
+        428.07,
+        73.47,
+        478.07
+      ],
+      "advertisedPrice": "7.99",
+      "name": "RZEŹNIK Polski kurczak – skrzydła, XXL"
+    },
+    {
+      "id": "offer-105",
+      "page": 48,
+      "priceBbox": [
+        14.17,
+        194.71,
+        80.07,
+        244.71
+      ],
+      "advertisedPrice": "4.99",
+      "name": "RZEŹNIK Polski kurczak – ćwiartki, XXL"
+    },
+    {
+      "id": "offer-108",
+      "page": 48,
+      "priceBbox": [
+        14.17,
+        689.1,
+        100.62,
+        739.1
+      ],
+      "advertisedPrice": "54.99",
+      "name": "RZEŹNIK Wołowina – udziec"
+    },
+    {
+      "id": "offer-109",
+      "page": 48,
+      "priceBbox": [
+        245.91,
+        689.1,
+        330.66,
+        739.1
+      ],
+      "advertisedPrice": "10.99",
+      "name": "DELUXE Burgery cielęce"
+    },
+    {
+      "id": "offer-107",
+      "page": 48,
+      "priceBbox": [
+        245.91,
+        428.07,
+        330.66,
+        478.07
+      ],
+      "advertisedPrice": "10.99",
+      "name": "RZEŹNIK Mięso mielone z karkówki"
+    },
+    {
+      "id": "offer-110",
+      "page": 49,
+      "priceBbox": [
+        14.17,
+        194.71,
+        94.42,
+        244.71
+      ],
+      "advertisedPrice": "15.99",
+      "name": "RZEŹNIK Kaczka z jabłkami"
+    },
+    {
+      "id": "offer-111",
+      "page": 49,
+      "priceBbox": [
+        14.17,
+        428.07,
+        102.77,
+        478.07
+      ],
+      "advertisedPrice": "29.90",
+      "name": "RZEŹNIK Polski królik – tuszka z podrobami"
+    },
+    {
+      "id": "offer-112",
+      "page": 49,
+      "priceBbox": [
+        258.52,
+        428.07,
+        339.42,
+        478.07
+      ],
+      "advertisedPrice": "13.99",
+      "name": "ŚWIEŻY INDYK Z POLSKI Indyk – noga"
+    },
+    {
+      "id": "offer-113",
+      "page": 49,
+      "priceBbox": [
+        14.17,
+        689.1,
+        79.52,
+        739.1
+      ],
+      "advertisedPrice": "9.99",
+      "name": "RZEŹNIK Polski kurczak Biesiadny, z chowu bez antybiotyków – mięso mielone"
+    },
+    {
+      "id": "offer-114",
+      "page": 49,
+      "priceBbox": [
+        258.52,
+        689.1,
+        341.57,
+        739.1
+      ],
+      "advertisedPrice": "14.99",
+      "name": "RZEŹNIK Rolada indycza z pietruszką"
+    },
+    {
+      "id": "offer-116",
+      "page": 50,
+      "priceBbox": [
+        339.01,
+        619.29,
+        404.76,
+        669.29
+      ],
+      "advertisedPrice": "8.99",
+      "name": "OLEWNIK Kiełbasa myśliwska staropolska"
+    },
+    {
+      "id": "offer-115",
+      "page": 50,
+      "priceBbox": [
+        173.39,
+        619.29,
+        234.34,
+        669.29
+      ],
+      "advertisedPrice": "5.49",
+      "name": "OLEWNIK Kiełbasa krakowska sucha staropolska"
+    },
+    {
+      "id": "offer-117",
+      "page": 50,
+      "priceBbox": [
+        29.54,
+        680.6,
+        95.29,
+        730.6
+      ],
+      "advertisedPrice": "8.99",
+      "name": "OLEWNIK Kabanosy staropolskie"
+    },
+    {
+      "id": "offer-118",
+      "page": 51,
+      "priceBbox": [
+        14.17,
+        288.74,
+        85.87,
+        338.74
+      ],
+      "advertisedPrice": "4.49",
+      "name": "PIKOK OD KRAJANA Schab lub szynka o smaku maślanym"
+    },
+    {
+      "id": "offer-119",
+      "page": 51,
+      "priceBbox": [
+        229.61,
+        288.74,
+        312.11,
+        338.74
+      ],
+      "advertisedPrice": "19.99",
+      "name": "PIKOK Frankfurterki z szynki, XXL"
+    },
+    {
+      "id": "offer-122",
+      "page": 51,
+      "priceBbox": [
+        229.61,
+        481.54,
+        295.36,
+        531.54
+      ],
+      "advertisedPrice": "8.99",
+      "name": "PIKOK Rostbef lub pastrami"
+    },
+    {
+      "id": "offer-120",
+      "page": 51,
+      "priceBbox": [
+        362.24,
+        288.74,
+        422.69,
+        338.74
+      ],
+      "advertisedPrice": "1.99",
+      "name": "MORLINY Boczek carski"
+    },
+    {
+      "id": "offer-121",
+      "page": 51,
+      "priceBbox": [
+        14.17,
+        481.54,
+        99.12,
+        531.54
+      ],
+      "advertisedPrice": "14.90",
+      "name": "PIKOK Kiełbasa śląska, XXL"
+    },
+    {
+      "id": "offer-123",
+      "page": 52,
+      "priceBbox": [
+        15.03,
+        239.27,
+        79.33,
+        289.27
+      ],
+      "advertisedPrice": "6.49",
+      "name": "Karp świeży, filet nacinany ze skórą, lub karp świeży ze Stawów Milickich, płat ze skórą"
+    },
+    {
+      "id": "offer-124",
+      "page": 52,
+      "priceBbox": [
+        14.27,
+        439.4,
+        72.67,
+        489.4
+      ],
+      "advertisedPrice": "7.39",
+      "name": "Tuńczyk żółtopłetwy, stek"
+    },
+    {
+      "id": "offer-126",
+      "page": 52,
+      "priceBbox": [
+        14.27,
+        689.15,
+        77.12,
+        739.15
+      ],
+      "advertisedPrice": "3.79",
+      "name": "Mintaj, filet bez skóry, XXL"
+    },
+    {
+      "id": "offer-127",
+      "page": 52,
+      "priceBbox": [
+        241.55,
+        689.15,
+        307.45,
+        739.15
+      ],
+      "advertisedPrice": "4.99",
+      "name": "Zębacz, filet bez skóry, XXL"
+    },
+    {
+      "id": "offer-125",
+      "page": 52,
+      "priceBbox": [
+        241.55,
+        439.4,
+        304.65,
+        489.4
+      ],
+      "advertisedPrice": "5.99",
+      "name": "Dorada wędzona na gorąco, tusza"
+    },
+    {
+      "id": "offer-130",
+      "page": 53,
+      "priceBbox": [
+        245.85,
+        439.4,
+        303.0,
+        489.4
+      ],
+      "advertisedPrice": "7.49",
+      "name": "Dorsz pacyficzny, filet bez skóry"
+    },
+    {
+      "id": "offer-129",
+      "page": 53,
+      "priceBbox": [
+        14.17,
+        439.4,
+        79.07,
+        489.4
+      ],
+      "advertisedPrice": "2.99",
+      "name": "Morszczuk, tusza"
+    },
+    {
+      "id": "offer-132",
+      "page": 53,
+      "priceBbox": [
+        245.85,
+        689.15,
+        336.3,
+        739.15
+      ],
+      "advertisedPrice": "19.99",
+      "name": "Krewetki całe gotowane, z głową"
+    },
+    {
+      "id": "offer-128",
+      "page": 53,
+      "priceBbox": [
+        14.17,
+        239.27,
+        101.62,
+        289.27
+      ],
+      "advertisedPrice": "39.90",
+      "name": "TARG RYBNY LIDLA Pstrąg tęczowy, filet ze skórą"
+    },
+    {
+      "id": "offer-131",
+      "page": 53,
+      "priceBbox": [
+        14.17,
+        689.15,
+        101.97,
+        739.15
+      ],
+      "advertisedPrice": "26.99",
+      "name": "Łosoś wędzony na gorąco, porcje"
+    },
+    {
+      "id": "offer-137",
+      "page": 55,
+      "priceBbox": [
+        240.94,
+        689.15,
+        313.79,
+        739.15
+      ],
+      "advertisedPrice": "2.99",
+      "name": "ŁACIATY Skyr owocowy"
+    },
+    {
+      "id": "offer-136",
+      "page": 55,
+      "priceBbox": [
+        240.94,
+        473.67,
+        321.84,
+        523.67
+      ],
+      "advertisedPrice": "13.99",
+      "name": "PILOS Holenderska gouda tarta, XXL"
+    },
+    {
+      "id": "offer-134",
+      "page": 55,
+      "priceBbox": [
+        240.94,
+        230.55,
+        318.54,
+        280.55
+      ],
+      "advertisedPrice": "11.99",
+      "name": "SERENADA Ser dojrzewający Królewiecki Szwajcar"
+    },
+    {
+      "id": "offer-133",
+      "page": 55,
+      "priceBbox": [
+        14.17,
+        230.55,
+        85.62,
+        280.55
+      ],
+      "advertisedPrice": "2.25",
+      "name": "ŁACIATE Mleko UHT 3,2%, edycja limitowana"
+    },
+    {
+      "id": "offer-135",
+      "page": 55,
+      "priceBbox": [
+        14.17,
+        473.67,
+        85.87,
+        523.67
+      ],
+      "advertisedPrice": "4.49",
+      "name": "BAKOMA & E.WEDEL Napój mleczny"
+    },
+    {
+      "id": "offer-138",
+      "page": 55,
+      "priceBbox": [
+        15.69,
+        690.93,
+        87.39,
+        740.93
+      ],
+      "advertisedPrice": "3.99",
+      "name": "ŁACIATY Serek proteinowy"
+    },
+    {
+      "id": "offer-139",
+      "page": 56,
+      "priceBbox": [
+        14.17,
+        192.87,
+        116.17,
+        272.87
+      ],
+      "advertisedPrice": "3.99",
+      "name": "ROBICO Kefir*"
+    },
+    {
+      "id": "offer-141",
+      "page": 56,
+      "priceBbox": [
+        215.31,
+        660.09,
+        315.71,
+        740.09
+      ],
+      "advertisedPrice": "2.49",
+      "name": "RAWICZ Kefir*"
+    },
+    {
+      "id": "offer-140",
+      "page": 56,
+      "priceBbox": [
+        280.97,
+        210.63,
+        382.97,
+        290.63
+      ],
+      "advertisedPrice": "3.99",
+      "name": "KRASNYSTAW Kefir wysokobiałkowy*"
+    },
+    {
+      "id": "offer-142",
+      "page": 57,
+      "priceBbox": [
+        20.13,
+        260.41,
+        123.97,
+        340.41
+      ],
+      "advertisedPrice": "2.99",
+      "name": "SOKÓLSKI Kefir*"
+    },
+    {
+      "id": "offer-145",
+      "page": 57,
+      "priceBbox": [
+        349.8,
+        660.09,
+        450.76,
+        740.09
+      ],
+      "advertisedPrice": "5.99",
+      "name": "KRASNYSTAW Kefir*"
+    },
+    {
+      "id": "offer-143",
+      "page": 57,
+      "priceBbox": [
+        20.03,
+        568.63,
+        120.43,
+        648.63
+      ],
+      "advertisedPrice": "2.49",
+      "name": "LUBIANKA Kefir*"
+    },
+    {
+      "id": "offer-144",
+      "page": 57,
+      "priceBbox": [
+        152.45,
+        660.09,
+        252.85,
+        740.09
+      ],
+      "advertisedPrice": "2.49",
+      "name": "ZARĘBSKI Kefir*"
+    },
+    {
+      "id": "offer-149",
+      "page": 63,
+      "priceBbox": [
+        235.91,
+        468.17,
+        313.51,
+        518.17
+      ],
+      "advertisedPrice": "11.99",
+      "name": "KOPERNIK Mieszanka pierników lukrowanych"
+    },
+    {
+      "id": "offer-147",
+      "page": 63,
+      "priceBbox": [
+        235.91,
+        251.53,
+        313.51,
+        301.53
+      ],
+      "advertisedPrice": "11.99",
+      "name": "KOPERNIK Pierniki Katarzynki w gorzkiej czekoladzie, XXL"
+    },
+    {
+      "id": "offer-148",
+      "page": 63,
+      "priceBbox": [
+        14.24,
+        468.17,
+        91.84,
+        518.17
+      ],
+      "advertisedPrice": "11.99",
+      "name": "KOPERNIK Pierniki z nadzieniem, XXL"
+    },
+    {
+      "id": "offer-146",
+      "page": 63,
+      "priceBbox": [
+        14.17,
+        251.53,
+        78.47,
+        301.53
+      ],
+      "advertisedPrice": "6.49",
+      "name": "KOPERNIK Pierniki Katarzynki w czekoladzie"
+    },
+    {
+      "id": "offer-150",
+      "page": 63,
+      "priceBbox": [
+        14.17,
+        689.1,
+        100.67,
+        739.1
+      ],
+      "advertisedPrice": "24.99",
+      "name": "LINDT Praliny świąteczne"
+    },
+    {
+      "id": "offer-151",
+      "page": 63,
+      "priceBbox": [
+        235.84,
+        689.1,
+        322.54,
+        739.1
+      ],
+      "advertisedPrice": "29.99",
+      "name": "LINDT Praliny Nuxor"
+    },
+    {
+      "id": "offer-152",
+      "page": 64,
+      "priceBbox": [
+        147.47,
+        227.98,
+        213.92,
+        277.98
+      ],
+      "advertisedPrice": "6.99",
+      "name": "MILKA Święty Mikołaj"
+    },
+    {
+      "id": "offer-157",
+      "page": 64,
+      "priceBbox": [
+        14.24,
+        688.51,
+        97.84,
+        738.51
+      ],
+      "advertisedPrice": "16.99",
+      "name": "MILKA Snow Balls"
+    },
+    {
+      "id": "offer-155",
+      "page": 64,
+      "priceBbox": [
+        14.24,
+        460.2,
+        90.69,
+        510.2
+      ],
+      "advertisedPrice": "17.99",
+      "name": "MILKA Alpejskie Mleczko"
+    },
+    {
+      "id": "offer-156",
+      "page": 64,
+      "priceBbox": [
+        233.93,
+        460.2,
+        315.98,
+        510.2
+      ],
+      "advertisedPrice": "12.99",
+      "name": "MILKA Święty Mikołaj"
+    },
+    {
+      "id": "offer-153",
+      "page": 64,
+      "priceBbox": [
+        287.94,
+        227.98,
+        345.09,
+        277.98
+      ],
+      "advertisedPrice": "7.49",
+      "name": "MILKA Święty Mikołaj"
+    },
+    {
+      "id": "offer-154",
+      "page": 64,
+      "priceBbox": [
+        14.24,
+        229.48,
+        74.09,
+        279.48
+      ],
+      "advertisedPrice": "1.69",
+      "name": "MILKA Figurka świąteczna"
+    },
+    {
+      "id": "offer-161",
+      "page": 65,
+      "priceBbox": [
+        235.34,
+        594.43,
+        298.94,
+        644.43
+      ],
+      "advertisedPrice": "8.49",
+      "name": "MILKA Ciasteczka Choco Mini Stars"
+    },
+    {
+      "id": "offer-160",
+      "page": 65,
+      "priceBbox": [
+        14.17,
+        594.43,
+        80.62,
+        644.43
+      ],
+      "advertisedPrice": "6.99",
+      "name": "MILKA Czekolada świąteczna"
+    },
+    {
+      "id": "offer-158",
+      "page": 65,
+      "priceBbox": [
+        13.03,
+        358.19,
+        78.78,
+        408.19
+      ],
+      "advertisedPrice": "8.99",
+      "name": "MILKA Cukierki z nadzieniem"
+    },
+    {
+      "id": "offer-159",
+      "page": 65,
+      "priceBbox": [
+        235.34,
+        358.19,
+        320.09,
+        408.19
+      ],
+      "advertisedPrice": "10.99",
+      "name": "MILKA Mini Snow Balls"
+    },
+    {
+      "id": "offer-162",
+      "page": 66,
+      "priceBbox": [
+        14.17,
+        250.05,
+        100.87,
+        300.05
+      ],
+      "advertisedPrice": "29.99",
+      "name": "MILKA Kalendarz adwentowy"
+    },
+    {
+      "id": "offer-163",
+      "page": 66,
+      "priceBbox": [
+        250.16,
+        250.05,
+        326.61,
+        300.05
+      ],
+      "advertisedPrice": "17.99",
+      "name": "MILKA Kalendarz adwentowy"
+    },
+    {
+      "id": "offer-164",
+      "page": 66,
+      "priceBbox": [
+        14.17,
+        471.16,
+        100.87,
+        521.16
+      ],
+      "advertisedPrice": "29.99",
+      "name": "ZOZOLE Kalendarz adwentowy Winter Fun"
+    },
+    {
+      "id": "offer-165",
+      "page": 66,
+      "priceBbox": [
+        250.16,
+        471.16,
+        337.86,
+        521.16
+      ],
+      "advertisedPrice": "49.99",
+      "name": "BOB SNAIL Kalendarz adwentowy"
+    },
+    {
+      "id": "offer-166",
+      "page": 66,
+      "priceBbox": [
+        14.17,
+        689.1,
+        103.17,
+        739.1
+      ],
+      "advertisedPrice": "44.99",
+      "name": "DOBRA KALORIA Kalendarz adwentowy mini batoniki z nerkowców"
+    },
+    {
+      "id": "offer-171",
+      "page": 67,
+      "priceBbox": [
+        284.95,
+        682.23,
+        361.4,
+        732.23
+      ],
+      "advertisedPrice": "17.99",
+      "name": "Kalendarz adwentowy Boski Adwent"
+    },
+    {
+      "id": "offer-167",
+      "page": 67,
+      "priceBbox": [
+        14.17,
+        195.88,
+        77.27,
+        245.88
+      ],
+      "advertisedPrice": "5.99",
+      "name": "FAVORINA Kalendarz adwentowy"
+    },
+    {
+      "id": "offer-168",
+      "page": 67,
+      "priceBbox": [
+        247.32,
+        195.88,
+        330.22,
+        245.88
+      ],
+      "advertisedPrice": "18.99",
+      "name": "IRVING Kalendarz adwentowy z herbatkami"
+    },
+    {
+      "id": "offer-169",
+      "page": 67,
+      "priceBbox": [
+        14.17,
+        350.68,
+        96.67,
+        400.68
+      ],
+      "advertisedPrice": "19.99",
+      "name": "GOPLANA Kalendarz adwentowy Grześki"
+    },
+    {
+      "id": "offer-170",
+      "page": 67,
+      "priceBbox": [
+        247.32,
+        350.68,
+        332.72,
+        400.68
+      ],
+      "advertisedPrice": "59.99",
+      "name": "LINDT Kalendarz adwentowy"
+    },
+    {
+      "id": "offer-172",
+      "page": 68,
+      "priceBbox": [
+        238.96,
+        162.58,
+        302.96,
+        212.58
+      ],
+      "advertisedPrice": "2.39",
+      "name": "GOPLANA Grześki Mega w czekoladzie deserowej"
+    },
+    {
+      "id": "offer-177",
+      "page": 68,
+      "priceBbox": [
+        238.96,
+        689.1,
+        322.56,
+        739.1
+      ],
+      "advertisedPrice": "16.99",
+      "name": "GOPLANA Grześki, cukierki orzechowe"
+    },
+    {
+      "id": "offer-176",
+      "page": 68,
+      "priceBbox": [
+        14.17,
+        689.1,
+        79.52,
+        739.1
+      ],
+      "advertisedPrice": "9.99",
+      "name": "GOPLANA Grześki, praliny"
+    },
+    {
+      "id": "offer-174",
+      "page": 68,
+      "priceBbox": [
+        14.17,
+        442.85,
+        80.62,
+        492.85
+      ],
+      "advertisedPrice": "6.99",
+      "name": "GOPLANA Grześki, zaprzęg"
+    },
+    {
+      "id": "offer-175",
+      "page": 68,
+      "priceBbox": [
+        238.96,
+        442.85,
+        298.26,
+        492.85
+      ],
+      "advertisedPrice": "7.99",
+      "name": "GOPLANA Grześki, czekoladowa figurka Święty Mikołaj, z drażami"
+    },
+    {
+      "id": "offer-173",
+      "page": 68,
+      "priceBbox": [
+        14.17,
+        215.56,
+        76.92,
+        265.56
+      ],
+      "advertisedPrice": "2.49",
+      "name": "GOPLANA Grześki, Mikołaj czekoladowy"
+    },
+    {
+      "id": "offer-182",
+      "page": 69,
+      "priceBbox": [
+        14.17,
+        689.1,
+        95.07,
+        739.1
+      ],
+      "advertisedPrice": "13.99",
+      "name": "KOPERNIK Kulki waflowe KoolKiss"
+    },
+    {
+      "id": "offer-178",
+      "page": 69,
+      "priceBbox": [
+        14.17,
+        258.83,
+        80.62,
+        308.83
+      ],
+      "advertisedPrice": "6.99",
+      "name": "Góralki, 5-pak"
+    },
+    {
+      "id": "offer-181",
+      "page": 69,
+      "priceBbox": [
+        233.86,
+        442.85,
+        314.76,
+        492.85
+      ],
+      "advertisedPrice": "13.99",
+      "name": "Kinder Balls"
+    },
+    {
+      "id": "offer-179",
+      "page": 69,
+      "priceBbox": [
+        233.86,
+        258.83,
+        305.61,
+        308.83
+      ],
+      "advertisedPrice": "9.59",
+      "name": "Góralki, 5-pak"
+    },
+    {
+      "id": "offer-183",
+      "page": 69,
+      "priceBbox": [
+        233.86,
+        689.1,
+        318.61,
+        739.1
+      ],
+      "advertisedPrice": "10.99",
+      "name": "DELUXE Chałwa z pistacjami"
+    },
+    {
+      "id": "offer-180",
+      "page": 69,
+      "priceBbox": [
+        14.17,
+        442.85,
+        77.92,
+        492.85
+      ],
+      "advertisedPrice": "3.99",
+      "name": "Delicje Szampańskie o smaku truskawkowym"
+    },
+    {
+      "id": "offer-184",
+      "page": 70,
+      "priceBbox": [
+        240.9,
+        203.18,
+        306.65,
+        253.18
+      ],
+      "advertisedPrice": "8.99",
+      "name": "Krówki ze śmietanką wielkopolską"
+    },
+    {
+      "id": "offer-187",
+      "page": 70,
+      "priceBbox": [
+        14.17,
+        689.1,
+        79.52,
+        739.1
+      ],
+      "advertisedPrice": "9.99",
+      "name": "BALCONI Ciastka Mix Max z ciemną czekoladą"
+    },
+    {
+      "id": "offer-188",
+      "page": 70,
+      "priceBbox": [
+        232.91,
+        689.1,
+        318.46,
+        739.1
+      ],
+      "advertisedPrice": "11.99",
+      "name": "BALCONI Ciastka Mix Max z ciemną czekoladą"
+    },
+    {
+      "id": "offer-185",
+      "page": 70,
+      "priceBbox": [
+        239.66,
+        380.56,
+        306.11,
+        430.56
+      ],
+      "advertisedPrice": "6.99",
+      "name": "GOPLANA Ciastka Jeżyki"
+    },
+    {
+      "id": "offer-186",
+      "page": 70,
+      "priceBbox": [
+        14.17,
+        492.08,
+        80.52,
+        542.08
+      ],
+      "advertisedPrice": "6.29",
+      "name": "GOPLANA Czekolada mleczna"
+    },
+    {
+      "id": "offer-192",
+      "page": 71,
+      "priceBbox": [
+        14.17,
+        492.08,
+        109.67,
+        542.08
+      ],
+      "advertisedPrice": "20.39",
+      "name": "GRYCAN Lody"
+    },
+    {
+      "id": "offer-193",
+      "page": 71,
+      "priceBbox": [
+        14.17,
+        655.09,
+        97.12,
+        705.09
+      ],
+      "advertisedPrice": "23.49",
+      "name": "GRYCAN Lody"
+    },
+    {
+      "id": "offer-191",
+      "page": 71,
+      "priceBbox": [
+        290.08,
+        318.32,
+        376.33,
+        368.32
+      ],
+      "advertisedPrice": "22.99",
+      "name": "WILLISCH Lody w kubku"
+    },
+    {
+      "id": "offer-189",
+      "page": 71,
+      "priceBbox": [
+        14.17,
+        318.32,
+        95.97,
+        368.32
+      ],
+      "advertisedPrice": "21.99",
+      "name": "Lody Nutella w kubku"
+    },
+    {
+      "id": "offer-190",
+      "page": 71,
+      "priceBbox": [
+        149.45,
+        318.32,
+        230.35,
+        368.32
+      ],
+      "advertisedPrice": "13.99",
+      "name": "GELATELLI Lody bez dodatku cukru"
+    },
+    {
+      "id": "offer-198",
+      "page": 72,
+      "priceBbox": [
+        14.24,
+        689.1,
+        73.29,
+        739.1
+      ],
+      "advertisedPrice": "7.98",
+      "name": "Pepsi, Mirinda, 7UP lub Pepsi Zero"
+    },
+    {
+      "id": "offer-194",
+      "page": 72,
+      "priceBbox": [
+        234.64,
+        131.12,
+        295.59,
+        181.12
+      ],
+      "advertisedPrice": "5.49",
+      "name": "SCHWEPPES Napój gazowany"
+    },
+    {
+      "id": "offer-197",
+      "page": 72,
+      "priceBbox": [
+        234.64,
+        437.68,
+        298.39,
+        487.68
+      ],
+      "advertisedPrice": "4.49",
+      "name": "ALLDEYNN Collagen Drink Zero"
+    },
+    {
+      "id": "offer-196",
+      "page": 72,
+      "priceBbox": [
+        14.17,
+        437.68,
+        76.92,
+        487.68
+      ],
+      "advertisedPrice": "2.49",
+      "name": "DR WITT Lemoniada gazowana"
+    },
+    {
+      "id": "offer-195",
+      "page": 72,
+      "priceBbox": [
+        14.17,
+        256.65,
+        75.12,
+        306.65
+      ],
+      "advertisedPrice": "5.49",
+      "name": "SCHWEPPES Napój gazowany"
+    },
+    {
+      "id": "offer-199",
+      "page": 72,
+      "priceBbox": [
+        234.71,
+        689.1,
+        314.71,
+        739.1
+      ],
+      "advertisedPrice": "15.98",
+      "name": "Coca-Cola"
+    },
+    {
+      "id": "offer-204",
+      "page": 73,
+      "priceBbox": [
+        229.92,
+        689.1,
+        315.12,
+        739.1
+      ],
+      "advertisedPrice": "22.74",
+      "name": "SOLEVITA Sok 100% pomarańcza"
+    },
+    {
+      "id": "offer-200",
+      "page": 73,
+      "priceBbox": [
+        14.17,
+        169.58,
+        79.47,
+        219.58
+      ],
+      "advertisedPrice": "4.69",
+      "name": "COCONAUT Woda kokosowa 100% tłoczona z młodego kokosa"
+    },
+    {
+      "id": "offer-203",
+      "page": 73,
+      "priceBbox": [
+        14.17,
+        689.1,
+        79.42,
+        739.1
+      ],
+      "advertisedPrice": "9.29",
+      "name": "HORTEX LEON Sok 100% Psi Patrol, 6-pak"
+    },
+    {
+      "id": "offer-201",
+      "page": 73,
+      "priceBbox": [
+        14.17,
+        459.7,
+        78.47,
+        509.7
+      ],
+      "advertisedPrice": "6.49",
+      "name": "MOISO Napój kokosowy z galaretką kokosową nata de coco"
+    },
+    {
+      "id": "offer-202",
+      "page": 73,
+      "priceBbox": [
+        229.86,
+        459.7,
+        292.61,
+        509.7
+      ],
+      "advertisedPrice": "2.49",
+      "name": "KUBUŚ Mus Pokémon"
+    },
+    {
+      "id": "offer-206",
+      "page": 74,
+      "priceBbox": [
+        14.17,
+        366.0,
+        98.17,
+        416.0
+      ],
+      "advertisedPrice": "23.92",
+      "name": "Lech"
+    },
+    {
+      "id": "offer-207",
+      "page": 74,
+      "priceBbox": [
+        14.17,
+        689.1,
+        102.47,
+        739.1
+      ],
+      "advertisedPrice": "20.94",
+      "name": "Kozel Černý lub Kozel Ležák"
+    },
+    {
+      "id": "offer-205",
+      "page": 74,
+      "priceBbox": [
+        242.65,
+        292.01,
+        306.4,
+        342.01
+      ],
+      "advertisedPrice": "3.99",
+      "name": "Harnaś"
+    },
+    {
+      "id": "offer-208",
+      "page": 74,
+      "priceBbox": [
+        242.65,
+        689.1,
+        319.6,
+        739.1
+      ],
+      "advertisedPrice": "19.14",
+      "name": "Kasztelan Niepasteryzowane"
+    },
+    {
+      "id": "offer-210",
+      "page": 75,
+      "priceBbox": [
+        14.17,
+        366.0,
+        77.27,
+        416.0
+      ],
+      "advertisedPrice": "5.99",
+      "name": "Paulaner pszeniczne"
+    },
+    {
+      "id": "offer-213",
+      "page": 75,
+      "priceBbox": [
+        244.72,
+        689.1,
+        306.32,
+        739.1
+      ],
+      "advertisedPrice": "3.49",
+      "name": "Perła Export"
+    },
+    {
+      "id": "offer-214",
+      "page": 75,
+      "priceBbox": [
+        358.76,
+        689.1,
+        421.86,
+        739.1
+      ],
+      "advertisedPrice": "5.99",
+      "name": "Corona Extra"
+    },
+    {
+      "id": "offer-211",
+      "page": 75,
+      "priceBbox": [
+        14.17,
+        689.1,
+        79.52,
+        739.1
+      ],
+      "advertisedPrice": "9.99",
+      "name": "Kormoran Plon"
+    },
+    {
+      "id": "offer-212",
+      "page": 75,
+      "priceBbox": [
+        123.31,
+        689.1,
+        184.26,
+        739.1
+      ],
+      "advertisedPrice": "5.49",
+      "name": "Zlatý Bažant"
+    },
+    {
+      "id": "offer-209",
+      "page": 75,
+      "priceBbox": [
+        244.72,
+        302.01,
+        310.62,
+        352.01
+      ],
+      "advertisedPrice": "4.99",
+      "name": "Heineken"
+    },
+    {
+      "id": "offer-216",
+      "page": 76,
+      "priceBbox": [
+        225.71,
+        246.09,
+        288.91,
+        296.09
+      ],
+      "advertisedPrice": "9.49",
+      "name": "LAY’S Chipsy"
+    },
+    {
+      "id": "offer-218",
+      "page": 76,
+      "priceBbox": [
+        225.71,
+        441.75,
+        291.46,
+        491.75
+      ],
+      "advertisedPrice": "8.99",
+      "name": "TRUE DATES Daktyle smakowe"
+    },
+    {
+      "id": "offer-219",
+      "page": 76,
+      "priceBbox": [
+        14.24,
+        689.1,
+        78.54,
+        739.1
+      ],
+      "advertisedPrice": "6.49",
+      "name": "CHEETOS Chrupki"
+    },
+    {
+      "id": "offer-220",
+      "page": 76,
+      "priceBbox": [
+        225.71,
+        689.1,
+        291.26,
+        739.1
+      ],
+      "advertisedPrice": "6.79",
+      "name": "LAJKONIK Przekąski, XXL"
+    },
+    {
+      "id": "offer-215",
+      "page": 76,
+      "priceBbox": [
+        14.24,
+        246.09,
+        71.94,
+        296.09
+      ],
+      "advertisedPrice": "5.19",
+      "name": "LAY’S Krakersy Oven Baked"
+    },
+    {
+      "id": "offer-217",
+      "page": 76,
+      "priceBbox": [
+        14.24,
+        441.75,
+        77.34,
+        491.75
+      ],
+      "advertisedPrice": "5.99",
+      "name": "GRZYBSY Chipsy z grzybów shiitake"
+    },
+    {
+      "id": "offer-223",
+      "page": 77,
+      "priceBbox": [
+        14.17,
+        462.47,
+        95.07,
+        512.47
+      ],
+      "advertisedPrice": "13.99",
+      "name": "ALESTO Suszone mango rolls"
+    },
+    {
+      "id": "offer-226",
+      "page": 77,
+      "priceBbox": [
+        222.59,
+        659.8,
+        286.19,
+        709.8
+      ],
+      "advertisedPrice": "8.49",
+      "name": "ALESTO Śliwki suszone, XXL"
+    },
+    {
+      "id": "offer-222",
+      "page": 77,
+      "priceBbox": [
+        222.59,
+        246.09,
+        287.94,
+        296.09
+      ],
+      "advertisedPrice": "9.99",
+      "name": "ALESTO Migdały smakowe"
+    },
+    {
+      "id": "offer-224",
+      "page": 77,
+      "priceBbox": [
+        222.59,
+        462.47,
+        307.34,
+        512.47
+      ],
+      "advertisedPrice": "10.99",
+      "name": "ALESTO Orzechy nerkowca"
+    },
+    {
+      "id": "offer-225",
+      "page": 77,
+      "priceBbox": [
+        14.17,
+        659.8,
+        98.02,
+        709.8
+      ],
+      "advertisedPrice": "10.79",
+      "name": "ALESTO Truskawka liofilizowana"
+    },
+    {
+      "id": "offer-221",
+      "page": 77,
+      "priceBbox": [
+        14.17,
+        246.09,
+        79.92,
+        296.09
+      ],
+      "advertisedPrice": "8.99",
+      "name": "ALESTO Sport lub Protein Mix – mieszanki orzechów"
+    },
+    {
+      "id": "offer-227",
+      "page": 78,
+      "priceBbox": [
+        14.17,
+        506.52,
+        79.52,
+        556.52
+      ],
+      "advertisedPrice": "9.99",
+      "name": "YOGI BIO Herbatka Christmas Tea"
+    },
+    {
+      "id": "offer-230",
+      "page": 78,
+      "priceBbox": [
+        239.89,
+        689.1,
+        316.34,
+        739.1
+      ],
+      "advertisedPrice": "17.99",
+      "name": "DILMAH Herbata liściasta aromatyzowana"
+    },
+    {
+      "id": "offer-229",
+      "page": 78,
+      "priceBbox": [
+        14.17,
+        689.1,
+        73.47,
+        739.1
+      ],
+      "advertisedPrice": "7.99",
+      "name": "DILMAH Herbata cejlońska aromatyzowana"
+    },
+    {
+      "id": "offer-228",
+      "page": 78,
+      "priceBbox": [
+        239.89,
+        506.52,
+        316.34,
+        556.52
+      ],
+      "advertisedPrice": "17.99",
+      "name": "DILMAH Herbata czarna"
+    },
+    {
+      "id": "offer-232",
+      "page": 79,
+      "priceBbox": [
+        168.26,
+        329.55,
+        257.01,
+        379.55
+      ],
+      "advertisedPrice": "69.99",
+      "name": "LUCAFFÉ Mamma Lucia, kawa ziarnista"
+    },
+    {
+      "id": "offer-233",
+      "page": 79,
+      "priceBbox": [
+        337.32,
+        329.55,
+        424.02,
+        379.55
+      ],
+      "advertisedPrice": "29.99",
+      "name": "TCHIBO Gold Selection, kawa rozpuszczalna"
+    },
+    {
+      "id": "offer-231",
+      "page": 79,
+      "priceBbox": [
+        14.17,
+        329.55,
+        102.92,
+        379.55
+      ],
+      "advertisedPrice": "69.99",
+      "name": "KIMBO Capri lub Amalfi, kawa ziarnista"
+    },
+    {
+      "id": "offer-235",
+      "page": 79,
+      "priceBbox": [
+        226.77,
+        658.28,
+        309.82,
+        708.28
+      ],
+      "advertisedPrice": "14.99",
+      "name": "KRÜGER Czekolada do picia"
+    },
+    {
+      "id": "offer-236",
+      "page": 79,
+      "priceBbox": [
+        337.32,
+        658.28,
+        402.22,
+        708.28
+      ],
+      "advertisedPrice": "2.99",
+      "name": "SZYBKA KAWKA Kawa mielona z filtrem 100% arabica lub pomarańcza-czekolada"
+    },
+    {
+      "id": "offer-234",
+      "page": 79,
+      "priceBbox": [
+        14.17,
+        658.28,
+        87.12,
+        708.28
+      ],
+      "advertisedPrice": "4.79",
+      "name": "BELLAROM Napój czekoladowy"
+    },
+    {
+      "id": "offer-238",
+      "page": 80,
+      "priceBbox": [
+        13.67,
+        378.72,
+        79.42,
+        428.72
+      ],
+      "advertisedPrice": "8.99",
+      "name": "Ciasto piernikowe z nadzieniem pomarańczowym"
+    },
+    {
+      "id": "offer-237",
+      "page": 80,
+      "priceBbox": [
+        14.24,
+        238.92,
+        71.39,
+        288.92
+      ],
+      "advertisedPrice": "7.49",
+      "name": "Makowiec"
+    },
+    {
+      "id": "offer-239",
+      "page": 80,
+      "priceBbox": [
+        14.17,
+        518.2,
+        94.42,
+        568.2
+      ],
+      "advertisedPrice": "15.99",
+      "name": "CUKIERNIA OLSZA Ciasto marchewkowe z jasną polewą"
+    },
+    {
+      "id": "offer-240",
+      "page": 80,
+      "priceBbox": [
+        13.67,
+        689.46,
+        90.12,
+        739.46
+      ],
+      "advertisedPrice": "17.99",
+      "name": "CUKIERNIA GMURCZYK Babka marchewkowa z pomarańczą"
+    },
+    {
+      "id": "offer-242",
+      "page": 81,
+      "priceBbox": [
+        14.17,
+        465.5,
+        96.22,
+        515.5
+      ],
+      "advertisedPrice": "12.99",
+      "name": "Ministrucla"
+    },
+    {
+      "id": "offer-245",
+      "page": 81,
+      "priceBbox": [
+        253.23,
+        689.1,
+        339.73,
+        739.1
+      ],
+      "advertisedPrice": "24.99",
+      "name": "GOM Kolekcja batonów"
+    },
+    {
+      "id": "offer-243",
+      "page": 81,
+      "priceBbox": [
+        253.23,
+        465.5,
+        318.78,
+        515.5
+      ],
+      "advertisedPrice": "3.20",
+      "name": "Ciasto krówka"
+    },
+    {
+      "id": "offer-244",
+      "page": 81,
+      "priceBbox": [
+        14.17,
+        689.1,
+        79.17,
+        739.1
+      ],
+      "advertisedPrice": "4.39",
+      "name": "Sernik nowojorski Lion"
+    },
+    {
+      "id": "offer-241",
+      "page": 81,
+      "priceBbox": [
+        16.51,
+        231.81,
+        98.56,
+        281.81
+      ],
+      "advertisedPrice": "12.99",
+      "name": "CUKIERNIA OLSZA Babka jogurtowa"
+    },
+    {
+      "id": "offer-246",
+      "page": 82,
+      "priceBbox": [
+        318.31,
+        659.8,
+        381.06,
+        709.8
+      ],
+      "advertisedPrice": "2.49",
+      "name": "KUCHNIA LIDLA Groch łuskany"
+    },
+    {
+      "id": "offer-250",
+      "page": 83,
+      "priceBbox": [
+        14.17,
+        436.46,
+        86.37,
+        486.46
+      ],
+      "advertisedPrice": "6.75",
+      "name": "CHEF SELECT Antipasti"
+    },
+    {
+      "id": "offer-252",
+      "page": 83,
+      "priceBbox": [
+        170.7,
+        659.8,
+        236.35,
+        709.8
+      ],
+      "advertisedPrice": "5.19",
+      "name": "HORTEX Warzywa do Airfryera"
+    },
+    {
+      "id": "offer-253",
+      "page": 83,
+      "priceBbox": [
+        324.38,
+        659.8,
+        397.18,
+        709.8
+      ],
+      "advertisedPrice": "8.79",
+      "name": "HORTEX Zupa azjatycka"
+    },
+    {
+      "id": "offer-247",
+      "page": 83,
+      "priceBbox": [
+        14.17,
+        170.79,
+        73.07,
+        220.79
+      ],
+      "advertisedPrice": "1.59",
+      "name": "PRYMAT Przyprawy"
+    },
+    {
+      "id": "offer-248",
+      "page": 83,
+      "priceBbox": [
+        239.53,
+        170.79,
+        303.18,
+        220.79
+      ],
+      "advertisedPrice": "3.29",
+      "name": "PRYMAT Przyprawy, XL"
+    },
+    {
+      "id": "offer-249",
+      "page": 83,
+      "priceBbox": [
+        241.56,
+        318.75,
+        324.06,
+        368.75
+      ],
+      "advertisedPrice": "19.99",
+      "name": "DATIX Spody do pizzy, 2 szt."
+    },
+    {
+      "id": "offer-251",
+      "page": 83,
+      "priceBbox": [
+        14.17,
+        659.8,
+        91.77,
+        709.8
+      ],
+      "advertisedPrice": "11.99",
+      "name": "BELLA ITALIA Pinsa Integrale, razowa"
+    },
+    {
+      "id": "offer-256",
+      "page": 84,
+      "priceBbox": [
+        289.13,
+        269.93,
+        361.98,
+        319.93
+      ],
+      "advertisedPrice": "2.99",
+      "name": "OWOLOVO Mus owocowy, XXL"
+    },
+    {
+      "id": "offer-258",
+      "page": 84,
+      "priceBbox": [
+        243.85,
+        436.46,
+        309.75,
+        486.46
+      ],
+      "advertisedPrice": "4.99",
+      "name": "OSKROBA Bułki graham do hot dogów"
+    },
+    {
+      "id": "offer-255",
+      "page": 84,
+      "priceBbox": [
+        14.17,
+        269.93,
+        80.52,
+        319.93
+      ],
+      "advertisedPrice": "6.29",
+      "name": "ŁOWICZ Powidła z dodatkami"
+    },
+    {
+      "id": "offer-257",
+      "page": 84,
+      "priceBbox": [
+        14.17,
+        436.46,
+        75.12,
+        486.46
+      ],
+      "advertisedPrice": "5.49",
+      "name": "OSKROBA Bułki graham do hamburgerów"
+    },
+    {
+      "id": "offer-259",
+      "page": 84,
+      "priceBbox": [
+        14.17,
+        689.1,
+        73.47,
+        739.1
+      ],
+      "advertisedPrice": "7.99",
+      "name": "CZANIECKIE MAKARONY Nitka lub tasiemka walcowana 5-jajeczna, XXL"
+    },
+    {
+      "id": "offer-260",
+      "page": 84,
+      "priceBbox": [
+        243.85,
+        689.1,
+        309.6,
+        739.1
+      ],
+      "advertisedPrice": "8.99",
+      "name": "CROWNFIELD Płatki owsiane błyskawiczne, XXL"
+    },
+    {
+      "id": "offer-254",
+      "page": 84,
+      "priceBbox": [
+        157.8,
+        269.58,
+        223.55,
+        319.58
+      ],
+      "advertisedPrice": "8.99",
+      "name": "NUTWIST Krem proteinowy"
+    },
+    {
+      "id": "offer-261",
+      "page": 85,
+      "priceBbox": [
+        39.69,
+        176.75,
+        124.44,
+        226.75
+      ],
+      "advertisedPrice": "10.99",
+      "name": "JEMY JEMY Dania gotowe"
+    },
+    {
+      "id": "offer-262",
+      "page": 85,
+      "priceBbox": [
+        39.75,
+        618.24,
+        105.3,
+        668.24
+      ],
+      "advertisedPrice": "6.79",
+      "name": "JEMY JEMY Zupa lub zupa krem"
+    },
+    {
+      "id": "offer-263",
+      "page": 86,
+      "priceBbox": [
+        14.24,
+        241.61,
+        80.14,
+        291.61
+      ],
+      "advertisedPrice": "4.99",
+      "name": "KRAKUS Barszcz czerwony, koncentrat"
+    },
+    {
+      "id": "offer-264",
+      "page": 86,
+      "priceBbox": [
+        224.95,
+        241.61,
+        284.25,
+        291.61
+      ],
+      "advertisedPrice": "7.99",
+      "name": "KRAKUS Barszcz czerwony"
+    },
+    {
+      "id": "offer-265",
+      "page": 86,
+      "priceBbox": [
+        14.24,
+        463.4,
+        77.09,
+        513.4
+      ],
+      "advertisedPrice": "3.79",
+      "name": "KRAKUS Ćwikła z chrzanem"
+    },
+    {
+      "id": "offer-267",
+      "page": 86,
+      "priceBbox": [
+        14.24,
+        689.1,
+        77.44,
+        739.1
+      ],
+      "advertisedPrice": "9.49",
+      "name": "URBANEK Farsz pieczarkowy"
+    },
+    {
+      "id": "offer-268",
+      "page": 86,
+      "priceBbox": [
+        224.95,
+        689.1,
+        307.0,
+        739.1
+      ],
+      "advertisedPrice": "12.99",
+      "name": "RUNOPOL Borowiki lub podgrzybki suszone"
+    },
+    {
+      "id": "offer-266",
+      "page": 86,
+      "priceBbox": [
+        224.95,
+        463.4,
+        286.55,
+        513.4
+      ],
+      "advertisedPrice": "3.49",
+      "name": "KRAKUS Chrzan tarty"
+    },
+    {
+      "id": "offer-269",
+      "page": 87,
+      "priceBbox": [
+        14.17,
+        349.55,
+        79.52,
+        399.55
+      ],
+      "advertisedPrice": "9.99",
+      "name": "Różyczki w doniczce"
+    },
+    {
+      "id": "offer-270",
+      "page": 87,
+      "priceBbox": [
+        236.12,
+        349.55,
+        322.82,
+        399.55
+      ],
+      "advertisedPrice": "29.99",
+      "name": "Kaktus bożonarodzeniowy, XXL"
+    },
+    {
+      "id": "offer-271",
+      "page": 87,
+      "priceBbox": [
+        14.93,
+        689.1,
+        101.63,
+        739.1
+      ],
+      "advertisedPrice": "29.99",
+      "name": "Bukiet z gerberami i chryzantemami"
+    },
+    {
+      "id": "offer-272",
+      "page": 88,
+      "priceBbox": [
+        14.24,
+        386.01,
+        73.54,
+        436.01
+      ],
+      "advertisedPrice": "7.99",
+      "name": "BELBAKE Posypka dekoracyjna perełki lub drażetki"
+    },
+    {
+      "id": "offer-273",
+      "page": 88,
+      "priceBbox": [
+        241.01,
+        386.01,
+        306.76,
+        436.01
+      ],
+      "advertisedPrice": "8.99",
+      "name": "BELBAKE Dekoracje cukrowe"
+    },
+    {
+      "id": "offer-274",
+      "page": 88,
+      "priceBbox": [
+        14.24,
+        660.76,
+        94.49,
+        710.76
+      ],
+      "advertisedPrice": "15.99",
+      "name": "BELBAKE Zestaw posypek"
+    },
+    {
+      "id": "offer-275",
+      "page": 88,
+      "priceBbox": [
+        170.15,
+        660.76,
+        235.9,
+        710.76
+      ],
+      "advertisedPrice": "8.99",
+      "name": "BELBAKE Dekoracje cukrowe"
+    },
+    {
+      "id": "offer-276",
+      "page": 88,
+      "priceBbox": [
+        327.33,
+        660.76,
+        392.68,
+        710.76
+      ],
+      "advertisedPrice": "9.99",
+      "name": "BELBAKE Dekoracje cukrowe"
+    },
+    {
+      "id": "offer-277",
+      "page": 89,
+      "priceBbox": [
+        14.24,
+        216.38,
+        96.29,
+        266.38
+      ],
+      "advertisedPrice": "12.99",
+      "name": "BELBAKE Orzechy laskowe siekane i prażone"
+    },
+    {
+      "id": "offer-281",
+      "page": 89,
+      "priceBbox": [
+        14.24,
+        660.76,
+        75.84,
+        710.76
+      ],
+      "advertisedPrice": "3.49",
+      "name": "BELBAKE Skórka kandyzowana w kostkach"
+    },
+    {
+      "id": "offer-282",
+      "page": 89,
+      "priceBbox": [
+        175.82,
+        660.76,
+        257.87,
+        710.76
+      ],
+      "advertisedPrice": "12.99",
+      "name": "BELBAKE Pasta cukrowa o smaku piernika"
+    },
+    {
+      "id": "offer-283",
+      "page": 89,
+      "priceBbox": [
+        302.43,
+        660.76,
+        367.78,
+        710.76
+      ],
+      "advertisedPrice": "9.99",
+      "name": "BELBAKE Pisaki dekoracyjne"
+    },
+    {
+      "id": "offer-278",
+      "page": 89,
+      "priceBbox": [
+        229.68,
+        216.38,
+        314.43,
+        266.38
+      ],
+      "advertisedPrice": "10.99",
+      "name": "BELBAKE Migdały blanszowane siekane"
+    },
+    {
+      "id": "offer-280",
+      "page": 89,
+      "priceBbox": [
+        229.68,
+        416.02,
+        295.03,
+        466.02
+      ],
+      "advertisedPrice": "9.99",
+      "name": "BELBAKE Masa marcepanowa"
+    },
+    {
+      "id": "offer-279",
+      "page": 89,
+      "priceBbox": [
+        14.24,
+        416.02,
+        79.99,
+        466.02
+      ],
+      "advertisedPrice": "8.99",
+      "name": "BELBAKE Kawałki czekolady deserowej lub mlecznej"
+    },
+    {
+      "id": "offer-284",
+      "page": 90,
+      "priceBbox": [
+        14.24,
+        314.28,
+        90.69,
+        364.28
+      ],
+      "advertisedPrice": "17.99",
+      "name": "CHLAPU CHLAP Kredki kąpielowe do malowania twarzy i ciała oraz wanny i płytek"
+    },
+    {
+      "id": "offer-285",
+      "page": 90,
+      "priceBbox": [
+        281.56,
+        314.28,
+        363.36,
+        364.28
+      ],
+      "advertisedPrice": "21.99",
+      "name": "CHLAPU CHLAP Różdżka do malowania po wodzie z 3 wkładami"
+    },
+    {
+      "id": "offer-287",
+      "page": 90,
+      "priceBbox": [
+        14.17,
+        689.1,
+        104.62,
+        739.1
+      ],
+      "advertisedPrice": "19.99",
+      "name": "JANDA Szampon lub odżywka do włosów"
+    },
+    {
+      "id": "offer-286",
+      "page": 90,
+      "priceBbox": [
+        200.55,
+        506.08,
+        263.65,
+        556.08
+      ],
+      "advertisedPrice": "5.99",
+      "name": "CIEN Lakier do paznokci klasyczny"
+    },
+    {
+      "id": "offer-288",
+      "page": 90,
+      "priceBbox": [
+        200.55,
+        689.1,
+        261.5,
+        739.1
+      ],
+      "advertisedPrice": "5.49",
+      "name": "CIEN Mydło w płynie, edycja limitowana, opakowanie uzupełniające"
+    },
+    {
+      "id": "offer-291",
+      "page": 91,
+      "priceBbox": [
+        246.61,
+        689.1,
+        334.81,
+        739.1
+      ],
+      "advertisedPrice": "15.99",
+      "name": "O.B. Tampony Extra Protect"
+    },
+    {
+      "id": "offer-290",
+      "page": 91,
+      "priceBbox": [
+        14.17,
+        689.1,
+        106.87,
+        739.1
+      ],
+      "advertisedPrice": "10.99",
+      "name": "ADIDAS Żel pod prysznic dla mężczyzn"
+    },
+    {
+      "id": "offer-289",
+      "page": 91,
+      "priceBbox": [
+        246.61,
+        444.02,
+        324.21,
+        494.02
+      ],
+      "advertisedPrice": "11.99",
+      "name": "BELLA Podpaski Perfecta, XXL"
+    },
+    {
+      "id": "offer-292",
+      "page": 92,
+      "priceBbox": [
+        14.24,
+        250.56,
+        94.89,
+        300.56
+      ],
+      "advertisedPrice": "27.99",
+      "name": "ALL’AURA Zestaw z kosmetyczką"
+    },
+    {
+      "id": "offer-293",
+      "page": 92,
+      "priceBbox": [
+        232.18,
+        250.56,
+        312.43,
+        300.56
+      ],
+      "advertisedPrice": "15.99",
+      "name": "BARONESS/ESFOLIO Zestaw prezentowy z maseczkami na tkaninie do twarzy"
+    },
+    {
+      "id": "offer-297",
+      "page": 92,
+      "priceBbox": [
+        230.14,
+        689.1,
+        318.54,
+        739.1
+      ],
+      "advertisedPrice": "99.99",
+      "name": "CALVIN KLEIN Woda toaletowa dla kobiet lub dla mężczyzn"
+    },
+    {
+      "id": "offer-295",
+      "page": 92,
+      "priceBbox": [
+        232.18,
+        461.83,
+        321.18,
+        511.83
+      ],
+      "advertisedPrice": "44.99",
+      "name": "PALMOLIVE Zestaw damski z kosmetyczką"
+    },
+    {
+      "id": "offer-294",
+      "page": 92,
+      "priceBbox": [
+        14.24,
+        461.83,
+        99.79,
+        511.83
+      ],
+      "advertisedPrice": "39.99",
+      "name": "PALMOLIVE Zestaw męski z kosmetyczką"
+    },
+    {
+      "id": "offer-296",
+      "page": 92,
+      "priceBbox": [
+        14.17,
+        689.1,
+        102.92,
+        739.1
+      ],
+      "advertisedPrice": "69.99",
+      "name": "VICTORIA’S SECRET Mgiełka do ciała"
+    },
+    {
+      "id": "offer-303",
+      "page": 93,
+      "priceBbox": [
+        250.67,
+        584.52,
+        337.17,
+        634.52
+      ],
+      "advertisedPrice": "24.99",
+      "name": "NIVEA Zestaw prezentowy dla mężczyzn Time to Boost"
+    },
+    {
+      "id": "offer-299",
+      "page": 93,
+      "priceBbox": [
+        250.6,
+        225.92,
+        336.15,
+        275.92
+      ],
+      "advertisedPrice": "39.99",
+      "name": "BIELENDA Zestaw prezentowy Golden Placenta"
+    },
+    {
+      "id": "offer-298",
+      "page": 93,
+      "priceBbox": [
+        14.17,
+        225.92,
+        99.72,
+        275.92
+      ],
+      "advertisedPrice": "39.99",
+      "name": "TOŁPA Zestaw prezentowy Dermo Face"
+    },
+    {
+      "id": "offer-300",
+      "page": 93,
+      "priceBbox": [
+        14.24,
+        393.0,
+        100.94,
+        443.0
+      ],
+      "advertisedPrice": "29.99",
+      "name": "JANTAR Zestaw prezentowy"
+    },
+    {
+      "id": "offer-301",
+      "page": 93,
+      "priceBbox": [
+        250.67,
+        393.0,
+        337.37,
+        443.0
+      ],
+      "advertisedPrice": "29.99",
+      "name": "TUTTI FRUTTI Zestaw prezentowy Berry Milk"
+    },
+    {
+      "id": "offer-302",
+      "page": 93,
+      "priceBbox": [
+        14.24,
+        583.87,
+        102.04,
+        633.87
+      ],
+      "advertisedPrice": "26.99",
+      "name": "DOVE Zestaw prezentowy Advanced"
+    },
+    {
+      "id": "offer-310",
+      "page": 94,
+      "priceBbox": [
+        213.54,
+        689.1,
+        289.99,
+        739.1
+      ],
+      "advertisedPrice": "17.99",
+      "name": "FLORALYS Papier toaletowy z balsamem, 3-warstwowy, XXL"
+    },
+    {
+      "id": "offer-309",
+      "page": 94,
+      "priceBbox": [
+        14.24,
+        689.1,
+        94.14,
+        739.1
+      ],
+      "advertisedPrice": "12.49",
+      "name": "DOMESTOS Płyn do WC*"
+    },
+    {
+      "id": "offer-308",
+      "page": 94,
+      "priceBbox": [
+        308.57,
+        489.55,
+        394.12,
+        539.55
+      ],
+      "advertisedPrice": "39.99",
+      "name": "COCCOLINO Żel do prania, XL*"
+    },
+    {
+      "id": "offer-307",
+      "page": 94,
+      "priceBbox": [
+        160.7,
+        489.55,
+        245.15,
+        539.55
+      ],
+      "advertisedPrice": "25.99",
+      "name": "COCCOLINO Płyn do płukania, XXL*"
+    },
+    {
+      "id": "offer-306",
+      "page": 94,
+      "priceBbox": [
+        14.24,
+        489.55,
+        90.69,
+        539.55
+      ],
+      "advertisedPrice": "17.99",
+      "name": "COCCOLINO Płyn do płukania*"
+    },
+    {
+      "id": "offer-305",
+      "page": 94,
+      "priceBbox": [
+        213.54,
+        249.35,
+        299.99,
+        299.35
+      ],
+      "advertisedPrice": "54.99",
+      "name": "VIZIR Proszek* lub kapsułki do prania kolorów"
+    },
+    {
+      "id": "offer-304",
+      "page": 94,
+      "priceBbox": [
+        14.24,
+        249.35,
+        101.09,
+        299.35
+      ],
+      "advertisedPrice": "34.99",
+      "name": "WOOLITE FRUITY Płyn do prania z keratyną do kolorów"
+    }
+  ]
+}

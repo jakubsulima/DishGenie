@@ -118,6 +118,16 @@ export const localDateInput = (days = 0) => {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 };
 
+export function formatPlanDateRange(plan: MealPlan, locale: string) {
+  const start = plan.plan.settings.startDate;
+  if (!start) return '';
+  const end = new Date(`${start}T12:00:00`);
+  end.setDate(end.getDate() + plan.plan.settings.dayCount - 1);
+  const format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
+  const firstDay = format.format(new Date(`${start}T12:00:00`));
+  return plan.plan.settings.dayCount === 1 ? firstDay : `${firstDay} – ${format.format(end)}`;
+}
+
 export interface GenerationProgress { id: string; planId: string; status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED"; completed: number; total: number; error: string | null }
 export const startWeekGeneration = (plan: MealPlan, requestId: string) =>
   plan.plan.schemaVersion>=4 ? cycleMutation<GenerationProgress>(`resume:${plan.id}`,`${planBase(plan)}/${plan.id}/generations`,{version:plan.version}) : apiClient<GenerationProgress>(`${planBase(plan)}/${plan.id}/generations`, true, { version: plan.version, requestId });

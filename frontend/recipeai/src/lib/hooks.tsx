@@ -406,7 +406,7 @@ export const apiClient = async function <T = unknown>(
   url: string,
   uploadData: boolean = false,
   body: unknown = null,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<T> {
   const requestTimeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   const normalizedUrl = String(url ?? "");
@@ -436,6 +436,7 @@ export const apiClient = async function <T = unknown>(
         })
       : axios.get(API_URL + url, {
           timeout: requestTimeoutMs,
+          signal: options.signal,
         });
 
     const res = (await Promise.race([
@@ -462,6 +463,7 @@ export const apiClient = async function <T = unknown>(
 
     return res.data as T;
   } catch (error: unknown) {
+    if (options.signal?.aborted) throw error;
     const status = axios.isAxiosError(error)
       ? error.response?.status
       : getErrorStatus(error);

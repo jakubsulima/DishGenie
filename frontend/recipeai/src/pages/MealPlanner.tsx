@@ -14,7 +14,7 @@ import PlannerMenu from "../components/PlannerMenu";
 import SimplePlanStart from "../components/SimplePlanStart";
 import SimplePlanMeals from "../components/SimplePlanMeals";
 import { isSimplePlan, isSimplePlanSchema, startSimplePlan } from "../lib/simpleMealPlan";
-import { changePlanSlot, generatePlanSlot,
+import { changePlanSlot, formatPlanDateRange, generatePlanSlot,
   getMealPlan, isSlotGenerating, listMealPlans, preferredMealPlan,
   updatePlanSettings, startWeekGeneration, getWeekGeneration, cancelWeekGeneration, type GenerationProgress,
   type MealPlan, type PlanSummary } from "../lib/mealPlans";
@@ -254,7 +254,7 @@ export default function MealPlanner() {
           </PlannerMenu>
         </div>}
       </div>
-      {plan && <p className="mt-1 text-sm text-primary/70">{simple && <>{range} · </>}{t("{count} people", { count: plan.plan.settings.servings })} · {t("{planned} of {total} meals", { planned, total })}</p>}
+      {plan && <p className="mt-1 text-sm text-primary/70">{simple && <>{formatPlanDateRange(plan, locale)} · </>}{t("{count} people", { count: plan.plan.settings.servings })} · {t("{planned} of {total} meals", { planned, total })}</p>}
     </header>
     <PlannerDialog open={historyOpen} title={t("Saved meal plans")} onClose={() => setHistoryOpen(false)}>
       <ul className="divide-y divide-primary/10">{summaries.map(item => <li key={item.id}>

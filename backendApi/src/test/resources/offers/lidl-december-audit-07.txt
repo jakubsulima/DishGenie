@@ -1,0 +1,59 @@
+4|PILOS Mleko dla Mikołaja UHT 3,2%|07-13|1000ml|1.99|3.29|C|6|6|12|DAIRY
+5|PILOS Masło ekstra 83%|07-07|200g|2.99|4.99|C|3|1|3|DAIRY
+5|MLEKOVITA Masło ekstra 82%|07-09|200g|4.49|5.99|C|2|2|6|DAIRY
+6|RZEŹNIK Schab wieprzowy bez kości|07-09|1000w|9.99|15.95|C|1|1|3000|MEAT_FISH
+6|RZEŹNIK Indyk – filet, XXL|07-09|1000w|19.99|33.99|C|1|1|3000|MEAT_FISH
+7|RZEŹNIK Boczek, XXL|07-09|1000w|9.99|14.99|N|1|1|5000|MEAT_FISH
+7|PIKOK Szynka klasyczna|07-09|1000w|19.90|34.90|L|1|1|4000|MEAT_FISH
+8|Polski świeży karp, płat ze skórą|07-09|100w|4.49||N|1|1||MEAT_FISH
+9|PIKOK Kiełbasa śląska, XXL|07-09|1500g|14.90|33.90|N|1|1|3|MEAT_FISH
+9|PILOS Ser edam w plastrach, XXL|07-09|1000g|17.99|29.89|N|1|1|3|DAIRY
+10|Borówki amerykańskie|07-09|400g|19.99|27.99|C|1|1|2|FRUIT
+10|Pomarańcze deserowe, luzem|07-09|1000w|3.99||N|1|1||FRUIT
+11|MLEKOVITA Masło klarowane|07-09|500g|15.99|22.99|N|1|1|3|DAIRY
+12|Łosoś, filet ze skórą, XXL|07-13|100w|4.99|6.99|N|1|1|3000|MEAT_FISH
+12|Mintaj, filet bez skóry, XXL|07-13|100w|4.39|5.79|N|1|1|3000|MEAT_FISH
+32|BIO Banany, luzem|07-09|1000w|6.99|8.99|C|1|1|2000|FRUIT
+33|Pomelo czerwone, luzem|07-09|1000w|5.99|11.99|C|1|1|3000|FRUIT
+33|Mango, luzem|07-09|1000w|8.99|12.99|C|1|1|3000|FRUIT
+34|Gruszka Nashi|07-09|1pcs|2.99|3.99|N|2|2||FRUIT
+34|Cytryny, luzem|07-09|1000w|4.99||N|1|1||FRUIT
+35|Polska żurawina, luzem|07-09|100w|2.99||N|1|1||FRUIT
+35|Polskie jabłka Szampion, luzem|07-13|1000w|2.99||N|1|1||FRUIT
+35|Kiwi|07-09|1pcs|0.99|2.49|C|2|1|6|FRUIT
+36|Polskie ogórki zielone|07-09|1pcs|3.49|4.99|C|1|1|6|VEGETABLES
+36|Polskie buraki czerwone, luzem|07-09|1000w|1.99||N|1|1||VEGETABLES
+36|Papryka słodka, mix 3 kolorów|07-09|500g|13.99||N|1|1||VEGETABLES
+37|Sałata lodowa|07-09|1pcs|3.49||N|1|1||VEGETABLES
+37|Pomidory truskawkowe|07-09|500g|15.99+|15.99|C|2|2|2|VEGETABLES
+37|Polskie ziemniaki jadalne, luzem|07-09|1000w|0.99||N|1|1||VEGETABLES
+42|NASZE FERMY Polski kurczak z chowu bez antybiotyków – uda lub podudzia|07-09|1000w|19.99||N|1|1||MEAT_FISH
+42|NASZE FERMY Polski kurczak z chowu bez antybiotyków – filety z piersi|07-09|1000w|36.99||N|1|1||MEAT_FISH
+43|RZEŹNIK Polski kurczak – mięso mielone z fileta z piersi|07-09|400g|8.99|11.99|L|2|2|4|MEAT_FISH
+43|RZEŹNIK Polski kurczak Biesiadny, z chowu bez antybiotyków – mięso mielone|07-13|400g|9.99|12.99|N|1|1|3|MEAT_FISH
+43|RZEŹNIK Wołowina – udziec|07-09|1000w|54.99|59.99|N|1|1|3000|MEAT_FISH
+44|RZEŹNIK Rolada indycza z pietruszką|07-13|600g|14.99|19.99|N|1|1|3|MEAT_FISH
+44|RZEŹNIK Mięso sznurowane do pieczenia lub wędzenia|07-13|1000w|24.99|29.99|N|1|1|3000|MEAT_FISH
+44|DELUXE Perliczka – tuszka|07-13|1000w|29.99|39.99|N|1|1|3000|MEAT_FISH
+44|RZEŹNIK Kiełbasa biała, surowa|07-09|500g|8.99|10.99|L|2|2|4|MEAT_FISH
+44|RZEŹNIK Polski królik – tuszka z podrobami|07-13|1000w|29.90|34.99|N|1|1|3000|MEAT_FISH
+45|KRAKUS Szynka do pieczenia|07-13|1000w|24.99|29.99|N|1|1|3000|MEAT_FISH
+45|DROSED Perliczka faszerowana|07-13|1000w|34.99|49.99|N|1|1|3000|MEAT_FISH
+45|KRAKUS Boczek do pieczenia|07-13|1000w|24.99|29.99|N|1|1|3000|MEAT_FISH
+45|SKIBA Schab nadziewany śliwką|07-13|1000w|24.99|29.99|N|1|1|3000|MEAT_FISH
+45|SKIBA Karkówka po myśliwsku|07-13|1000w|24.99|29.99|N|1|1|3000|MEAT_FISH
+46|PIKOK Krakowska z szynki, XXL|07-09|550g|24.99+|24.99|N|2|2|4|MEAT_FISH
+46|PIKOK Frankfurterki z szynki, XXL|07-09|700g|19.99|21.99|N|1|1|6|MEAT_FISH
+46|PIKOK PURE Filet z piersi indyka|07-09|100g|5.99||N|1|1||MEAT_FISH
+46|TARCZYŃSKI Parówki z szynki, duża paczka|07-09|440g|8.99|12.99|L|2|2||MEAT_FISH
+46|PIKOK PURE Parówki z filetem z indyka|07-09|200g|4.99|6.49|L|2|2||MEAT_FISH
+46|PIKOK PURE Parówki z szynki|07-09|250g|5.99||N|1|1||MEAT_FISH
+47|PIKOK Polędwica sopocka|07-09|100g|3.99|4.99|N|2|2||MEAT_FISH
+47|PIKOK Salami|07-09|160g|8.39||N|1|1||MEAT_FISH
+48|SERENADA Ser minisalami w kawałku|07-09|100w|2.69|3.69|N|1|1|4000|DAIRY
+48|ŁACIATE Mascarpone|07-09|500g|13.99|15.99|N|1|1|6|DAIRY
+48|ŁOWICZ Śmietanka UHT 30% bez laktozy|07-09|500ml|9.99||N|1|1||DAIRY
+49|PILOS Mleko prosto od rolnika|07-09|750ml|4.99||N|1|1||DAIRY
+49|PILOS Skyr pitny naturalny|07-09|400g|4.79||N|1|1||DAIRY
+49|PILOS Camembert|07-09|120g|3.99||N|1|1||DAIRY
+49|PILOS Ser brie|07-09|200g|6.19|7.79|L|2|2||DAIRY

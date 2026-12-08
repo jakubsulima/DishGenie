@@ -1,5 +1,5 @@
 # Stage 1: Build the application with Gradle
-FROM eclipse-temurin:17.0.21.1_2-jdk-noble@sha256:db8bece667eded68935d95726450a5810930754ef91e2b9141647bf30249f33e AS builder
+FROM eclipse-temurin:17.0.21.1_2-jdk-noble@sha256:1f007816337aa8825999d48a14f2891baee0a52fafe572c17d0b88ddb4163158 AS builder
 
 WORKDIR /app
 ENV GRADLE_USER_HOME=/home/gradle/.gradle
@@ -25,22 +25,28 @@ RUN --mount=type=cache,target=/home/gradle/.gradle \
     ./gradlew bootJar --no-daemon -x test -Dorg.gradle.vfs.watch=false --stacktrace --info
 
 # Stage 2: Create the final runtime image
-FROM eclipse-temurin:17.0.21.1_2-jre-noble@sha256:a9fc3bded7efe95fe0c06f3f5d7e5beea947925f729b71b61e39e0b9ddd4d7e3
+FROM eclipse-temurin:17.0.21.1_2-jre-noble@sha256:115348f555cbf3025f5e4815e942538d642038a74976b6236cd6130f3b039004
 WORKDIR /app
 ARG PYTHON_PACKAGE_VERSION=3.12.3-0ubuntu2.1
+ARG TESSERACT_VERSION=5.3.4-1build5
+ARG TESSERACT_POL_VERSION=1:4.1.0-2
 
 COPY src/main/resources/offers/requirements.txt /tmp/leaflet-requirements.txt
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends python3="${PYTHON_PACKAGE_VERSION}" python3-venv="${PYTHON_PACKAGE_VERSION}" && \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends python3="${PYTHON_PACKAGE_VERSION}" python3-venv="${PYTHON_PACKAGE_VERSION}" \
+    tesseract-ocr="${TESSERACT_VERSION}" tesseract-ocr-pol="${TESSERACT_POL_VERSION}" && \
     python3 -m venv /opt/leaflet && /opt/leaflet/bin/pip install --no-cache-dir -r /tmp/leaflet-requirements.txt && \
     /opt/leaflet/bin/python -c "import pdfplumber" && \
     rm -rf /var/lib/apt/lists/* && \
-    groupadd --system appgroup && useradd --system --gid appgroup --create-home appuser
+    groupadd --system appgroup && useradd --system --gid appgroup --create-home appuser && \
+    install -d -o appuser -g appgroup /var/lib/dishgenie/leaflets
 
 # Copy the built JAR from the builder stage
 COPY --from=builder --chown=appuser:appgroup /app/build/libs/*.jar app.jar
 
 USER appuser
-ENV LIDL_LEAFLET_PYTHON=/opt/leaflet/bin/python
+ENV LIDL_LEAFLET_PYTHON=/opt/leaflet/bin/python LIDL_LEAFLET_WORK_DIR=/var/lib/dishgenie/leaflets
+COPY config/offers/ocr-header.png /tmp/ocr-header.png
+RUN tesseract /tmp/ocr-header.png stdout -l pol --psm 6 | grep -Fq '7.12 do 13.12'
 
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
