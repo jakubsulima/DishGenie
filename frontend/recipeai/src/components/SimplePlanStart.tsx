@@ -3,7 +3,8 @@ import { useLanguage } from '../context/languageContext';
 import { useOffersAccessStatus } from '../context/offersAccessContext';
 import { getShoppingPreferences, localDateInput, type MealType, type PlanSettings, type PlanStore } from '../lib/mealPlans';
 import { promotionOffers, type OfferSelectionDraft } from '../lib/offerSelection';
-import { getOffers, type CatalogOffer } from '../lib/planPricing';
+import type { CatalogOffer, getOffers } from '../lib/planPricing';
+import { watchOffers } from '../lib/watchOffers';
 import { clearIntent, durableIntent } from '../lib/weekCycle';
 import OfferPicker from './OfferPicker';
 import SimplePlanSteps from './SimplePlanSteps';
@@ -14,12 +15,12 @@ const button = 'min-h-12 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-
 type OfferResult = { key: string; offers: CatalogOffer[]; failed: boolean };
 type StartBody = Omit<PlanSettings, 'requestId'>;
 
-async function loadPlanningCatalog(store: PlanStore, shoppingDate: string): Promise<OfferResult> {
-  const response = await getOffers([store], shoppingDate, true);
+function planningResult(key: string, response: Awaited<ReturnType<typeof getOffers>>): OfferResult {
   return {
-    key: `${store}/${shoppingDate}`,
+    key,
     offers: promotionOffers(response.offers),
-    failed: ['LIVE_LEAFLET_FETCH_FAILED', 'LIVE_LEAFLET_REVIEW_REQUIRED', 'LIVE_FETCH_INCOMPLETE'].includes(response.sourceStatus),
+    failed: ['LIVE_LEAFLET_FETCH_FAILED', 'LIVE_LEAFLET_REVIEW_REQUIRED', 'LIVE_FETCH_INCOMPLETE',
+      'LIVE_LEAFLET_PARTIAL', 'LIVE_REFRESHING'].includes(response.sourceStatus),
   };
 }
 
@@ -60,8 +61,8 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
   const [result, setResult] = useState<OfferResult | null>(null);
   const [checkingOffers, setCheckingOffers] = useState(false);
   const [offerNotice, setOfferNotice] = useState<'changed' | 'failed' | null>(null);
-  const pendingCheck = useRef<symbol | null>(null);
-  useEffect(() => () => { pendingCheck.current = null; }, []);
+  const pendingCheck = useRef<AbortController | null>(null);
+  useEffect(() => () => { pendingCheck.current?.abort(); pendingCheck.current = null; }, []);
   const [unfinished, setUnfinished] = useState(() => pendingStart(scope));
   const recovering = unfinished !== null;
   const key = `${store}/${shoppingDate}`;
@@ -84,13 +85,15 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
 
   useEffect(() => {
     if (!access || recovering) return;
-    let active = true;
-    void loadPlanningCatalog(store, shoppingDate).then(current => {
-      if (active) setResult(current);
+    const request = new AbortController();
+    void watchOffers([store], shoppingDate, response => {
+      if (response.sourceStatus !== 'LIVE_REFRESHING') setResult(planningResult(key, response));
+    }, request.signal, true).then(latest => {
+      if (latest?.sourceStatus === 'LIVE_REFRESHING' && !request.signal.aborted) setResult(planningResult(key, latest));
     }).catch(() => {
-      if (active) setResult({ key, offers: [], failed: true });
+      if (!request.signal.aborted) setResult({ key, offers: [], failed: true });
     });
-    return () => { active = false; };
+    return () => request.abort();
   }, [access, key, recovering, shoppingDate, store]);
 
   function changeCatalog() {
@@ -106,13 +109,14 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
   }
 
   async function checkSelectedOffers() {
-    const token = Symbol();
-    pendingCheck.current = token;
+    const request = new AbortController();
+    pendingCheck.current = request;
     setCheckingOffers(true);
     setOfferNotice(null);
     try {
-      const current = await loadPlanningCatalog(store, shoppingDate);
-      if (pendingCheck.current !== token) return false;
+      const response = await watchOffers([store], shoppingDate, () => {}, request.signal, true);
+      if (!response || pendingCheck.current !== request) return false;
+      const current = planningResult(key, response);
       setResult(current);
       if (current.failed) {
         setOfferNotice('failed');
@@ -133,10 +137,10 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
       }
       return true;
     } catch {
-      if (pendingCheck.current === token) setOfferNotice('failed');
+      if (pendingCheck.current === request) setOfferNotice('failed');
       return false;
     } finally {
-      if (pendingCheck.current === token) {
+      if (pendingCheck.current === request) {
         pendingCheck.current = null;
         setCheckingOffers(false);
       }

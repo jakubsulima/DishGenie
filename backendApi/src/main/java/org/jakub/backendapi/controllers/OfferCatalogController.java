@@ -24,7 +24,7 @@ public class OfferCatalogController {
     @PostMapping("/offers/reload-prices") public List<StoreOfferDto.SourceStatus> refresh(org.springframework.security.core.Authentication user) {
         offers.requireAvailableTo(email(user));
         limits.assertAllowed("price-refresh:" + email(user), 2, 60_000, "Please wait before refreshing store prices again.");
-        catalog.refresh(true);
+        catalog.requestRefresh(true);
         return catalog.status(Set.of(Store.values()), LocalDate.now(ZoneId.of("Europe/Warsaw")));
     }
     @GetMapping("/offers") public StoreOfferDto.Catalog catalog(org.springframework.security.core.Authentication user,

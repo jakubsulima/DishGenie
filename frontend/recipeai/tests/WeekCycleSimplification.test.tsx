@@ -14,7 +14,7 @@ import * as plans from '../src/lib/mealPlans';
 
 vi.mock('../src/context/fridgeContext', async original => ({ ...await original<typeof import('../src/context/fridgeContext')>(), useFridge: () => ({ fridgeItems: [], updateFridgeItem: vi.fn(), removeFridgeItem: vi.fn(), refreshFridgeItems: vi.fn().mockResolvedValue(undefined) }) }));
 vi.mock('../src/lib/weekCycle', async original => ({ ...await original<typeof cycle>(), shoppingPreview: vi.fn(), listTrips: vi.fn(), pendingManual: vi.fn(), cycleResources: vi.fn(), previewChange: vi.fn(), applyChange: vi.fn(), replayPendingTrip: vi.fn(), confirmTrip: vi.fn(), retryTripImport: vi.fn(), readyPortions: vi.fn(), prepareTrip: vi.fn(), cookingPreview: vi.fn(), cookBatch: vi.fn(), eatPortions: vi.fn(), undoCooking: vi.fn() }));
-vi.mock('../src/lib/mealPlans', async original => ({ ...await original<typeof plans>(), getMealPlan: vi.fn(), listMealPlans: vi.fn(), getShoppingPreferences: vi.fn(), latestPlanRevision: vi.fn().mockResolvedValue({}), previewRevision: vi.fn(), applyRevision: vi.fn() }));
+vi.mock('../src/lib/mealPlans', async original => ({ ...await original<typeof plans>(), getMealPlan: vi.fn(), getWeekGeneration: vi.fn(), listMealPlans: vi.fn(), getShoppingPreferences: vi.fn(), latestPlanRevision: vi.fn().mockResolvedValue({}), previewRevision: vi.fn(), applyRevision: vi.fn() }));
 vi.mock('../src/lib/planPricing', () => ({ getOffers: vi.fn().mockResolvedValue({ offers: [], sourceStatus: 'MANUAL_REVIEW_ONLY' }) }));
 vi.mock('../src/components/MealPlanPricing', () => ({ default: () => null }));
 vi.mock('../src/lib/hooks', async original => ({...await original<typeof import('../src/lib/hooks')>(),apiClient:vi.fn()}));
@@ -37,6 +37,7 @@ beforeEach(() => {
   vi.mocked(plans.getShoppingPreferences).mockResolvedValue(null);
   vi.mocked(plans.listMealPlans).mockResolvedValue([]);
   vi.mocked(plans.getMealPlan).mockResolvedValue(plan);
+  vi.mocked(plans.getWeekGeneration).mockResolvedValue(null);
 });
 
 function renderWeek(entry = '/MealPlanner?plan=plan', current = plan, onSaved = vi.fn()) {
@@ -72,6 +73,23 @@ test('stock warnings belong to Shopping and do not displace meals in Week', asyn
   renderShopping();
   expect(await screen.findByText('Another active week uses these stocks. Recalculate before shopping.')).toBeVisible();
   expect(cycle.prepareTrip).not.toHaveBeenCalled();
+});
+
+test('shopping waits for the week job and uses the completed plan version', async () => {
+  const ready = { ...plan, version: 2 };
+  const job = { id: 'job', planId: plan.id, completed: 0, total: 1, error: null };
+  vi.mocked(plans.getWeekGeneration).mockResolvedValueOnce({ ...job, status: 'QUEUED' })
+    .mockResolvedValue({ ...job, completed: 1, status: 'COMPLETED' });
+  vi.mocked(plans.getMealPlan).mockResolvedValueOnce(plan).mockResolvedValueOnce(plan).mockResolvedValue(ready);
+  vi.mocked(cycle.prepareTrip).mockResolvedValue(trip);
+
+  renderShopping();
+  expect(await screen.findByText('Your shopping list will be ready when meal planning finishes.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Start shopping' })).toBeDisabled();
+  expect(cycle.shoppingPreview).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Start shopping' })).toBeEnabled(), { timeout: 4500 });
+  fireEvent.click(screen.getByRole('button', { name: 'Start shopping' }));
+  expect(cycle.prepareTrip).toHaveBeenCalledWith(ready, []);
 });
 
 test('recipe screen scales ingredients to prepared portions and keeps the cooking action in its footer', async () => {

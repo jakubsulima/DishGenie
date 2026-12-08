@@ -30,7 +30,7 @@ export interface PlanQuote {
 export const quoteMealPlan = (plan: MealPlan, shoppingDate: string, loyaltyStores: PlanStore[]) =>
   apiClient<PlanQuote>(`v${plan.plan.schemaVersion >= 4 ? 4 : 3}/meal-plans/${plan.id}/quote-preview`, true,
     { version: plan.version, shoppingDate, loyaltyStores, confirmedCouponOffers: plan.plan.settings.shopping?.confirmedCouponOffers ?? [] }, { timeoutMs: 60_000 });
-export const refreshStorePrices = () => apiClient("v2/offers/reload-prices", true, {}, { timeoutMs: 120_000 });
+export const refreshStorePrices = () => apiClient<NonNullable<PlanQuote["sources"]>>("v2/offers/reload-prices", true, {});
 export const savePlanPrice = (plan: MealPlan, input: { key: string; store: PlanStore; shoppingDate: string; packageAmount: number; packagePrice: number }) =>
   apiClient<MealPlan>(`v${plan.plan.schemaVersion >= 4 ? 4 : 3}/meal-plans/${plan.id}/prices`, true, { version: plan.version, ...input });
 export const removePlanPrice = (plan: MealPlan, id: string) =>
@@ -41,6 +41,8 @@ export interface LeafletImportSummary {
   title: string; sourceUrl: string; pdfSha256: string; startDate?: string; pages: number; candidates: number;
   reviewedCandidates: number; products: number; priceVariants: number; excludedReasons: Record<string, number>;
   importSeconds: number; paidApiCostUsd: string; cacheHit: boolean;
+  diagnostics?: { priceAnchors: number; needsReview: number; rejected: number; duplicates: number;
+    ocrPages: number[]; ocrCalls: number; ocrCacheHits: number; pdfSeconds: number; ocrSeconds: number; partialReason: string | null } | null;
 }
-export const getOffers = (stores: PlanStore[], shoppingDate: string, forPlanning = false) =>
-  apiClient<{ offers: CatalogOffer[]; sourceStatus: string; importSummary?: LeafletImportSummary | null }>(`v2/offers?stores=${stores.join(",")}&shoppingDate=${shoppingDate}${forPlanning ? "&forPlanning=true" : ""}`, false, null, { timeoutMs: 120_000 });
+export const getOffers = (stores: PlanStore[], shoppingDate: string, { forPlanning = false, signal }: { forPlanning?: boolean; signal?: AbortSignal } = {}) =>
+  apiClient<{ offers: CatalogOffer[]; sourceStatus: string; importSummary?: LeafletImportSummary | null }>(`v2/offers?stores=${stores.join(",")}&shoppingDate=${shoppingDate}${forPlanning ? "&forPlanning=true" : ""}`, false, null, { signal });

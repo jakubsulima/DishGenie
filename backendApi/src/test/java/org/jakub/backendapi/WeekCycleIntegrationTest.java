@@ -112,6 +112,25 @@ class WeekCycleIntegrationTest {
         assertThat(plans.checkShopping(email, plan.id(), check).plan().shopping().checkedKeys()).containsExactly(row.key());
     }
 
+    @Test void shoppingVisitWaitsForQueuedWeekGeneration() throws Exception {
+        var started = cycle.create(email, new Start(settings(2), List.of(), Set.of()));
+        var plan = generate(started.view(), 0);
+        var job = jobs.start(email, plan.id(), new Generate(plan.version(), UUID.randomUUID()));
+        assertThat(job.status()).isEqualTo("QUEUED");
+        var request = new Prepare(plan.version(), UUID.randomUUID(), Set.of());
+        var endpoint = "/v4/meal-plans/" + plan.id() + "/trips";
+
+        mvc.perform(post(endpoint).with(user(email).roles("USER")).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(request)))
+                .andExpect(status().isConflict());
+        assertThat(trips.list(email)).isEmpty();
+
+        new MealPlanJobWorker(jobs, jobRepository, plans, generation).execute(jobs.claim(job.id()));
+        var ready = plans.get(email, plan.id());
+        var visit = trips.prepare(email, plan.id(), new Prepare(ready.version(), UUID.randomUUID(), Set.of()));
+        assertThat(visit.trip().lines()).singleElement().extracting(TripLine::toBuy).isEqualTo(600d);
+    }
+
     @Test void simpleChecklistDoesNotDeductEstimatedStock() {
         rice(200d, QuantityAccuracy.ESTIMATED);
         var plan = generate(cycle.createSimple(email, settings(1)).view(), 0);

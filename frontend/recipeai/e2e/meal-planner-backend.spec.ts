@@ -14,7 +14,8 @@ for (const mobile of [true, false]) {
     const day = new Date(); const startDate = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,"0")}-${String(day.getDate()).padStart(2,"0")}`;
     const legacy = await page.request.post(`${backend}/api/v3/meal-plans`, {headers:{[csrf.headerName]:decodeURIComponent(token)},data:{requestId:crypto.randomUUID(),startDate,dayCount:mobile?7:1,servings:2,mealTypes:["LUNCH","DINNER"],stores:["LIDL"],budget:null,locale:"pl",maxMinutes:45,planningMode:"PROMOTIONS_FIRST",budgetMode:"NONE",shopping:{shoppingDate:startDate,maxStores:1,loyaltyStores:[],confirmedCouponOffers:[],selectedOffers:[],allowRepeats:false}}});
     expect(legacy.ok(),await legacy.text()).toBe(true);
-    await page.goto(`/MealPlanner?plan=${(await legacy.json()).id}`);
+    const planId = (await legacy.json()).id;
+    await page.goto(`/MealPlanner?plan=${planId}`);
     const queued = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/generations"));
     await page.getByRole("button", { name: mobile ? "Zaplanuj tydzień" : "Plan the week" }).click();
     expect((await queued).status()).toBe(202);
@@ -27,7 +28,10 @@ for (const mobile of [true, false]) {
     await page.getByLabel(mobile ? "Orientacyjna kwota (PLN, opcjonalnie)" : "Budget for this plan (PLN)").fill("0.01");
     await page.getByRole("button", { name: mobile ? "Zapisz ustawienia planera" : "Save planner settings" }).click();
     await page.getByRole("button", { name: mobile ? "Przejdź do zakupów" : "Go to shopping" }).click();
-    await page.getByText(mobile ? "Porównaj koszt zakupów" : "Compare shopping costs", { exact: true }).click();
+    const prices = page.getByRole("button", { name: mobile ? "Ceny" : "Prices", exact: true });
+    const comparePrices = page.getByRole("button", { name: mobile ? "Porównaj ceny" : "Compare prices", exact: true });
+    await prices.click();
+    await comparePrices.click();
     await expect(page.getByText(mobile ? "Znane koszty przekraczają budżet" : "Known costs exceed your budget")).toBeVisible();
     await page.getByRole("button", { name: mobile ? "Zaakceptuj plan i utwórz listę zakupów" : "Accept plan and create shopping list" }).click();
     await page.getByRole("checkbox", { name: "ryż", exact: true }).click();
@@ -42,10 +46,14 @@ for (const mobile of [true, false]) {
     if (mobile) await page.screenshot({ path: "/tmp/meal-planner-mobile-editor.png" });
     await page.getByRole("button", { name: mobile ? "Podgląd zmiany" : "Preview change" }).click();
     await expect(page.getByText(mobile ? "Zakupy po zmianie:" : "Shopping after:", { exact: false })).toBeVisible();
+    const applied = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/apply-revision"));
     await page.getByRole("button", { name: mobile ? "Zastosuj poprawkę" : "Apply this change" }).click();
-    await page.getByRole("button", { name: mobile ? "Zamknij" : "Close", exact: true }).click();
+    expect((await applied).ok()).toBe(true);
+    await expect(page.getByRole("dialog", { name: mobile ? "Edytuj przepis" : "Edit recipe", exact: true })).toBeHidden();
     await page.getByRole("button", { name: mobile ? "Przejdź do zakupów" : "Go to shopping", exact: true }).click();
     await expect(page.getByRole("checkbox", { name: "ryż", exact: true })).not.toBeChecked();
+    await prices.click();
+    await comparePrices.click();
     await page.getByRole("button", { name: mobile ? "Wybierz ten koszyk do zakupów" : "Use this basket for shopping" }).click();
     await expect(page.getByRole("heading", { name: mobile ? "Lidl · Produkty suche" : "Lidl · Dry goods" })).toBeVisible();
     await page.getByText(mobile ? "Szczegóły produktu" : "Product details", { exact: true }).first().click();
@@ -60,7 +68,7 @@ for (const mobile of [true, false]) {
     await expect(page.getByRole("checkbox", { name: "ryż", exact: true })).toBeChecked();
     await expect(page.getByRole("region", { name: mobile ? "W koszyku" : "In basket",exact:true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.getByText(mobile ? "Porównaj koszt zakupów" : "Compare shopping costs", { exact: true }).click();
+    await prices.click();
     await page.getByText(mobile ? "Produkty i warunki zakupów" : "Shopping details and conditions", { exact: true }).click();
     await page.getByRole("button", { name: mobile ? "Dodaj znaną cenę" : "Add a known price" }).click();
     await page.getByLabel(mobile ? "Ilość w jednym opakowaniu (g)" : "Amount in one package (g)").fill("400");
@@ -76,7 +84,7 @@ for (const mobile of [true, false]) {
     await expect(page.getByRole("checkbox", { name: "ryż", exact: true })).toBeChecked();
     await page.reload();
     await page.getByText(mobile?"W koszyku (1)":"In basket (1)",{exact:true}).click();
-    await page.getByText(mobile ? "Porównaj koszt zakupów" : "Compare shopping costs", { exact: true }).click();
+    await prices.click();
     await page.getByText(mobile ? "Produkty i warunki zakupów" : "Shopping details and conditions", { exact: true }).click();
     await expect(page.getByText(mobile ? "Twoja cena, tylko w tym planie" : "Your price, private to this plan", { exact: false }).first()).toBeVisible();
     await page.getByRole("button", { name: mobile ? "Edytuj swoją cenę" : "Edit your price" }).click();
@@ -100,7 +108,10 @@ for (const mobile of [true, false]) {
       const queuedReplan = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/replan-from-offers"));
       await replan.click();
       expect((await queuedReplan).status()).toBe(202);
-      await expect(page.getByText("Ready · 1/1")).toBeVisible({ timeout: 30000 });
+      await expect.poll(async () => {
+        const response = await page.request.get(`${backend}/api/v3/meal-plans/${planId}/generations/latest`);
+        return (await response.json()).status;
+      }, { timeout: 30000 }).toBe("COMPLETED");
       await expect(meals.first().getByRole("heading", { level: 4 })).toHaveText(firstName);
       await expect(meals.nth(1).getByRole("heading", { level: 4 })).not.toHaveText(secondName);
       await expect(page.getByText("Kept when replanning", { exact: true })).toBeVisible();

@@ -20,7 +20,15 @@ public class LidlPriceParser {
     public record Price(String productId, String variant, String title, PriceIngredientKeys.Product ingredient,
                         BigDecimal amount, String unit, BigDecimal price, int minimum, int multiple,
                         Integer maximum, BigDecimal maximumAmount, boolean loyalty, boolean coupon,
-                        LocalDate from, LocalDate to, String sourceUrl, String conditions, BigDecimal bundlePrice, Integer bundleSize) {
+                        LocalDate from, LocalDate to, String sourceUrl, String conditions, BigDecimal bundlePrice, Integer bundleSize,
+                        boolean weighted) {
+        public Price(String productId, String variant, String title, PriceIngredientKeys.Product ingredient,
+                     BigDecimal amount, String unit, BigDecimal price, int minimum, int multiple,
+                     Integer maximum, BigDecimal maximumAmount, boolean loyalty, boolean coupon,
+                     LocalDate from, LocalDate to, String sourceUrl, String conditions, BigDecimal bundlePrice, Integer bundleSize) {
+            this(productId, variant, title, ingredient, amount, unit, price, minimum, multiple, maximum,
+                    maximumAmount, loyalty, coupon, from, to, sourceUrl, conditions, bundlePrice, bundleSize, ingredient.weighted());
+        }
         public Price(String productId, String variant, String title, PriceIngredientKeys.Product ingredient,
                      BigDecimal amount, String unit, BigDecimal price, int minimum, int multiple,
                      Integer maximum, BigDecimal maximumAmount, boolean loyalty, boolean coupon,

@@ -78,6 +78,11 @@ class DatabaseMigrationIT {
 
         assertThat(resetColumns).isEqualTo(2);
         assertThat(rateLimitTables).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'store_offer'
+                    AND column_name IN ('source_revision', 'source_card_key')
+                """, Integer.class)).isEqualTo(2);
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM information_schema.tables WHERE table_name IN ('cycle_request','shopping_trip','prepared_portion_transfer')", Integer.class)).isEqualTo(3);
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM pg_indexes WHERE indexname = 'shopping_trip_one_open'", Integer.class)).isEqualTo(1);
 

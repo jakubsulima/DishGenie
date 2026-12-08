@@ -36,6 +36,7 @@ export default function ShoppingVisitDock({ manual }: { manual: ReactNode | ((op
       if (ignore) return;
       if (explicitPlan && isSimplePlan(explicitPlan)) {
         setPlan(explicitPlan);
+        void listMealPlans().then(summaries => { if (!ignore) setPlans(summaries); }).catch(() => undefined);
         return;
       }
       const [tripResult, planResult] = await Promise.allSettled([listTrips(), listMealPlans()]);
@@ -73,17 +74,27 @@ export default function ShoppingVisitDock({ manual }: { manual: ReactNode | ((op
   const planStart=plan?.plan.settings.startDate;
   const shortDate=planStart?new Date(`${planStart}T12:00:00`).toLocaleDateString(locale,{day:'numeric',month:'short'}):'';
   const returnPlanId=plan?.id??trip?.planId;
-  const listOptions=<>
-    {plans.length>0&&<label className="mb-3 block text-sm font-medium">{t('List source')}
-      <select className="mt-1 min-h-12 w-full rounded-lg border border-primary/20 bg-background px-3" value={plan?.id??trip?.planId??''} onChange={event=>setParams(event.target.value?{plan:event.target.value}:{manual:'1'})}>
-        <option value="">{t('Additional products')}</option>
-        {plans.map(item=><option key={item.id} value={item.id}>{t('Meal planner')} · {new Date(`${item.startDate}T12:00:00`).toLocaleDateString(locale,{day:'numeric',month:'long'})}</option>)}
+  const simple = Boolean(plan && !trip && isSimplePlan(plan));
+  const sourceId = returnPlanId ?? '';
+  const sourceDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+  const sourceSelector = plans.some(item => !simple || item.id !== sourceId) && (
+    <label className="mb-3 block text-sm font-medium">{t('List source')}
+      <select className="mt-1 min-h-12 w-full rounded-lg border border-primary/20 bg-background px-3" value={sourceId}
+        onChange={event => setParams(event.target.value ? { plan: event.target.value } : { manual: '1' })}>
+        {!simple && <option value="">{t('Additional products')}</option>}
+        {sourceId && !plans.some(item => item.id === sourceId) && <option value={sourceId}>
+          {planStart ? sourceDate(planStart) : t('Meal plan')}
+        </option>}
+        {plans.map(item => <option key={item.id} value={item.id}>{sourceDate(item.startDate)}</option>)}
       </select>
-    </label>}
+    </label>
+  );
+  const listOptions=<>
+    {sourceSelector}
     {plan&&<p className="mb-2 text-sm text-primary/60">{t('Meals: {count}',{count:plan.plan.slots.filter(slot=>slot.recipe&&!slot.skipped).length})}</p>}
     {returnPlanId&&<Link className="block min-h-12 py-3 text-sm font-semibold underline" to={`/MealPlanner?plan=${encodeURIComponent(returnPlanId)}`}>{t('Back to meal plan')}</Link>}
   </>;
-  if (!loading && plan && !trip && isSimplePlan(plan)) return <SimplePlanShopping key={plan.id} initial={plan} showManualLink={!planId} />;
+  if (!loading && plan && simple) return <SimplePlanShopping key={`${account}:${plan.id}`} initial={plan} sourceSelector={sourceSelector} />;
   return <div className="shopping-list-workspace mx-auto max-w-4xl space-y-3 px-4 py-4 text-primary">
     <header className="flex min-h-11 items-center justify-between gap-2">
       <h1 className="min-w-0 text-xl font-bold sm:text-2xl">{t(plan||trip?'Shopping list':'Shopping List')}</h1>

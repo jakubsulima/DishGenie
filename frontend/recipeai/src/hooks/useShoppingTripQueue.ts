@@ -10,8 +10,8 @@ export default function useShoppingTripQueue(initial: ShoppingTrip, onSaved: (tr
   useEffect(() => { queue.receive(initial); }, [initial, queue]);
   useEffect(() => {
     void queue.flush();
-    window.addEventListener('online', queue.retry);
-    return () => window.removeEventListener('online', queue.retry);
+    window.addEventListener('online', queue.reconnect);
+    return () => window.removeEventListener('online', queue.reconnect);
   }, [queue]);
   useEffect(() => { if (snapshot.trip.version > initial.version) onSaved(snapshot.trip); }, [snapshot.trip, initial.version, onSaved]);
   return { queue, ...snapshot, displayed: applyTripEdits(snapshot.trip, snapshot.edits) };

@@ -1,0 +1,607 @@
+{
+  "prior": {
+    "source": {
+      "id": "01a2324a-6b67-72e4-b1c0-c43a9d07e4b3",
+      "title": "3.12",
+      "pdfUrl": "https://assets.leaflets.schwarz/leaflets/pdfs/01a2324a-6b67-72e4-b1c0-c43a9d07e4b3/Gazetka-3-12-00.pdf",
+      "flyerUrlAbsolute": "https://www.lidl.pl/l/pl/gazetki/gazetka-03-12-czw-kw49/ar/0?_ab=1",
+      "offerStartDate": "2026-12-03",
+      "offerEndDate": "2026-12-06"
+    },
+    "pdfSha256": "ae6ec3d40b49fdbd804a6126f0c925341d361be99136aaeb22ca1b46226cbee3",
+    "enhanced": true,
+    "pages": [
+      {
+        "page": 6,
+        "textWords": 186,
+        "priceAnchors": 2,
+        "unmatchedPriceAnchors": 0,
+        "width": 467.717,
+        "height": 790.866,
+        "foodPage": true
+      }
+    ],
+    "summary": {
+      "pages": 102,
+      "priceAnchors": 334,
+      "candidates": 1
+    },
+    "measurement": {
+      "paidModelApiCalls": 0,
+      "paidModelApiCostUsd": "0.00",
+      "totalSeconds": 0.0
+    },
+    "offers": [
+      {
+        "name": "RZEŹNIK Schab wieprzowy bez kości",
+        "advertisedPrice": "9.99",
+        "currency": "PLN",
+        "page": 6,
+        "bbox": [
+          12.17,
+          152.46,
+          459.72,
+          434.72
+        ],
+        "priceBbox": [
+          14.17,
+          309.72,
+          118.73,
+          389.72
+        ],
+        "pageHeader": "Od czwartku, 3.12 do 6.12",
+        "quantity": {
+          "amount": "1000",
+          "unit": "g",
+          "sourceText": "1 kg",
+          "meaning": "WEIGHT_PRICE_BASIS",
+          "packageWeight": null
+        },
+        "validity": {
+          "from": "2026-12-03",
+          "to": "2026-12-06",
+          "basis": "BANNER"
+        },
+        "category": "MEAT_FISH",
+        "loyaltyRequired": true,
+        "couponRequired": true,
+        "minimumItems": 1,
+        "multipleItems": 1,
+        "limit": {
+          "value": "3",
+          "unit": "kg"
+        },
+        "conditionsText": "RZEŹNIK\nSchab wieprzowy bez kości\n1 kg\n* cena przed obniżką/\ncena poza promocją: 1 kg = 15,95\nLimit: 3 kg na kupon.\nSzczegóły promocji dostępne\nw aplikacji Lidl Plus.\nAktywuj kupon\ni zeskanuj aplikację\n15,95*",
+        "reviewReasons": [],
+        "nameBbox": [
+          14.17,
+          154.46,
+          118.74,
+          175.96
+        ],
+        "sectionText": "Od czwartku, 3.12 do 6.12",
+        "id": "offer-011",
+        "sourceUrl": "https://www.lidl.pl/l/pl/gazetki/gazetka-03-12-czw-kw49/ar/0?_ab=1",
+        "status": "STRUCTURE_OK_UNAUDITED",
+        "native": {
+          "quantity": {
+            "amount": "1000",
+            "unit": "g",
+            "sourceText": "1 kg",
+            "meaning": "WEIGHT_PRICE_BASIS_PACK_WEIGHT_UNKNOWN"
+          },
+          "validity": {
+            "from": "2026-12-03",
+            "to": "2026-12-06",
+            "basis": "BANNER"
+          },
+          "conditionsText": "RZEŹNIK\nSchab wieprzowy bez kości\n1 kg\n* cena przed obniżką/\ncena poza promocją: 1 kg = 15,95\nLimit: 3 kg na kupon.\nSzczegóły promocji dostępne\nw aplikacji Lidl Plus.\nAktywuj kupon\ni zeskanuj aplikację\n15,95*",
+          "reviewReasons": [
+            "VARIABLE_PACK_WEIGHT"
+          ]
+        },
+        "ocrEvidence": {}
+      }
+    ]
+  },
+  "current": {
+    "source": {
+      "id": "01a241c6-4bc1-70b8-add7-3aac53fa0ae5",
+      "title": "7.12",
+      "pdfUrl": "https://assets.leaflets.schwarz/leaflets/pdfs/01a241c6-4bc1-70b8-add7-3aac53fa0ae5/Gazetka-7-12-00.pdf",
+      "flyerUrlAbsolute": "https://www.lidl.pl/l/pl/gazetki/gazetka-07-12-pon-kw50/ar/0?_ab=1",
+      "offerStartDate": "2026-12-07",
+      "offerEndDate": "2026-12-09"
+    },
+    "pdfSha256": "d02727dec2942eb5f137d46b42740025681553f8dcb76bf1deae991e110c8080",
+    "enhanced": true,
+    "pages": [
+      {
+        "page": 4,
+        "textWords": 150,
+        "priceAnchors": 1,
+        "unmatchedPriceAnchors": 0,
+        "width": 467.717,
+        "height": 790.866,
+        "foodPage": true
+      },
+      {
+        "page": 6,
+        "textWords": 121,
+        "priceAnchors": 2,
+        "unmatchedPriceAnchors": 0,
+        "width": 467.717,
+        "height": 790.866,
+        "foodPage": true
+      },
+      {
+        "page": 37,
+        "textWords": 145,
+        "priceAnchors": 4,
+        "unmatchedPriceAnchors": 0,
+        "width": 467.717,
+        "height": 790.866,
+        "foodPage": true
+      }
+    ],
+    "summary": {
+      "pages": 96,
+      "priceAnchors": 336,
+      "candidates": 6
+    },
+    "measurement": {
+      "paidModelApiCalls": 0,
+      "paidModelApiCostUsd": "0.00",
+      "totalSeconds": 0.0
+    },
+    "offers": [
+      {
+        "name": "PILOS Mleko dla Mikołaja UHT 3,2%",
+        "advertisedPrice": "1.99",
+        "currency": "PLN",
+        "page": 4,
+        "bbox": [
+          12.17,
+          433.22,
+          459.72,
+          746.48
+        ],
+        "priceBbox": [
+          14.17,
+          621.48,
+          123.61,
+          701.48
+        ],
+        "pageHeader": "Od Od poniedziałku, poniedziałku, 7.12 7.12 do do 13.12 9.12",
+        "quantity": {
+          "amount": "1000",
+          "unit": "ml",
+          "sourceText": "1 L",
+          "meaning": "ADVERTISED_AMOUNT"
+        },
+        "validity": {
+          "from": "2026-12-07",
+          "to": "2026-12-13",
+          "basis": "OCR_PAGE"
+        },
+        "category": "DAIRY_EGGS",
+        "loyaltyRequired": true,
+        "couponRequired": true,
+        "minimumItems": 6,
+        "multipleItems": 6,
+        "limit": {
+          "value": "12",
+          "unit": "opak."
+        },
+        "conditionsText": "PILOS\nMleko dla Mikołaja UHT 3,2%\n1 L\nNajniższa cena z 30 dni przed obniżką/\ncena poza promocją: 3,29/opak.\n* cena za 1 opak. przy zakupie 6 opak.\nlub wielokrotności 6 opak.\nLimit: 12 opak. na kupon.\nSzczegóły promocji dostępne w aplikacji Lidl Plus.\nAktywuj kupon\ni zeskanuj aplikację\nprzy zakupie 6\n3,29\nCo to jest Nutri-Score? Nutri-Score jest dobrowolnym i dodatkowym systemem oznaczania wartości odżywczych z przodu opakowania jako\nuzupełnienie klasycznej, szczegółowej informacji o wartościach odżywczych, umieszczonej z tyłu produktu. System Nutri-Score nie wskazuje\njednak, czy dana żywność jest zdrowa czy niezdrowa. Więcej informacji znajdziesz na www.lidl.pl.",
+        "reviewReasons": [],
+        "nameBbox": [
+          14.17,
+          435.22,
+          120.38,
+          455.43
+        ],
+        "sectionText": "",
+        "id": "offer-009",
+        "sourceUrl": "https://www.lidl.pl/l/pl/gazetki/gazetka-07-12-pon-kw50/ar/0?_ab=1",
+        "status": "STRUCTURE_OK_UNAUDITED",
+        "native": {
+          "quantity": {
+            "amount": "1000",
+            "unit": "ml",
+            "sourceText": "1 L",
+            "meaning": "ADVERTISED_AMOUNT"
+          },
+          "validity": {
+            "from": null,
+            "to": "2026-12-13",
+            "basis": "PAGE"
+          },
+          "conditionsText": "PILOS\nMleko dla Mikołaja UHT 3,2%\n1 L\nNajniższa cena z 30 dni przed obniżką/\ncena poza promocją: 3,29/opak.\n* cena za 1 opak. przy zakupie 6 opak.\nlub wielokrotności 6 opak.\nLimit: 12 opak. na kupon.\nSzczegóły promocji dostępne w aplikacji Lidl Plus.\nAktywuj kupon\ni zeskanuj aplikację\nprzy zakupie 6\n3,29\nCo to jest Nutri-Score? Nutri-Score jest dobrowolnym i dodatkowym systemem oznaczania wartości odżywczych z przodu opakowania jako\nuzupełnienie klasycznej, szczegółowej informacji o wartościach odżywczych, umieszczonej z tyłu produktu. System Nutri-Score nie wskazuje\njednak, czy dana żywność jest zdrowa czy niezdrowa. Więcej informacji znajdziesz na www.lidl.pl.",
+          "reviewReasons": [
+            "START_DATE_NOT_STATED"
+          ]
+        },
+        "ocrEvidence": {
+          "validity": {
+            "page": 4,
+            "bbox": [
+              0,
+              0,
+              467.72,
+              66
+            ],
+            "text": "Od poniedziałku, 7.12 do 13.12"
+          }
+        }
+      },
+      {
+        "name": "RZEŹNIK Indyk – filet, XXL",
+        "advertisedPrice": "19.99",
+        "currency": "PLN",
+        "page": 6,
+        "bbox": [
+          12.17,
+          502.3,
+          459.72,
+          762.87
+        ],
+        "priceBbox": [
+          14.17,
+          659.73,
+          146.17,
+          739.73
+        ],
+        "pageHeader": "Od poniedziałku, 7.12 do 9.12",
+        "quantity": {
+          "amount": "1000",
+          "unit": "g",
+          "sourceText": "1 kg",
+          "meaning": "WEIGHT_PRICE_BASIS",
+          "packageWeight": null
+        },
+        "validity": {
+          "from": "2026-12-07",
+          "to": "2026-12-09",
+          "basis": "BANNER"
+        },
+        "category": "MEAT_FISH",
+        "loyaltyRequired": true,
+        "couponRequired": true,
+        "minimumItems": 1,
+        "multipleItems": 1,
+        "limit": {
+          "value": "3",
+          "unit": "kg"
+        },
+        "conditionsText": "RZEŹNIK\nIndyk – filet, XXL\n1 kg\n* cena przed obniżką/\ncena poza promocją: 1 kg = 33,99\nLimit: 3 kg na kupon.\nSzczegóły promocji\ndostępne w aplikacji Lidl Plus.\nAktywuj kupon\ni zeskanuj aplikację\n33,99*",
+        "reviewReasons": [],
+        "nameBbox": [
+          14.17,
+          504.3,
+          77.33,
+          525.2
+        ],
+        "sectionText": "Od poniedziałku, 7.12 do 9.12",
+        "id": "offer-013",
+        "sourceUrl": "https://www.lidl.pl/l/pl/gazetki/gazetka-07-12-pon-kw50/ar/0?_ab=1",
+        "status": "STRUCTURE_OK_UNAUDITED",
+        "native": {
+          "quantity": {
+            "amount": "1000",
+            "unit": "g",
+            "sourceText": "1 kg",
+            "meaning": "WEIGHT_PRICE_BASIS_PACK_WEIGHT_UNKNOWN"
+          },
+          "validity": {
+            "from": "2026-12-07",
+            "to": "2026-12-09",
+            "basis": "BANNER"
+          },
+          "conditionsText": "RZEŹNIK\nIndyk – filet, XXL\n1 kg\n* cena przed obniżką/\ncena poza promocją: 1 kg = 33,99\nLimit: 3 kg na kupon.\nSzczegóły promocji\ndostępne w aplikacji Lidl Plus.\nAktywuj kupon\ni zeskanuj aplikację\n33,99*",
+          "reviewReasons": [
+            "VARIABLE_PACK_WEIGHT"
+          ]
+        },
+        "ocrEvidence": {}
+      },
+      {
+        "name": "RZEŹNIK Schab wieprzowy bez kości",
+        "advertisedPrice": "9.99",
+        "currency": "PLN",
+        "page": 6,
+        "bbox": [
+          12.17,
+          165.77,
+          459.72,
+          438.28
+        ],
+        "priceBbox": [
+          14.17,
+          313.28,
+          118.73,
+          393.28
+        ],
+        "pageHeader": "Od poniedziałku, 7.12 do 9.12",
+        "quantity": {
+          "amount": "1000",
+          "unit": "g",
+          "sourceText": "1 kg",
+          "meaning": "WEIGHT_PRICE_BASIS",
+          "packageWeight": null
+        },
+        "validity": {
+          "from": "2026-12-07",
+          "to": "2026-12-09",
+          "basis": "BANNER"
+        },
+        "category": "MEAT_FISH",
+        "loyaltyRequired": true,
+        "couponRequired": true,
+        "minimumItems": 1,
+        "multipleItems": 1,
+        "limit": {
+          "value": "3",
+          "unit": "kg"
+        },
+        "conditionsText": "RZEŹNIK\nSchab wieprzowy bez kości\n1 kg\n* cena przed obniżką/\ncena poza promocją: 1 kg = 15,95\nLimit: 3 kg na kupon.\nSzczegóły promocji dostępne w aplikacji Lidl Plus.\nAktywuj kupon\ni zeskanuj aplikację\n15,95*",
+        "reviewReasons": [],
+        "nameBbox": [
+          14.17,
+          167.77,
+          118.85,
+          189.27
+        ],
+        "sectionText": "Od poniedziałku, 7.12 do 9.12",
+        "id": "offer-012",
+        "sourceUrl": "https://www.lidl.pl/l/pl/gazetki/gazetka-07-12-pon-kw50/ar/0?_ab=1",
+        "status": "STRUCTURE_OK_UNAUDITED",
+        "native": {
+          "quantity": {
+            "amount": "1000",
+            "unit": "g",
+            "sourceText": "1 kg",
+            "meaning": "WEIGHT_PRICE_BASIS_PACK_WEIGHT_UNKNOWN"
+          },
+          "validity": {
+            "from": "2026-12-07",
+            "to": "2026-12-09",
+            "basis": "BANNER"
+          },
+          "conditionsText": "RZEŹNIK\nSchab wieprzowy bez kości\n1 kg\n* cena przed obniżką/\ncena poza promocją: 1 kg = 15,95\nLimit: 3 kg na kupon.\nSzczegóły promocji dostępne w aplikacji Lidl Plus.\nAktywuj kupon\ni zeskanuj aplikację\n15,95*",
+          "reviewReasons": [
+            "VARIABLE_PACK_WEIGHT"
+          ]
+        },
+        "ocrEvidence": {}
+      },
+      {
+        "name": "Pomidory truskawkowe",
+        "advertisedPrice": "15.99",
+        "currency": "PLN",
+        "page": 37,
+        "bbox": [
+          12.17,
+          202.93,
+          119.36,
+          401.56
+        ],
+        "priceBbox": [
+          14.17,
+          249.93,
+          94.42,
+          299.93
+        ],
+        "pageHeader": "Od poniedziałku, 7.12 do 9.12",
+        "quantity": {
+          "amount": "500",
+          "unit": "g",
+          "sourceText": "500 g",
+          "meaning": "ADVERTISED_AMOUNT"
+        },
+        "validity": {
+          "from": "2026-12-07",
+          "to": "2026-12-09",
+          "basis": "BANNER"
+        },
+        "category": "VEGETABLES",
+        "loyaltyRequired": true,
+        "couponRequired": true,
+        "minimumItems": 2,
+        "multipleItems": 1,
+        "limit": {
+          "value": "1",
+          "unit": "opak."
+        },
+        "conditionsText": "Cena poza promocją\nPomidory truskawkowe\n500 g\nCena poza promocją: 15,99/opak., 1\nCena za 1 opak. przy zakupie 2 opak.:\nLimit: 1 opak. gratis na kupon.\nSzczegóły promocji dostępne w aplikacji",
+        "reviewReasons": [
+          "COMPLEX_PROMOTION",
+          "MULTIPLE_PRICES_FOR_NAME",
+          "PRICE_PRECEDES_NAME"
+        ],
+        "nameBbox": [
+          14.17,
+          306.56,
+          106.28,
+          316.56
+        ],
+        "sectionText": "Od poniedziałku, 7.12 do 9.12",
+        "id": "offer-060",
+        "sourceUrl": "https://www.lidl.pl/l/pl/gazetki/gazetka-07-12-pon-kw50/ar/0?_ab=1",
+        "status": "NEEDS_REVIEW",
+        "native": {
+          "quantity": {
+            "amount": "500",
+            "unit": "g",
+            "sourceText": "500 g",
+            "meaning": "ADVERTISED_AMOUNT"
+          },
+          "validity": {
+            "from": "2026-12-07",
+            "to": "2026-12-09",
+            "basis": "BANNER"
+          },
+          "conditionsText": "Cena poza promocją\nPomidory truskawkowe\n500 g\nCena poza promocją: 15,99/opak., 1\nCena za 1 opak. przy zakupie 2 opak.:\nLimit: 1 opak. gratis na kupon.\nSzczegóły promocji dostępne w aplikacji",
+          "reviewReasons": [
+            "COMPLEX_PROMOTION",
+            "MULTIPLE_PRICES_FOR_NAME",
+            "PRICE_PRECEDES_NAME"
+          ]
+        },
+        "ocrEvidence": {}
+      },
+      {
+        "name": "Pomidory truskawkowe",
+        "advertisedPrice": "7.99",
+        "currency": "PLN",
+        "page": 37,
+        "bbox": [
+          12.17,
+          204.51,
+          119.36,
+          401.56
+        ],
+        "priceBbox": [
+          125.36,
+          251.51,
+          182.29,
+          299.51
+        ],
+        "pageHeader": "Od poniedziałku, 7.12 do 9.12",
+        "quantity": {
+          "amount": "500",
+          "unit": "g",
+          "sourceText": "500 g",
+          "meaning": "ADVERTISED_AMOUNT"
+        },
+        "validity": {
+          "from": "2026-12-07",
+          "to": "2026-12-09",
+          "basis": "BANNER"
+        },
+        "category": "VEGETABLES",
+        "loyaltyRequired": true,
+        "couponRequired": true,
+        "minimumItems": 2,
+        "multipleItems": 1,
+        "limit": {
+          "value": "1",
+          "unit": "opak."
+        },
+        "conditionsText": "Cena poza promocją\nPomidory truskawkowe\n500 g\nCena poza promocją: 15,99/opak., 1\nCena za 1 opak. przy zakupie 2 opak.:\nLimit: 1 opak. gratis na kupon.\nSzczegóły promocji dostępne w aplikacji\ncena za 1 opak. przy zakupie 2 opak.: 7,99/opak.",
+        "reviewReasons": [
+          "COMPLEX_PROMOTION",
+          "MULTIPLE_PRICES_FOR_NAME",
+          "PRICE_PRECEDES_NAME"
+        ],
+        "freePairPrice": "15.99",
+        "nameBbox": [
+          14.17,
+          306.56,
+          106.28,
+          316.56
+        ],
+        "sectionText": "Od poniedziałku, 7.12 do 9.12",
+        "id": "offer-061",
+        "sourceUrl": "https://www.lidl.pl/l/pl/gazetki/gazetka-07-12-pon-kw50/ar/0?_ab=1",
+        "status": "NEEDS_REVIEW",
+        "native": {
+          "quantity": {
+            "amount": "500",
+            "unit": "g",
+            "sourceText": "500 g",
+            "meaning": "ADVERTISED_AMOUNT"
+          },
+          "validity": {
+            "from": "2026-12-07",
+            "to": "2026-12-09",
+            "basis": "BANNER"
+          },
+          "conditionsText": "Cena poza promocją\nPomidory truskawkowe\n500 g\nCena poza promocją: 15,99/opak., 1\nCena za 1 opak. przy zakupie 2 opak.:\nLimit: 1 opak. gratis na kupon.\nSzczegóły promocji dostępne w aplikacji",
+          "reviewReasons": [
+            "COMPLEX_PROMOTION",
+            "MULTIPLE_PRICES_FOR_NAME",
+            "PRICE_PRECEDES_NAME"
+          ]
+        },
+        "ocrEvidence": {
+          "card": {
+            "page": 37,
+            "bbox": [
+              12.17,
+              204.51,
+              190.29,
+              401.56
+            ],
+            "text": "Pomidory truskawkowe\n500g\nCena poza promocją: 15,99/opak., 1 kg = 31,98\nCena za 1 opak. przy zakupie 2 opak.: 7,99/opak., 1kg = 15,\nLimit: 1 opak. gratis na kupon.\nSzczegóły promocji dostępne w aplikacji Lidl Plus."
+          }
+        }
+      },
+      {
+        "name": "Polskie ziemniaki jadalne, luzem",
+        "advertisedPrice": "0.99",
+        "currency": "PLN",
+        "page": 37,
+        "bbox": [
+          12.17,
+          642.1,
+          243.6,
+          762.87
+        ],
+        "priceBbox": [
+          14.17,
+          689.1,
+          81.77,
+          739.1
+        ],
+        "pageHeader": "Od poniedziałku, 7.12 do 9.12",
+        "quantity": {
+          "amount": "1000",
+          "unit": "g",
+          "sourceText": "1 kg",
+          "meaning": "WEIGHT_PRICE_BASIS",
+          "packageWeight": null
+        },
+        "validity": {
+          "from": "2026-12-07",
+          "to": "2026-12-09",
+          "basis": "BANNER"
+        },
+        "category": "VEGETABLES",
+        "loyaltyRequired": false,
+        "couponRequired": false,
+        "minimumItems": 1,
+        "multipleItems": 1,
+        "limit": null,
+        "conditionsText": "Polskie ziemniaki\njadalne, luzem\n1,99*\n1 kg\n* cena przed obniżką:\n1 kg = 1,99",
+        "reviewReasons": [],
+        "nameBbox": [
+          121.27,
+          679.52,
+          190.44,
+          701.02
+        ],
+        "sectionText": "Od poniedziałku, 7.12 do 9.12",
+        "id": "offer-062",
+        "sourceUrl": "https://www.lidl.pl/l/pl/gazetki/gazetka-07-12-pon-kw50/ar/0?_ab=1",
+        "status": "STRUCTURE_OK_UNAUDITED",
+        "native": {
+          "quantity": {
+            "amount": "1000",
+            "unit": "g",
+            "sourceText": "1 kg",
+            "meaning": "WEIGHT_PRICE_BASIS"
+          },
+          "validity": {
+            "from": "2026-12-07",
+            "to": "2026-12-09",
+            "basis": "BANNER"
+          },
+          "conditionsText": "Polskie ziemniaki\njadalne, luzem\n1,99*\n1 kg\n* cena przed obniżką:\n1 kg = 1,99",
+          "reviewReasons": []
+        },
+        "ocrEvidence": {}
+      }
+    ]
+  }
+}

@@ -51,7 +51,17 @@ public final class StoreOfferDto {
     }
     public record LeafletSummary(String title, String sourceUrl, String pdfSha256, LocalDate startDate, int pages, int candidates,
             int reviewedCandidates, int products, int priceVariants, Map<String, Integer> excludedReasons,
-            double importSeconds, String paidApiCostUsd, boolean cacheHit) {}
+            double importSeconds, String paidApiCostUsd, boolean cacheHit, LeafletDiagnostics diagnostics) {
+        public LeafletSummary(String title, String sourceUrl, String pdfSha256, LocalDate startDate, int pages, int candidates,
+                              int reviewedCandidates, int products, int priceVariants, Map<String, Integer> excludedReasons,
+                              double importSeconds, String paidApiCostUsd, boolean cacheHit) {
+            this(title, sourceUrl, pdfSha256, startDate, pages, candidates, reviewedCandidates, products, priceVariants,
+                    excludedReasons, importSeconds, paidApiCostUsd, cacheHit, null);
+        }
+    }
+    public record LeafletDiagnostics(int priceAnchors, int needsReview, int rejected, int duplicates,
+                                     List<Integer> ocrPages, int ocrCalls, int ocrCacheHits,
+                                     double pdfSeconds, double ocrSeconds, String partialReason) {}
     public record Catalog(LocalDate shoppingDate, List<Offer> offers, String sourceStatus, LeafletSummary importSummary) {
         public Catalog(LocalDate shoppingDate, List<Offer> offers, String sourceStatus) { this(shoppingDate, offers, sourceStatus, null); }
     }

@@ -1,7 +1,8 @@
 import OfferPicker from "./OfferPicker";
 import { useEffect, useState } from "react";
 import { useLanguage } from "../context/languageContext";
-import { getOffers, type CatalogOffer } from "../lib/planPricing";
+import type { CatalogOffer } from "../lib/planPricing";
+import { watchOffers } from "../lib/watchOffers";
 import type { PlanStore } from "../lib/mealPlans";
 import { promotionOffers } from "../lib/offerSelection";
 export default function DealSelection({ stores, shoppingDate, loyaltyStores, selected, confirmed, onSelected, onConfirmed, onLoyaltyChange }: {
@@ -14,12 +15,16 @@ export default function DealSelection({ stores, shoppingDate, loyaltyStores, sel
   const [status, setStatus] = useState("Loading offers...");
   const storeKey = stores.join(",");
   useEffect(() => {
-    let ignore = false; setOffers([]); setStatus("Loading offers...");
+    const request = new AbortController();
+    setOffers([]); setStatus("Loading offers...");
     if (!storeKey || !shoppingDate) { setStatus("Choose stores and a shopping date."); return; }
-    getOffers(storeKey.split(",") as PlanStore[], shoppingDate).then(result => {
-      if (!ignore) { const promotions = promotionOffers(result.offers); setOffers(promotions); setStatus(promotions.length ? "" : "No current verified offers. You can still plan your week."); }
-    }).catch(() => { if (!ignore) setStatus("Offers unavailable. You can still plan your week."); });
-    return () => { ignore = true; };
+    void watchOffers(storeKey.split(",") as PlanStore[], shoppingDate, result => {
+      const promotions = promotionOffers(result.offers);
+      setOffers(promotions);
+      setStatus(result.sourceStatus === "LIVE_REFRESHING" ? "Lidl is refreshing in the background. Saved offers are available."
+        : promotions.length ? "" : "No current verified offers. You can still plan your week.");
+    }, request.signal).catch(() => { if (!request.signal.aborted) setStatus("Offers unavailable. You can still plan your week."); });
+    return () => request.abort();
   }, [storeKey, shoppingDate]);
   return <details open className="rounded-2xl border border-primary/15 p-4">
     <summary className="min-h-11 cursor-pointer py-2 font-semibold">{t("Offers for this week (optional)")}</summary>

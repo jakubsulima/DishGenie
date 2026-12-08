@@ -36,7 +36,7 @@ test('the simplified planner can start without promotions after offers load', as
     shopping: expect.objectContaining({ shoppingDate: null, selectedOffers: [], confirmedCouponOffers: [] }),
   }));
   await screen.findByRole('button', { name: 'Continue planning' });
-  expect(getOffers).toHaveBeenCalledExactlyOnceWith(['LIDL'], localDateInput(), true);
+  expect(getOffers).toHaveBeenCalledExactlyOnceWith(['LIDL'], localDateInput(), { forPlanning: true, signal: expect.any(AbortSignal) });
 });
 
 test('planning refreshes the complete catalog and asks for review when selected terms change', async () => {
@@ -60,7 +60,9 @@ test('planning refreshes the complete catalog and asks for review when selected 
     planningMode: 'PROMOTIONS_FIRST',
     shopping: expect.objectContaining({ selectedOffers: ['chicken'], confirmedCouponOffers: ['chicken'] }),
   })));
-  expect(vi.mocked(getOffers).mock.calls).toEqual(Array.from({ length: 3 }, () => [['LIDL'], localDateInput(), true]));
+  expect(vi.mocked(getOffers).mock.calls).toEqual(Array.from({ length: 3 }, () => [
+    ['LIDL'], localDateInput(), { forPlanning: true, signal: expect.any(AbortSignal) },
+  ]));
   await screen.findByRole('button', { name: 'Continue planning' });
 });
 
@@ -87,6 +89,7 @@ test('refreshing only verification metadata keeps the selected offer', async () 
   const previous = { ...offer, version: 1, details: { ...offer.details, version: 0 } };
   const verified = { ...offer, version: 2, details: { ...offer.details, version: 1, verifiedAt: '2026-01-02T00:00:00Z' } };
   vi.mocked(getOffers).mockResolvedValueOnce({ offers: [previous], sourceStatus: 'LIVE_PARTIAL' });
+  vi.mocked(getOffers).mockResolvedValueOnce({ offers: [], sourceStatus: 'LIVE_REFRESHING' });
   vi.mocked(getOffers).mockResolvedValueOnce({ offers: [verified], sourceStatus: 'LIVE_PARTIAL' });
   render(language(<SimplePlanStart scope="simple-form:7" userId={7} offerSelection={draft}
     busy={false} onCreate={create} onDraftChange={vi.fn()} />));
@@ -95,7 +98,7 @@ test('refreshing only verification metadata keeps the selected offer', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Build meal plan' }));
   await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
     shopping: expect.objectContaining({ selectedOffers: ['chicken'], confirmedCouponOffers: ['chicken'] }),
-  })));
+  })), { timeout: 4000 });
   await screen.findByRole('button', { name: 'Continue planning' });
 });
 
@@ -196,7 +199,7 @@ test('changing the shopping date invalidates the previous selection before start
  fireEvent.change(screen.getByLabelText('Shopping date'),{target:{value:localDateInput(1)}});
  expect(screen.queryByRole('link',{name:'New plan from selected promotions'})).not.toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'Load offers'})); await screen.findByText('Chicken');
- expect(getOffers).toHaveBeenLastCalledWith(['LIDL'],localDateInput(1));
+ expect(getOffers).toHaveBeenLastCalledWith(['LIDL'], localDateInput(1), { forPlanning: false, signal: expect.any(AbortSignal) });
  expect(screen.getByRole('checkbox',{name:/Use offer: Chicken/})).not.toBeChecked();
 });
 
