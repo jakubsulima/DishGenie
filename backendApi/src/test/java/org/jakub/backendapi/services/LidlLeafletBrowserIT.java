@@ -33,7 +33,7 @@ import static org.mockito.Mockito.when;
         "server.servlet.context-path=/api", "allowed.origins=http://127.0.0.1:5187",
         "spring.datasource.url=jdbc:h2:mem:lidl-browser",
         "security.jwt.token.secret-key=lidl-browser-test-only-key-at-least-32-characters",
-        "app.offers.lidl-price-import-enabled=true", "app.offers.lidl-leaflet-mode=PUBLISH",
+        "app.offers.lidl-price-import-enabled=true",
         "app.offers.initial-delay-ms=86400000", "spring.jpa.show-sql=false", "posthog.enabled=false"})
 class LidlLeafletBrowserIT {
     @LocalServerPort int port;
