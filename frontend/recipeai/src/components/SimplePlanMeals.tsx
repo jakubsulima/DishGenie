@@ -1,5 +1,4 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/languageContext';
 import {
   changePlanSlot, isSlotGenerating, type GenerationProgress, type MealPlan, type PlanRecipe, type PlanSlot,
@@ -11,15 +10,16 @@ import PlannerDialog from './PlannerDialog';
 import PlannerWeek from './PlannerWeek';
 import RecipeSnapshotEditor from './RecipeSnapshotEditor';
 import SimplePlanSteps from './SimplePlanSteps';
+import PlanChecklistAction from './PlanChecklistAction';
 
 const mealTypes = { BREAKFAST: 'Breakfast', LUNCH: 'Lunch', DINNER: 'Dinner' } as const;
 const button = 'min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-primary/5 disabled:opacity-45';
 const primary = 'inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-50';
 type Edit = { slot: PlanSlot; recipe: PlanRecipe; servingsText: string; dirty: boolean };
 
-export default function SimplePlanMeals({ plan, focusSlotId, job, waitingForJob, generationError, error, disabled, busy, onResume, onStop, onDraftChange, run }: {
+export default function SimplePlanMeals({ plan, focusSlotId, job, waitingForJob, generationError, error, disabled, busy, onResume, onStop, onDraftChange, run, archived = false }: {
   plan: MealPlan; focusSlotId?: string; job: GenerationProgress | null; generationError: string; error: string;
-  waitingForJob: boolean; disabled: boolean; busy: boolean; onResume: () => void; onStop: () => void;
+  waitingForJob: boolean; disabled: boolean; busy: boolean; archived?: boolean; onResume: () => void; onStop: () => void;
   onDraftChange: (id: string, dirty: boolean) => void; run: (operation: () => Promise<MealPlan>) => Promise<MealPlan | undefined>;
 }) {
   const { t, locale } = useLanguage();
@@ -124,10 +124,7 @@ export default function SimplePlanMeals({ plan, focusSlotId, job, waitingForJob,
         </>}
       </article>
     } />
-    {planned > 0 && <div className="simple-plan-actions mt-5 flex justify-end">
-      {disabled ? <button className={`${primary} w-full sm:w-auto`} disabled>{t('See what to buy')}</button>
-        : <Link className={`${primary} w-full sm:w-auto`} to={`/ShoppingList?plan=${encodeURIComponent(plan.id)}`}>{t('See what to buy')} <span aria-hidden="true" className="ml-3">→</span></Link>}
-    </div>}
+    {planned > 0 && <PlanChecklistAction plan={plan} disabled={disabled} archived={archived} />}
     {detail?.recipe && <PlannerDialog open title={detail.recipe.name} recipeScreen onClose={() => setDetailId(null)}>
       <p className="mb-4 text-sm text-primary/70">{detail.recipe.timeToPrepare} · {t('{count} servings', { count: detail.servings })}</p>
       <h3 className="font-bold">{t('Ingredients')}</h3>

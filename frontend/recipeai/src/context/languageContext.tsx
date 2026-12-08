@@ -12,6 +12,20 @@ type Locale = "en" | "pl";
 const STORAGE_KEY = "dishGenie.locale";
 
 const polishTranslations: Record<string, string> = {
+  "Add product": "Dodaj produkt",
+  "Edit product": "Edytuj produkt",
+  "Remove product": "Usuń produkt",
+  "Amount (optional)": "Ilość (opcjonalnie)",
+  "e.g. g, ml, pcs": "np. g, ml, szt.",
+  "Create shopping list": "Utwórz listę zakupów",
+  "Creating shopping list…": "Tworzenie listy zakupów…",
+  "Create your shopping list after choosing your meals.": "Utwórz listę zakupów po ustaleniu posiłków w jadłospisie.",
+  "Could not create the list. Refresh the meal plan and try again.": "Nie udało się utworzyć listy. Odśwież jadłospis i spróbuj ponownie.",
+  "Archived shopping list": "Archiwalna lista zakupów",
+  "Active shopping list": "Aktywna lista zakupów",
+  "Active meal plan": "Aktywny jadłospis",
+  "Continue preparing meal plan": "Kontynuuj układanie jadłospisu",
+  "Local saving is unavailable. Keep this page open until changes are saved.": "Zapis lokalny jest niedostępny. Pozostaw stronę otwartą do zapisania zmian.",
   "Extra portions available for another meal: {count}": "Dodatkowe porcje na inny posiłek: {count}",
   "Purchased": "Kupiono",
   "No purchases recorded.": "Nie zapisano żadnych zakupów.",

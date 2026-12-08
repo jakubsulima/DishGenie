@@ -266,6 +266,12 @@ const fulfillAuthenticatedCommonEndpoint = async (
     return true;
   }
 
+  if (method === "GET" && endpoint === "v4/meal-plans/workspace") {
+    const referer = route.request().headers().referer ?? 'http://localhost/';
+    await fulfillJson(route, { activePlanId: new URL(referer).searchParams.get('plan'), preparingPlanId: null });
+    return true;
+  }
+
   if (endpoint === "me") {
     await fulfillJson(route, { ...mockUser, preferences });
     return true;

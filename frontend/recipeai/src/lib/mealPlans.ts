@@ -45,11 +45,12 @@ export interface PlanSlot {
   generationStartedAt: string | null;
 }
 export interface PlanShopping {
+  frozen?: boolean;
   basketOption?: string | null; quote?: import("./planPricing").PlanQuote | null;
   calculatedAt: string;
   checkedKeys: string[];
   items: { key: string; name: string; amount: number | null; unit: string;
-    usedFromFridge: number; slotIds: string[]; needsReview: boolean }[];
+    usedFromFridge: number; slotIds: string[]; needsReview: boolean; manual?: boolean }[];
 }
 export interface MealPlan {
   id: string;

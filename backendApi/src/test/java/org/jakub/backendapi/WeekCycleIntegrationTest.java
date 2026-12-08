@@ -39,6 +39,9 @@ class WeekCycleIntegrationTest {
     @Autowired MealPlanItemPriceService itemPrices; @Autowired MealPlanPricingService pricing;
     @Autowired ShoppingListItemRepository manual; @Autowired ObjectMapper json; @Autowired MockMvc mvc;
     @MockitoBean GeminiService gemini;
+    @Autowired ShoppingChecklistService checklists;
+    @Autowired MealPlanWorkspaceService workspace;
+    @Autowired MealPlanWorkspaceRepository workspaces;
     String email; User owner; AtomicInteger calls;
     @BeforeEach void setup() {
         email="cycle-"+UUID.randomUUID()+"@example.com";owner=new User();owner.setEmail(email);owner.setRole(Role.USER);owner=users.saveAndFlush(owner);
@@ -52,6 +55,71 @@ class WeekCycleIntegrationTest {
     View change(View p,BatchChange in) {var preview=cycle.preview(email,p.id(),in);return cycle.apply(email,p.id(),new WeekCycleService.Apply(p.version(),UUID.randomUUID(),preview.id()));}
     BatchChange share(View p,int from,int to) {return new BatchChange(p.version(),UUID.randomUUID(),"SHARE",p.plan().slots().get(from).id(),p.plan().slots().get(to).id(),2,null,true,false,null);}
     double stock(){return fridge.findByUser_Id(owner.getId()).stream().mapToDouble(i->i.getAmount()==null?0:i.getAmount()).sum();}
+
+    @Test void frozenChecklistSurvivesMealStockChangesAndCommandReplays() throws Exception {
+        var stockItem=rice(200d,QuantityAccuracy.EXACT);
+        var p=generate(cycle.createSimple(email,settings(1)).view(),0);
+        assertThat(p.plan().shopping()).isNull();
+        var create=new Generate(p.version(),UUID.randomUUID());
+        p=checklists.create(email,p.id(),create);
+        assertThat(p.plan().shopping().frozen()).isTrue();
+        var row=p.plan().shopping().items().get(0);
+        assertThat(row.amount()).isEqualTo(100d);
+        var check=new ShoppingChecklistService.Command(p.version(),UUID.randomUUID(),"CHECK",row.key(),null,null,null,true);
+        p=checklists.change(email,p.id(),check);
+        assertThat(checklists.change(email,p.id(),check).version()).isEqualTo(p.version());
+        var original=p.plan().shopping();
+        stockItem.setAmount(0d);fridge.saveAndFlush(stockItem);
+        p=cycle.editSimple(email,p.id(),new BatchChange(p.version(),UUID.randomUUID(),"RECIPE",p.plan().slots().get(0).id(),null,2,
+                recipe("Zmieniony przepis",900),false,false,null));
+        assertThat(p.plan().shopping()).isEqualTo(original);
+        assertThat(cycle.previewShopping(email,p.id())).isEqualTo(original);
+        checklists.create(email,p.id(),create);
+        assertThat(plans.get(email,p.id()).plan().shopping()).isEqualTo(original);
+
+        var edit=new ShoppingChecklistService.Command(p.version(),UUID.randomUUID(),"EDIT",row.key(),"Ryż poprawiony",150d,"g",null);
+        mvc.perform(post("/v4/meal-plans/"+p.id()+"/checklist/items").with(user(email).roles("USER")).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(edit)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.plan.shopping.items[0].amount").value(150));
+        p=plans.get(email,p.id());
+        assertThat(p.plan().shopping().items().get(0).amount()).isEqualTo(150d);
+        assertThat(p.plan().shopping().checkedKeys()).containsExactly(row.key());
+        assertThat(p.plan().slots().get(0).recipe().getIngredients().get(0).getAmount()).isEqualTo(900d);
+        assertThat(trips.list(email)).isEmpty();
+        assertThat(stock()).isZero();
+
+        mvc.perform(post("/v4/meal-plans/"+p.id()+"/checklist/items").with(user("other@example.com").roles("USER")).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(edit))).andExpect(status().is4xxClientError());
+        var removed=checklists.change(email,p.id(),new ShoppingChecklistService.Command(p.version(),UUID.randomUUID(),"REMOVE",row.key(),null,null,null,null));
+        assertThat(removed.plan().shopping().items()).isEmpty();
+        assertThat(removed.plan().shopping().checkedKeys()).isEmpty();
+    }
+
+    @Test void singleActivePlanSurvivesInterruptedReplacementAndCarriesOnlyOutstandingExtras() {
+        var first=generate(cycle.createSimple(email,settings(1)).view(),0);
+        first=checklists.create(email,first.id(),new Generate(first.version(),UUID.randomUUID()));
+        var soap=new ShoppingChecklistService.Command(first.version(),UUID.randomUUID(),"ADD",null,"Płyn do naczyń",null,null,null);
+        first=checklists.change(email,first.id(),soap);
+        checklists.change(email,first.id(),soap);
+        first=checklists.change(email,first.id(),new ShoppingChecklistService.Command(first.version(),UUID.randomUUID(),"ADD",null,"Kawa",1d,"szt.",null));
+        var coffee=first.plan().shopping().items().stream().filter(i->i.name().equals("Kawa")).findFirst().orElseThrow();
+        first=checklists.change(email,first.id(),new ShoppingChecklistService.Command(first.version(),UUID.randomUUID(),"CHECK",coffee.key(),null,null,null,true));
+        var originalId=first.id();
+        assertThat(workspace.current(email).activePlanId()).isEqualTo(originalId);
+        var replacement=cycle.createSimple(email,settings(2)).view();
+        assertThat(workspace.current(email).activePlanId()).isEqualTo(originalId);
+        assertThat(workspace.current(email).preparingPlanId()).isEqualTo(replacement.id());
+        assertThatThrownBy(()->cycle.createSimple(email,settings(1))).hasMessageContaining("Finish preparing");
+        replacement=generate(replacement,0);
+        assertThat(workspace.current(email).activePlanId()).isEqualTo(originalId);
+        replacement=generate(replacement,1);
+        assertThat(workspace.current(email).activePlanId()).isEqualTo(replacement.id());
+        assertThat(workspace.current(email).preparingPlanId()).isNull();
+        replacement=checklists.create(email,replacement.id(),new Generate(replacement.version(),UUID.randomUUID()));
+        assertThat(replacement.plan().shopping().items().stream().filter(ShoppingItem::manual).map(ShoppingItem::name)).containsExactly("Płyn do naczyń");
+        assertThat(plans.get(email,originalId).plan().shopping().items()).hasSize(3);
+        assertThat(plans.list(email)).hasSize(2);
+    }
     @Test void simpleStartQueuesOneJobAndReplaysTheSamePlan() throws Exception {
         var input = settings(1);
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -61,6 +129,29 @@ class WeekCycleIntegrationTest {
         }
         assertThat(plans.list(email)).singleElement().extracting(Summary::schemaVersion).isEqualTo(5);
         assertThat(jobs.latest(email, input.requestId()).status()).isEqualTo("QUEUED");
+    }
+
+    @Test void workerCompletionPromotesThePreparedPlanWithoutRequiringAPageRead() {
+        var started=cycle.createSimple(email,settings(1));
+        var job=jobs.start(email,started.view().id(),new Generate(started.view().version(),started.generationId()));
+        new MealPlanJobWorker(jobs,jobRepository,plans,generation).execute(jobs.claim(job.id()));
+        var stored=workspaces.findById(owner.getId()).orElseThrow();
+        assertThat(stored.getActivePlanId()).isEqualTo(started.view().id());
+        assertThat(stored.getPreparingPlanId()).isNull();
+    }
+
+    @Test void freezingAnExistingChecklistPreservesItsMarksAndBulkExtrasReplayOnce() {
+        var plan=generate(cycle.createSimple(email,settings(1)).view(),0);
+        var row=cycle.previewShopping(email,plan.id()).items().get(0);
+        plan=plans.checkShopping(email,plan.id(),new Check(plan.version(),row.key(),true));
+        plan=checklists.create(email,plan.id(),new Generate(plan.version(),UUID.randomUUID()));
+        assertThat(plan.plan().shopping().checkedKeys()).containsExactly(row.key());
+        var extras=new ShoppingChecklistService.Extras(plan.version(),UUID.randomUUID(),List.of(
+                new ShoppingChecklistService.Extra("Kawa",null,null),new ShoppingChecklistService.Extra("Chleb",2d,"szt.")));
+        plan=checklists.addExtras(email,plan.id(),extras);
+        assertThat(checklists.addExtras(email,plan.id(),extras).version()).isEqualTo(plan.version());
+        assertThat(plan.plan().shopping().items()).hasSize(3);
+        assertThat(plan.plan().shopping().items().stream().filter(ShoppingItem::manual).map(ShoppingItem::name)).containsExactly("Kawa","Chleb");
     }
 
     @Test void simpleChecklistPersistsAcrossReloadAndRecalculatesAfterEdit() throws Exception {

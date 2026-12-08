@@ -64,6 +64,7 @@ class DatabaseMigrationIT {
 
     @Test
     void allFlywayMigrationsMatchThePostgresEntityModel() {
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM information_schema.columns WHERE table_name='meal_plan_workspace' AND column_name IN ('user_id','active_plan_id','preparing_plan_id')",Integer.class)).isEqualTo(3);
         assertThat(jdbcTemplate.queryForObject("SELECT enabled_for_users FROM offer_feature_setting WHERE id=1", Boolean.class)).isFalse();
         Integer resetColumns = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM information_schema.columns " +

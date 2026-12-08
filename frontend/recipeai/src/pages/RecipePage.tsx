@@ -14,7 +14,12 @@ import { RecipePageSkeleton } from "../components/Skeleton";
 import {
   addShoppingItems,
   generateShoppingListFromRecipe,
+  fetchShoppingList,
+  syncShoppingList,
+  writeShoppingList,
 } from "../lib/shoppingList";
+import { getMealPlan } from '../lib/mealPlans';
+import { addChecklistExtras, getMealPlanWorkspace } from '../lib/shoppingChecklist';
 import ErrorAlert from "../components/ErrorAlert";
 import { captureEvent } from "../lib/posthog";
 import { applySeo } from "../lib/seo";
@@ -817,18 +822,24 @@ const RecipePage = ({ planner }: { planner?: PlannerRecipeView } = {}) => {
           })
         : await generateShoppingListFromRecipe(recipeIngredientsPayload);
 
-      addShoppingItems(
-        sourceIngredients.map((ingredient) => ({
+      const workspace = await getMealPlanWorkspace();
+      const activePlan = workspace.activePlanId ? await getMealPlan(workspace.activePlanId) : null;
+      const extras = sourceIngredients.map((ingredient) => ({
           name: ingredient.name,
-          amount: ingredient.amount,
-          unit: ingredient.unit,
-        })),
-      );
+          amount: ingredient.amount == null ? null : Number(ingredient.amount),
+          unit: ingredient.unit ?? null,
+        }));
+      if (activePlan?.plan.shopping?.frozen) {
+        await addChecklistExtras(activePlan, extras, `${user.id}:${recipeId ?? recipeData.name}:${selectedServings}`);
+      } else {
+        writeShoppingList(await fetchShoppingList());
+        await syncShoppingList(addShoppingItems(extras));
+      }
       captureEvent("shopping_list_generated", {
         addedItemCount: sourceIngredients.length,
       });
 
-      navigate("/ShoppingList?manual=1");
+      navigate(activePlan?.plan.shopping?.frozen ? `/ShoppingList?plan=${encodeURIComponent(activePlan.id)}` : "/ShoppingList?manual=1");
     } catch (error: unknown) {
       setError(
         getErrorMessage(

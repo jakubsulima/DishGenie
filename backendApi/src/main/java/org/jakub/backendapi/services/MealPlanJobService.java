@@ -20,7 +20,9 @@ public class MealPlanJobService {
     private final MealPlanService plans;
     private final ObjectMapper json;
     private final MealPlanCandidateService candidates;
-    public MealPlanJobService(MealPlanGenerationRepository jobs, MealPlanRepository repository, MealPlanService plans, ObjectMapper json, MealPlanCandidateService candidates) {
+    private final MealPlanWorkspaceService workspace;
+    public MealPlanJobService(MealPlanGenerationRepository jobs, MealPlanRepository repository, MealPlanService plans, ObjectMapper json, MealPlanCandidateService candidates, MealPlanWorkspaceService workspace) {
+        this.workspace=workspace;
         this.candidates = candidates;
         this.jobs = jobs; this.repository = repository; this.plans = plans; this.json = json;
     }
@@ -119,6 +121,7 @@ public class MealPlanJobService {
                 failure == null ? 0 : d.attempts(), null, failure, d.inputVersion(), d.replan())));
         if (!job.getStatus().equals("CANCELLED")) job.setStatus(failure != null ? "FAILED" : cursor == d.slots().size() ? "COMPLETED" : "QUEUED");
         job.setLeaseUntil(null); job.setLeaseToken(null);
+        if (job.getStatus().equals("COMPLETED")) workspace.complete(work.email(), work.planId());
     }
     private Data read(MealPlanGeneration job) { return json.readValue(job.getDocument(), Data.class); }
     private Progress view(MealPlanGeneration job) { Data d = read(job); return new Progress(job.getId(), job.getPlan().getId(), job.getStatus(), d.cursor(), d.slots().size(), d.error(), job.getCreatedAt()); }

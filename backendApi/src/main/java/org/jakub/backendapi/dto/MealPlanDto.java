@@ -70,9 +70,14 @@ public final class MealPlanDto {
                        boolean locked, boolean skipped, RecipeDto recipe,
                        UUID generationId, GenerationStatus generationStatus, Instant generationStartedAt) {}
     public record ShoppingItem(String key, String name, Double amount, String unit,
-                               double usedFromFridge, List<UUID> slotIds, boolean needsReview) {}
+                               double usedFromFridge, List<UUID> slotIds, boolean needsReview, boolean manual) {
+        public ShoppingItem(String key, String name, Double amount, String unit, double usedFromFridge, List<UUID> slotIds, boolean needsReview) {
+            this(key, name, amount, unit, usedFromFridge, slotIds, needsReview, false);
+        }
+    }
     public record Shopping(Instant calculatedAt, List<ShoppingItem> items, Set<String> checkedKeys,
-                           String basketOption, StoreOfferDto.Quote quote, UUID syncRequestId) {
+                           String basketOption, StoreOfferDto.Quote quote, UUID syncRequestId, boolean frozen) {
+        public Shopping(Instant calculatedAt, List<ShoppingItem> items, Set<String> checkedKeys, String basketOption, StoreOfferDto.Quote quote, UUID syncRequestId) { this(calculatedAt, items, checkedKeys, basketOption, quote, syncRequestId, false); }
         public Shopping(Instant calculatedAt, List<ShoppingItem> items, Set<String> checkedKeys, String basketOption, StoreOfferDto.Quote quote) { this(calculatedAt, items, checkedKeys, basketOption, quote, null); }
         public Shopping(Instant calculatedAt, List<ShoppingItem> items, Set<String> checkedKeys) { this(calculatedAt, items, checkedKeys, null, null, null); }
     }

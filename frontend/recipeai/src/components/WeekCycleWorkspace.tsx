@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useLanguage } from '../context/languageContext';
 import { useFridge } from '../context/fridgeContext';
 import { changePlanSlot, isSlotGenerating, type GenerationProgress, type MealPlan, type PlanSlot } from '../lib/mealPlans';
@@ -13,9 +13,10 @@ import PlannerDialog from './PlannerDialog';
 import MealPlanSlotCard from './MealPlanSlotCard';
 import PlannerWeek from './PlannerWeek';
 import MealChangeSummary from './MealChangeSummary';
+import PlanChecklistAction from './PlanChecklistAction';
 
 export default function WeekCycleWorkspace({plan,onSaved,onGenerate,onResume,onStop,job,generationError,busy,onNextWeek,onDraftChange,onBusyChange}:{plan:MealPlan;onSaved:(p:MealPlan)=>void;onGenerate:(id:string)=>void;onResume:()=>void;onStop:()=>void;job?:GenerationProgress|null;generationError?:string;busy:boolean;onNextWeek:()=>void;onDraftChange:(slotId:string,dirty:boolean)=>void;onBusyChange:(busy:boolean)=>void}) {
-  const {t,locale}=useLanguage();const {refreshFridgeItems}=useFridge();const navigate=useNavigate();
+  const {t,locale}=useLanguage();const {refreshFridgeItems}=useFridge();
   const location=useLocation();
   const [resources,setResources]=useState<CycleResources|null>(null);
   const [error,setError]=useState('');const [saving,setSaving]=useState(false);
@@ -92,7 +93,7 @@ export default function WeekCycleWorkspace({plan,onSaved,onGenerate,onResume,onS
             }}/>;
       }} />
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        {planned>0&&<button className={button} onClick={()=>navigate(`/ShoppingList?plan=${encodeURIComponent(plan.id)}`)}>{t('Go to shopping')}</button>}
+        {planned>0&&<PlanChecklistAction plan={plan} disabled={disabled} />}
         <button className={button} disabled={disabled} onClick={onNextWeek}>{t('Plan next week')}</button>
       </div>
     </div>

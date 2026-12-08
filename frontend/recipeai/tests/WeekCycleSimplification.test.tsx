@@ -50,7 +50,7 @@ function renderShopping(entry = '/ShoppingList?plan=plan') {
 
 test('legacy today link opens the week and meal actions stay in one menu', async () => {
   renderWeek('/MealPlanner?plan=plan&view=today');
-  await screen.findByRole('button', { name: 'Go to shopping' });
+  await screen.findByRole('button', { name: 'Create shopping list' });
   expect(screen.queryByRole('navigation', { name: 'Plan views' })).not.toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Shopping list' })).not.toBeInTheDocument();
   expect(cycle.shoppingPreview).not.toHaveBeenCalled();
@@ -67,7 +67,7 @@ test('legacy today link opens the week and meal actions stay in one menu', async
 test('stock warnings belong to Shopping and do not displace meals in Week', async () => {
   vi.mocked(cycle.cycleResources).mockResolvedValue({ inventoryFingerprint: 'stock', overlappingPlanIds: ['other-week'], readyPortions: [] });
   const week = renderWeek();
-  await screen.findByRole('button', { name: 'Go to shopping' });
+  await screen.findByRole('button', { name: 'Create shopping list' });
   expect(screen.queryByText('Another active week uses these stocks. Recalculate before shopping.')).not.toBeInTheDocument();
   week.unmount();
   renderShopping();
@@ -96,7 +96,7 @@ test('recipe screen scales ingredients to prepared portions and keeps the cookin
   const shared = structuredClone(plan);
   shared.plan.cycle!.batches[0].portions = 4;
   renderWeek('/MealPlanner?plan=plan', shared);
-  await screen.findByRole('button', { name: 'Go to shopping' });
+  await screen.findByRole('button', { name: 'Create shopping list' });
   const openRecipe = screen.getByRole('button', { name: 'Rice bowl' });
   openRecipe.focus();
   fireEvent.click(openRecipe);
@@ -116,7 +116,7 @@ test('swap shows the proposed recipe before applying and hides unchanged shoppin
   const afterRecipe = { ...recipe, name: 'Vegetable rice', description: 'A different dinner', instructions: ['Steam the vegetables.'] };
   vi.mocked(cycle.previewChange).mockResolvedValue({ id: 'preview', planVersion: 1, inventoryFingerprint: 'stock', expiresAt: '2026-11-09T10:00:00Z', after: { ...plan.plan, slots: [{ ...plan.plan.slots[0], recipe: afterRecipe }] }, shoppingBefore: shopping, shoppingAfter: shopping, unusedProducts: [], affectedSlots: ['slot'] });
   renderWeek();
-  await screen.findByRole('button', { name: 'Go to shopping' });
+  await screen.findByRole('button', { name: 'Create shopping list' });
   fireEvent.click(screen.getByRole('button', { name: 'Meal options' }));
   fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
   const dialog = await screen.findByRole('dialog', { name: 'Change and shopping impact' });
@@ -131,7 +131,7 @@ test('swap shows the proposed recipe before applying and hides unchanged shoppin
 test('changing servings closes meal options before showing the versioned preview', async () => {
   vi.mocked(cycle.previewChange).mockResolvedValue({ id: 'servings-preview', planVersion: 1, inventoryFingerprint: 'stock', expiresAt: '2026-11-09T10:00:00Z', after: { ...plan.plan, slots: [{ ...plan.plan.slots[0], servings: 3 }] }, shoppingBefore: shopping, shoppingAfter: shopping, unusedProducts: [], affectedSlots: ['slot'] });
   renderWeek();
-  await screen.findByRole('button', { name: 'Go to shopping' });
+  await screen.findByRole('button', { name: 'Create shopping list' });
   fireEvent.click(screen.getByRole('button', { name: 'Meal options' }));
   fireEvent.click(screen.getByRole('button', { name: 'Servings and planning' }));
   fireEvent.click(screen.getByRole('button', { name: 'Increase servings' }));
@@ -226,7 +226,7 @@ test('completed purchases keep actual quantities and appear only once', () => {
 test('cooked meals expose eating and portion management without obsolete planning controls', async () => {
   const current=structuredClone(plan);current.plan.cycle!.batches[0].status='COOKED';
   renderWeek('/MealPlanner?plan=plan',current);
-  await screen.findByRole('button',{name:'Go to shopping'});
+  await screen.findByRole('button',{name:'Create shopping list'});
   expect(screen.queryByRole('button',{name:'Swap'})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Meal options'}));
   expect(screen.getByRole('button',{name:'Mark portions eaten'})).toBeEnabled();
@@ -262,7 +262,7 @@ test('moving a meal offers only empty unlocked destinations', async () => {
   const current=structuredClone(plan),base=current.plan.slots[0];
   current.plan.slots.push({...base,id:'occupied'}, {...base,id:'locked',locked:true,recipe:null}, {...base,id:'empty',recipe:null});
   renderWeek('/MealPlanner?plan=plan',current);
-  await screen.findByRole('button',{name:'Go to shopping'});
+  await screen.findByRole('button',{name:'Create shopping list'});
   fireEvent.click(screen.getAllByRole('button',{name:'Meal options'})[0]);
   fireEvent.click(screen.getByRole('button',{name:'Servings and planning'}));
   fireEvent.click(screen.getByRole('button',{name:'Move meal'}));
@@ -400,7 +400,7 @@ test('cooked meals keep eating separate and route storage, release and undo thro
 test('discarded cooking shows its state and offers no eating action', async () => {
  const discarded=structuredClone(plan);discarded.plan.cycle!.batches[0].status='COOKED';discarded.plan.cycle!.batches[0].storage='DISCARDED';
  renderWeek('/MealPlanner?plan=plan',discarded);
- await screen.findByRole('button',{name:'Go to shopping'});
+ await screen.findByRole('button',{name:'Create shopping list'});
  expect(screen.getByText('Discarded · 2 servings')).toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:'Meal options'}));
  expect(screen.queryByRole('button',{name:'Mark portions eaten'})).not.toBeInTheDocument();
@@ -411,7 +411,7 @@ test('cooking confirmation cannot submit the same operation twice while pending'
  let finish:(saved:MealPlan)=>void=()=>{};
  vi.mocked(cycle.cookingPreview).mockResolvedValue({batchId:'batch',version:1,inventoryFingerprint:'stock',portions:2,changes:[],uncovered:{...shopping,items:[]},allocations:[{slotId:'slot',portions:2,status:'PLANNED'}]});
  vi.mocked(cycle.cookBatch).mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
- renderWeek();await screen.findByRole('button',{name:'Go to shopping'});
+ renderWeek();await screen.findByRole('button',{name:'Create shopping list'});
  fireEvent.click(screen.getByRole('button',{name:'Meal options'}));fireEvent.click(screen.getByRole('button',{name:'Mark as cooked'}));
  const dialog=await screen.findByRole('dialog',{name:'Confirm cooking'});
  const confirm=within(dialog).getByRole('button',{name:'Confirm cooking'});

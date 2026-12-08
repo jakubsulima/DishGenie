@@ -143,18 +143,6 @@ const normalizeShoppingListItems = (
     .filter((item): item is ShoppingListItem => item !== null);
 };
 
-export const getShoppingListFingerprint = (items: ShoppingListItem[]): string =>
-  JSON.stringify(
-    items.map((item) => ({
-      id: item.id,
-      name: item.name,
-      amount: toNumberOrNull(item.amount),
-      unit: item.unit ?? null,
-      checked: Boolean(item.checked),
-      createdAt: item.createdAt,
-    })),
-  );
-
 const toSyncPayloadItem = (item: ShoppingListItem) => ({
   id: item.id,
   name: item.name,
@@ -198,7 +186,7 @@ const normalizeShoppingListGenerationItems = (
     );
 };
 
-export const readShoppingList = (): ShoppingListItem[] => {
+const readShoppingList = (): ShoppingListItem[] => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {

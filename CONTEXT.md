@@ -12,6 +12,31 @@ _Avoid_: Product, fridge product
 The existing implementation term for a **Fridge Item**.
 _Avoid_: Using this as user-facing product language
 
+**Selected Promotion**:
+A store offer chosen as input to meal planning.
+_Avoid_: Treating selection as a commitment to purchase
+
+**Shopping Requirement**:
+An ingredient need derived from planned meals and available home stock.
+
+**Shopping List**:
+A checklist of ingredient needs established from agreed meals and home stock at creation, with independent manual extras.
+
+**Manual Shopping Extra**:
+A shopping item intentionally added independently of planned meals.
+
+**Meal Plan**:
+A user's set of meals planned for specific dates.
+
+**Active Meal Plan**:
+The single **Meal Plan** designated for a user's current planning and shopping.
+
+**Archived Meal Plan**:
+A previous **Meal Plan** retained in the user's history.
+
+**Shopping Trip**:
+A recorded shopping visit retained for historical purchase facts.
+
 ## Relationships
 
 - A **Fridge Item** belongs to exactly one user.
@@ -22,6 +47,20 @@ _Avoid_: Using this as user-facing product language
 - A **Fridge Item** amount cannot be negative.
 - Setting a **Fridge Item** amount to zero removes the item.
 - Editing a **Fridge Item** is a lightweight correction workflow that should work well for repeated mobile use.
+- A **Selected Promotion** does not create a **Shopping Requirement** by itself.
+- Before a **Shopping List** is established, removing the last planned meal needing an ingredient removes its **Shopping Requirement**; recorded purchases remain historical facts.
+- A **Manual Shopping Extra** remains independent of meal changes.
+- Outstanding **Manual Shopping Extras** carry over when the **Active Meal Plan** changes, without creating duplicate purchase intents; purchased extras remain historical facts.
+- A user has at most one **Active Meal Plan**.
+- Successfully replacing an **Active Meal Plan** preserves the previous plan as an **Archived Meal Plan**; an unsuccessful replacement leaves the current plan active.
+- A replacement **Meal Plan** becomes active only when all intended meals have recipes; a partially prepared replacement leaves the current **Active Meal Plan** in use.
+- Archiving a **Meal Plan** preserves its recorded purchases and cooked meals.
+- A meal-plan shopping list derives its **Shopping Requirements** from one **Meal Plan**, with independent **Manual Shopping Extras**.
+- Once a **Shopping List** is established, later meal, portion or home-stock changes do not automatically change its items, quantities or checklist marks.
+- A user explicitly establishes a **Shopping List** from the agreed **Meal Plan**; returning to that list preserves its contents and marks.
+- A shopping list is a checklist: checking and unchecking items does not start a **Shopping Trip** or change available home stock.
+- Checklist marks do not delay replacement of the **Active Meal Plan**.
+- Adding purchased items as **Fridge Items** remains an explicit choice independent of checklist marks.
 
 ## Example dialogue
 
@@ -43,12 +82,14 @@ _Avoid_: Using this as user-facing product language
 ## Flagged ambiguities
 
 - "product" was used to mean **Fridge Item**; resolved: use **Fridge Item** for the broader user-facing concept.
+- Selecting a promotion was ambiguous between planning input and purchase intent; resolved: a **Selected Promotion** is planning input. Independent purchase intent is a **Manual Shopping Extra**.
+- A simple shopping checklist was being conflated with a **Shopping Trip**; resolved: checklist marks have no shopping-session lifecycle. Existing **Shopping Trips** retain historical purchase facts.
 
 ## Weekly meal planning
 
-New plans use document schema 5. The three steps are Promotions, Meal plan and To buy. One start request saves the plan and starts generation. Users can choose offers or continue without promotions. The new planner edits individual meals, including portions, and supports skipping or restoring them. It uses a plan-specific checklist with quantities calculated from recipes and current fridge stock. Checklist marks are saved on the plan and reset when a requirement changes. Reading or checking the list does not open a shopping trip or change fridge stock.
+Users choose promotions when preparing meals and explicitly create a Shopping List once the Meal Plan is agreed. The established list retains its products, quantities and checklist marks when meals, portions or home stock later change. Users can correct the list manually. Reading or checking it does not start a shopping visit or change fridge stock.
 
-The planner home resumes a simplified plan if one exists and opens Promotions otherwise. The existing planner and shopping behavior described below applies to older saved plans and explicit visit links. Saved plans remain reachable through planner history.
+Each user has one Active Meal Plan and may prepare one replacement. A complete replacement becomes active; an incomplete one leaves the current plan in use. Previous plans and recorded purchases remain in history. Current shopping behavior and verification are documented in `docs/PLAN_UPROSZCZENIA_LISTY_ZAKUPOW.md`. The visit-based shopping descriptions below refer to retained legacy data and services, not the current checklist interface.
 
 - The planner shows meals only. Shopping lives exclusively at `/ShoppingList`, with a plan-specific Go to shopping action and a return link. Historical planner `view=shopping` links redirect there, preserving plan and visit IDs. Meal actions live in the card menu or recipe details; do not restore a separate Today or Shopping view in the planner or expose all advanced actions on the cards.
 - Day navigation and Today stay within the week without losing recipe drafts. Leaving the planner for shopping uses the existing unsaved-change guard. Stock-review warnings belong to Shopping.
