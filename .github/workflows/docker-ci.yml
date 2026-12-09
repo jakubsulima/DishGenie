@@ -340,6 +340,17 @@ jobs:
         working-directory: frontend/recipeai
         run: npm run test:e2e
 
+      - name: Upload browser failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: playwright-failure-diagnostics
+          path: |
+            frontend/recipeai/playwright-report/
+            frontend/recipeai/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
   frontend-audit:
     name: Frontend Audit Report
     runs-on: ubuntu-latest

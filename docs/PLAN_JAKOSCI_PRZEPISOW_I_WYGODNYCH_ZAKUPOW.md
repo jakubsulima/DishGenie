@@ -234,3 +234,13 @@ Zmiany połączono z aktualnym `origin/develop` opartym na `e45b558`, zachowują
 Pierwsza weryfikacja lokalna nie obejmowała backendowego `unusedJava` ani pełnego zestawu Playwright z atrapami API. CI uruchomione zdarzeniem `pull_request` na commicie `610c249` wykryło nieużywany import oraz pięć błędów scenariuszy przeglądarkowych. PR scalono o 11:01:00 UTC, przed zakończeniem tego przebiegu o 11:01:28 UTC. Przyczyny ustawień pozwalających na taki merge nie ustalono, ponieważ integracja nie udostępnia odczytu ochrony gałęzi.
 
 Usunięto import `HttpStatus`, dodano do atrap odpowiedź podglądu zapasów i uwzględniono opcjonalny przegląd w scenariuszu promocji. Test sprawdza, że podgląd nie tworzy listy, a pominięcie przeglądu tworzy ją dokładnie raz. Po poprawce `unusedJava` przechodzi, pełny `npm run test:e2e` daje 50 zaliczonych testów i 23 warunkowo pominięte, a lint zmienionych scenariuszy nie zgłasza błędów. Workflow uruchamia się także po pushu na `develop`; publikacja nadal wymaga pushu do domyślnej gałęzi.
+
+## Niestabilne potwierdzenie nawigacji po PR #108
+
+Przebieg PR `48293611848` zakończył się sukcesem, a przebieg po merge `48295055329` wykrył inny błąd: scenariusz `compact planner, drafts and keyboard at 1440px` czekał na przycisk edycji. Frontend i workflow były identyczne w obu wersjach. Wszystkie pięć wcześniej poprawionych scenariuszy przeszło również po merge.
+
+Scenariusz rejestrował asynchroniczne `dialog.dismiss()`, ale nie czekał na zakończenie odpowiedzi na natywne potwierdzenie. Sprawdzenie adresu nie synchronizowało operacji, bo adres jadłospisu pozostawał taki sam przez cały czas blokady nawigacji. Kolejny klik menu mógł rozpocząć się przed zamknięciem potwierdzenia i nie otworzyć menu.
+
+W zwykłych warunkach 20 powtórzeń wadliwego scenariusza przeszło. Przy sześciokrotnym spowolnieniu CPU i opóźnieniu odpowiedzi na potwierdzenie o 250 ms błąd wystąpił w 2 z 5 prób, w tym samym miejscu co w CI. Po dodaniu wspólnego oczekiwania na klik oraz zakończenie `dismiss()` lub `accept()` wszystkie 20 prób w tych samych warunkach przeszło. Tymczasowy scenariusz i logi diagnostyczne usunięto. CI zachowuje teraz ślad pierwszej porażki, zrzuty i raport Playwright przez siedem dni; wcześniej ślad był ustawiony tylko dla ponowienia, a ponowienia nie były skonfigurowane.
+
+Na wersji opartej na aktualnym `main` (`7db742b`) pełny zestaw Playwright po poprawce daje 50 zaliczonych testów i 23 warunkowo pominięte. Kontrola typów, lint zmienionych plików oraz parsowanie YAML workflow przechodzą.

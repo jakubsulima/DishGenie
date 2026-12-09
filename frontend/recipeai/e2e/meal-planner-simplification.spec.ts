@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mockShoppingListApi } from "./apiMocks";
 import type { MealPlan } from "../src/lib/mealPlans";
 
@@ -6,6 +6,20 @@ const localDateInput = (days = 0) => {
   const date = new Date(); date.setDate(date.getDate() + days);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
+
+async function respondToNavigationConfirmation(page: Page, action: () => Promise<void>, accept = false) {
+  // The URL stays unchanged while navigation is blocked, so it cannot signal
+  // that the native confirmation has finished handling the previous click.
+  await Promise.all([
+    page.waitForEvent("dialog").then(async confirmation => {
+      expect(confirmation.type()).toBe("confirm");
+      expect(confirmation.message()).toBe("Discard unfinished changes?");
+      if (accept) await confirmation.accept();
+      else await confirmation.dismiss();
+    }),
+    action(),
+  ]);
+}
 
 for (const width of [320, 390, 1440]) {
   test(`compact planner, drafts and keyboard at ${width}px`, async ({ page }) => {
@@ -81,22 +95,19 @@ for (const width of [320, 390, 1440]) {
     await dialog.getByRole("button", { name: "Close", exact: true }).press("Shift+Tab");
     expect(await page.evaluate(() => document.querySelector("dialog[open]")?.contains(document.activeElement))).toBe(true);
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
-    page.once("dialog", dialog => dialog.dismiss());
-    await page.getByRole("link", { name: /Open shopping list/ }).click();
+    await respondToNavigationConfirmation(page, () => page.getByRole("link", { name: /Open shopping list/ }).click());
     await expect(page).toHaveURL(/\/MealPlanner/);
     await options.click(); await page.getByRole("button", { name: "Edit recipe", exact: true }).click();
     await expect(dialog.getByLabel("Recipe name")).toHaveValue("Unfinished recipe draft");
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
-    page.once("dialog", dialog => dialog.dismiss());
     await page.getByRole("button", { name: "Plan options" }).click();
-    await page.getByRole("button", { name: "New plan", exact: true }).click();
+    await respondToNavigationConfirmation(page, () => page.getByRole("button", { name: "New plan", exact: true }).click());
     await expect(first.getByRole("button", { name, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Complete the week" }).click();
     await expect(page.getByRole("alert")).toContainText("Generation limit reached");
     await expect(first.getByRole("button", { name, exact: true })).toBeVisible();
-    page.once("dialog", dialog => dialog.accept());
-    await page.getByRole("link", { name: /Open shopping list/ }).click();
+    await respondToNavigationConfirmation(page, () => page.getByRole("link", { name: /Open shopping list/ }).click(), true);
     await expect(page).toHaveURL(/\/ShoppingList/);
     await expect(page.getByRole('checkbox', { name: 'Rice', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Start shopping|Finish shopping|Prices/ })).toHaveCount(0);
