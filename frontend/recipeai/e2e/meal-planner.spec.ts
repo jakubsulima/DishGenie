@@ -72,11 +72,15 @@ for (const mobile of [false, true]) {
       await route.fulfill({ json: saved });
     });
     await page.route('**/v4/meal-plans/workspace', route => route.fulfill({ json: { activePlanId: saved?.id ?? null, preparingPlanId: null } }));
+    const shoppingItems = [{ key: 'rice', name: 'Rice', amount: 200, unit: 'g', usedFromFridge: 400,
+      slotIds: ['slot-0', 'slot-1'], needsReview: false }];
+    await page.route('**/v4/meal-plans/*/checklist/preview', route => route.fulfill({ json: {
+      version: saved!.version, inventoryFingerprint: 'legacy-stock', items: shoppingItems,
+    } }));
     await page.route('**/v4/meal-plans/*/checklist*', route => {
       const body = route.request().postDataJSON();
       if (new URL(route.request().url()).pathname.endsWith('/checklist')) {
-        saved!.plan.shopping = { frozen: true, calculatedAt: new Date().toISOString(), checkedKeys: [], items: [
-          {key:'rice',name:'Rice',amount:200,unit:'g',usedFromFridge:400,slotIds:['slot-0','slot-1'],needsReview:false}] };
+        saved!.plan.shopping = { frozen: true, calculatedAt: new Date().toISOString(), checkedKeys: [], items: shoppingItems };
       } else saved!.plan.shopping!.checkedKeys = body.checked ? [body.key] : [];
       saved!.version++;return route.fulfill({ json: saved });
     });

@@ -21,6 +21,7 @@ for (const width of [320, 390, 1440]) test(`promotions, editable plan and one sh
   let saved: MealPlan | undefined;
   let startRequests = 0;
   let shoppingVisits = 0;
+  let checklistRequests = 0;
   const checks: { key: string; checked: boolean; version: number }[] = [];
   await page.route('**/v4/meal-plans/workspace', route => route.fulfill({ json: { activePlanId: saved?.id ?? null, preparingPlanId: null } }));
   const legacySummary = { id: 'old', schemaVersion: 4, startDate: '2025-01-01', dayCount: 1, status: 'DRAFT', plannedSlots: 0, totalSlots: 1, version: 1 };
@@ -77,7 +78,12 @@ for (const width of [320, 390, 1440]) test(`promotions, editable plan and one sh
     saved!.version++;
     return route.fulfill({ json: saved });
   });
+  await page.route('**/v4/meal-plans/plan/checklist/preview', route => route.fulfill({ json: {
+    version: saved!.version, inventoryFingerprint: 'offer-plan-stock',
+    items: shopping().items.filter(item => item.needsReview || item.amount === null || item.amount > 0),
+  } }));
   await page.route('**/v4/meal-plans/plan/checklist', route => {
+    checklistRequests++;
     saved!.plan.shopping = { ...shopping(), frozen: true };
     saved!.plan.shopping.items = saved!.plan.shopping.items.filter(item => item.amount !== 0);
     saved!.version++;
@@ -114,7 +120,12 @@ for (const width of [320, 390, 1440]) test(`promotions, editable plan and one sh
   await expect(page.getByRole('button', { name: 'Mark as cooked' })).toHaveCount(0);
   await page.screenshot({ path: `/tmp/simple-plan-meals-${width}.png`, fullPage: true });
   await page.getByRole('button', { name: 'Create shopping list', exact: true }).click();
+  const stockReview = page.getByRole('dialog', { name: 'Check uncertain home stock' });
+  await expect(stockReview).toBeVisible();
+  expect(checklistRequests).toBe(0);
+  await stockReview.getByRole('button', { name: 'Skip checking', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Shopping list', exact: true, level: 1 })).toBeVisible();
+  expect(checklistRequests).toBe(1);
   await expect(page.getByText('100 g', { exact: true })).toBeVisible();
   await expect(page.getByText('Check quantity', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start shopping' })).toHaveCount(0);
