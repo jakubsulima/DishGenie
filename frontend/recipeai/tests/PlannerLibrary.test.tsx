@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { LanguageProvider } from '../src/context/languageContext';
 import SimplePlanStart from '../src/components/SimplePlanStart';
 import SimplePlanMeals from '../src/components/SimplePlanMeals';
+import SavedRecipePicker from '../src/components/SavedRecipePicker';
 import { listPlannerRecipes, importPlannerRecipe, savePlannerRecipe } from '../src/lib/plannerRecipes';
 import { getShoppingPreferences, type MealPlan } from '../src/lib/mealPlans';
 import { scalePlanRecipe } from '../src/lib/simpleMealPlan';
@@ -30,13 +31,71 @@ const wrap = (element: React.ReactNode) => render(<LanguageProvider initialLocal
 test('selecting a saved recipe before planning assigns a dated meal without generating it', async () => {
   const create = vi.fn().mockResolvedValue(undefined);
   wrap(<SimplePlanStart scope="start-test" userId={7} busy={false} onCreate={create} onDraftChange={vi.fn()} />);
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Add saved recipe' })).toBeEnabled());
-  fireEvent.click(screen.getByRole('button', { name: 'Add saved recipe' }));
-  fireEvent.click(await screen.findByRole('button', { name: /Saved rice/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Use this recipe' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add saved recipes' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Add saved recipes' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Saved rice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add selected recipes (1)' }));
   fireEvent.click(screen.getByRole('button', { name: 'Plan without promotions' }));
   expect(create).toHaveBeenCalledWith(expect.objectContaining({ savedMeals: [expect.objectContaining({ recipeId: 12, servings: 2, mealType: 'LUNCH' })] }));
   expect(importPlannerRecipe).not.toHaveBeenCalled(); expect(savePlannerRecipe).not.toHaveBeenCalled();
+});
+
+test('multiple saved recipes fill distinct free meals and cannot exceed their capacity', async () => {
+  const beans = { ...recipe, id: 13, name: 'Saved beans' };
+  const soup = { ...recipe, id: 14, name: 'Saved soup' };
+  vi.mocked(getShoppingPreferences).mockResolvedValue({ ...fixture().plan.settings, cyclePreferences: false, mealTypes: ['LUNCH', 'DINNER'] });
+  vi.mocked(listPlannerRecipes).mockResolvedValue({ content: [recipe, beans, soup], last: true });
+  const create = vi.fn().mockResolvedValue(undefined);
+  wrap(<SimplePlanStart scope="bulk-test" userId={7} busy={false} onCreate={create} onDraftChange={vi.fn()} />);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add saved recipes' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Add saved recipes' }));
+  const rice = await screen.findByRole('checkbox', { name: 'Select Saved rice' });
+  const chooseBeans = screen.getByRole('checkbox', { name: 'Select Saved beans' });
+  const chooseSoup = screen.getByRole('checkbox', { name: 'Select Saved soup' });
+  expect(screen.getByRole('button', { name: 'Add selected recipes (0)' })).toBeDisabled();
+  fireEvent.click(rice);
+  fireEvent.click(chooseBeans);
+  expect(screen.getByText('Selected: 2 of 2')).toBeVisible();
+  expect(chooseSoup).toBeDisabled();
+  expect(rice).toBeEnabled();
+  fireEvent.click(chooseBeans);
+  expect(chooseSoup).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Add selected recipes (1)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add saved recipes' }));
+  expect(screen.getByText('Selected: 0 of 1')).toBeVisible();
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Saved soup' }));
+  expect(screen.getByRole('checkbox', { name: 'Select Saved beans' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Add selected recipes (1)' }));
+  expect(screen.getByRole('button', { name: 'Add saved recipes' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Plan without promotions' }));
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ savedMeals: [
+    expect.objectContaining({ recipeId: 12, mealType: 'LUNCH', servings: 2 }),
+    expect.objectContaining({ recipeId: 14, mealType: 'DINNER', servings: 2 }),
+  ] }));
+  expect(importPlannerRecipe).not.toHaveBeenCalled();
+});
+
+test('selection survives search, pagination and a full preview without choosing the previewed recipe', async () => {
+  const beans = { ...recipe, id: 13, name: 'Saved beans' };
+  vi.mocked(listPlannerRecipes).mockImplementation(async (search, page) => ({
+    content: search || page ? [beans] : [recipe], last: Boolean(search || page),
+  }));
+  const choose = vi.fn();
+  wrap(<SavedRecipePicker maxSelection={2} onChooseMany={choose} onClose={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Saved rice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Saved beans/ }));
+  const preview = screen.getByRole('dialog', { name: 'Saved beans' });
+  expect(within(preview).getByText('400 g')).toBeVisible();
+  expect(within(preview).getByText(recipe.instructions[0])).toBeVisible();
+  expect(choose).not.toHaveBeenCalled();
+  fireEvent.click(within(preview).getByRole('button', { name: /Back to saved recipes/ }));
+  expect(screen.getByText('Selected: 1 of 2')).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Search my recipes'), { target: { value: 'beans' } });
+  await waitFor(() => expect(listPlannerRecipes).toHaveBeenLastCalledWith('beans', 0, expect.any(AbortSignal)));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Saved beans' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add selected recipes (2)' }));
+  expect(choose).toHaveBeenCalledExactlyOnceWith([recipe, beans]);
 });
 
 test('recipe details can save the meal under a new library name', async () => {

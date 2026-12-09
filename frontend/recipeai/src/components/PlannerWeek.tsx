@@ -17,9 +17,10 @@ export default function PlannerWeek({ planId, slots, visible, renderSlot, focusS
   const today = localDateInput();
   const [selected, setSelected] = useState(() => focusDate ?? (dates.includes(today) ? today : dates[0]));
   const currentDate = dates.includes(selected) ? selected : dates[0];
-  const sections = useRef(new Map<string, HTMLElement>());
   const lastPosition = useRef<number | null>(null);
   const focusedLink = useRef<string | null>(null);
+  const navigation = useRef<HTMLElement>(null);
+  const dayContent = useRef<HTMLDivElement>(null);
   const pendingDay = useRef<string | null>(null);
   const dateLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(locale, {
     weekday: "long", day: "numeric", month: "long",
@@ -48,30 +49,27 @@ export default function PlannerWeek({ planId, slots, visible, renderSlot, focusS
 
   useLayoutEffect(() => {
     if (!visible || pendingDay.current !== currentDate) return;
-    const section = sections.current.get(currentDate);
-    section?.scrollIntoView({ block: "start", behavior: "instant" });
-    section?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
     pendingDay.current = null;
+    const content = dayContent.current?.getBoundingClientRect();
+    const menu = navigation.current?.getBoundingClientRect();
+    // Keep the selector still. Only return to the meal heading when the
+    // previous day's reading position would hide the start of the new day.
+    if (content && menu && content.top < menu.bottom) {
+      window.scrollTo({ top: window.scrollY + content.top - menu.bottom, behavior: "instant" });
+    }
     lastPosition.current = window.scrollY;
-  });
+  }, [currentDate, visible]);
 
   const goToDay = (date: string) => {
+    if (date === currentDate) return;
     pendingDay.current = date;
     setSelected(date);
-    // Clicking the already selected day should focus it too.
-    if (date === currentDate) {
-      const section = sections.current.get(date);
-      section?.scrollIntoView({ block: "start", behavior: "instant" });
-      section?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
-      pendingDay.current = null;
-      lastPosition.current = window.scrollY;
-    }
   };
 
   const showNavigation = !compact || dates.length > 1;
   const selectedStyle = compact ? "bg-accent text-primary" : "bg-primary text-white";
   return <div className={`planner-week min-w-0 ${compact ? 'planner-week-compact' : ''}`}>
-    {showNavigation && <nav aria-label={t("Days of the plan")} className="planner-day-navigation">
+    {showNavigation && <nav ref={navigation} aria-label={t("Days of the plan")} className="planner-day-navigation">
       {!compact && <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-medium text-primary/60">{t("Choose a day")}</p>
         {dates.includes(today) && <button type="button" onClick={() => goToDay(today)} className="min-h-11 px-2 text-sm font-semibold hover:underline">{t("Today")}</button>}
@@ -90,8 +88,7 @@ export default function PlannerWeek({ planId, slots, visible, renderSlot, focusS
         })}
       </div>
     </nav>}
-    <div className={showNavigation ? "pt-5" : ""}>{dates.map(date => <section key={date} id={`planner-day-${planId}-${date}`} hidden={date !== currentDate}
-      ref={node => { if (node) sections.current.set(date, node); else sections.current.delete(date); }}
+    <div ref={dayContent} className={showNavigation ? "planner-day-content pt-5" : ""}>{dates.map(date => <section key={date} id={`planner-day-${planId}-${date}`} hidden={date !== currentDate}
       aria-labelledby={`planner-day-heading-${planId}-${date}`} className="planner-day-section">
       <h2 id={`planner-day-heading-${planId}-${date}`} tabIndex={-1} className="flex items-center gap-2 text-lg font-bold first-letter:uppercase focus:outline-none">
         <span className="first-letter:uppercase">{dateLabel(date)}</span>

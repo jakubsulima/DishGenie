@@ -24,9 +24,11 @@ test("day navigation crosses month boundaries and preserves unfinished meal cont
   } /></LanguageProvider>);
   fireEvent.change(screen.getByLabelText("Note slot-0"), { target: { value: "Unfinished changes" } });
   const navigation = screen.getByRole("navigation", { name: "Days of the plan" });
-  fireEvent.click(within(navigation).getByRole("button", { name: "Tuesday, December 1" }));
-  expect(scroll).toHaveBeenCalledWith({ block: "start", behavior: "instant" });
-  expect(screen.getByRole("heading", { name: "Tuesday, December 1" })).toHaveFocus();
+  const nextDay = within(navigation).getByRole("button", { name: "Tuesday, December 1" });
+  nextDay.focus();
+  fireEvent.click(nextDay);
+  expect(scroll).not.toHaveBeenCalled();
+  expect(nextDay).toHaveFocus();
   expect(screen.getByLabelText("Note slot-0")).toHaveValue("Unfinished changes");
   expect(screen.getByLabelText("Note slot-0")).not.toBeVisible();
   expect(screen.getByLabelText("Note slot-1")).toBeVisible();
@@ -34,11 +36,14 @@ test("day navigation crosses month boundaries and preserves unfinished meal cont
   expect(within(navigation).queryByRole("button", { name: "Today" })).not.toBeInTheDocument();
 });
 
-test("Today jumps to today's section and is available only when included in the plan", () => {
-  vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+test("Today keeps the selected day and keyboard focus steady", () => {
+  const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
   render(<LanguageProvider initialLocale="en"><PlannerWeek planId="current" slots={[{ ...slots[0], date: localDateInput() }]} visible renderSlot={() => null} /></LanguageProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "Today" }));
-  expect(screen.getByRole("heading", { level: 2 })).toHaveFocus();
+  const today = screen.getByRole("button", { name: "Today" });
+  today.focus();
+  fireEvent.click(today);
+  expect(today).toHaveFocus();
+  expect(scroll).not.toHaveBeenCalled();
 });
 
 test("returning from Shopping restores the week reading position", () => {
