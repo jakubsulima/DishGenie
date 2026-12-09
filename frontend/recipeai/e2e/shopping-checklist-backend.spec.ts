@@ -127,11 +127,11 @@ test('library recipes round trip through planning, portions and an optional stoc
   await page.locator('summary').filter({ hasText: 'Ustawienia planu' }).click();
   await page.getByLabel('Liczba dni', { exact: true }).fill('1');
   await page.getByRole('checkbox', { name: 'Kolacja', exact: true }).uncheck();
-  await page.getByRole('button', { name: 'Dodaj zapisany przepis' }).click();
-  const picker = page.getByRole('dialog', { name: 'Wybierz zapisany przepis' });
+  await page.getByRole('button', { name: 'Dodaj zapisane przepisy' }).click();
+  const picker = page.getByRole('dialog', { name: 'Wybierz zapisane przepisy' });
   await picker.getByLabel('Szukaj w moich przepisach').fill('Mój zapisany ryż');
-  await picker.getByRole('button', { name: /Mój zapisany ryż/ }).click();
-  await picker.getByRole('button', { name: 'Użyj tego przepisu' }).click();
+  await picker.getByRole('checkbox', { name: 'Zaznacz Mój zapisany ryż' }).check();
+  await picker.getByRole('button', { name: 'Dodaj zaznaczone przepisy (1)' }).click();
   await expect(picker).not.toBeVisible();
   await page.screenshot({ path: '/tmp/planner-library-start-390.png', fullPage: true });
   await page.getByRole('button', { name: 'Ułóż bez promocji', exact: true }).click();

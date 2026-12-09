@@ -66,6 +66,8 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
   });
   const invalidSaved = savedMeals.some((row, index) => !dates.includes(row.date) || !meals.includes(row.mealType)
     || savedMeals.some((other, otherIndex) => otherIndex !== index && other.date === row.date && other.mealType === row.mealType));
+  const availableMeals = dates.flatMap(date => meals.map(mealType => ({ date, mealType })))
+    .filter(target => !savedMeals.some(row => row.date === target.date && row.mealType === target.mealType));
   const [preferencesReady, setPreferencesReady] = useState(false);
   const [result, setResult] = useState<OfferResult | null>(null);
   const [checkingOffers, setCheckingOffers] = useState(false);
@@ -213,11 +215,13 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
           </div><button type="button" className="min-h-11 text-sm underline" onClick={() => { setSavedMeals(current => current.filter(item => item.key !== row.key)); onDraftChange(true); }}>{t('Remove')} · {row.name}</button>
         </div>)}
         {invalidSaved && <p role="alert" className="text-sm text-red-700">{t('Choose a different valid meal for each saved recipe.')}</p>}
-        <button type="button" className="min-h-11 text-sm font-semibold underline" disabled={!meals.length || savedMeals.length >= dates.length * meals.length} onClick={() => setPicker(true)}>{t('Add saved recipe')}</button>
+        <button type="button" className="min-h-11 text-sm font-semibold underline" disabled={invalidSaved || !availableMeals.length} onClick={() => setPicker(true)}>{t('Add saved recipes')}</button>
       </section>
-      {picker && <SavedRecipePicker onClose={() => setPicker(false)} onChoose={recipe => {
-        const available = dates.flatMap(date => meals.map(mealType => ({ date, mealType }))).find(target => !savedMeals.some(row => row.date === target.date && row.mealType === target.mealType));
-        if (available) { setSavedMeals(current => [...current, { ...available, key: crypto.randomUUID(), name: recipe.name, recipeId: recipe.id, servings }]); onDraftChange(true); }
+      {picker && <SavedRecipePicker onClose={() => setPicker(false)} maxSelection={availableMeals.length} onChooseMany={recipes => {
+        const additions = recipes.slice(0, availableMeals.length).map((recipe, index) => ({
+          ...availableMeals[index], key: crypto.randomUUID(), name: recipe.name, recipeId: recipe.id, servings,
+        }));
+        if (additions.length) { setSavedMeals(current => [...current, ...additions]); onDraftChange(true); }
         setPicker(false);
       }} />}
       <section className="rounded-2xl border border-primary/10 bg-accent/12 px-4 py-5 sm:rounded-3xl sm:p-7" aria-labelledby="simple-offers-title">
