@@ -4,7 +4,11 @@ import {
   changePlanSlot, isSlotGenerating, type GenerationProgress, type MealPlan, type PlanRecipe, type PlanSlot,
 } from '../lib/mealPlans';
 import { scalePlanRecipe, swapSimpleMeal, updateSimpleMeal } from '../lib/simpleMealPlan';
-import { shoppingQuantity } from '../lib/shoppingQuantity';
+import { recipeQuantity } from '../lib/recipe';
+import { importPlannerRecipe } from '../lib/plannerRecipes';
+import SavedRecipePicker from './SavedRecipePicker';
+import SaveMealRecipe from './SaveMealRecipe';
+import RecipeWarnings from './RecipeWarnings';
 import MealPlanningStatus from './MealPlanningStatus';
 import PlannerDialog from './PlannerDialog';
 import PlannerWeek from './PlannerWeek';
@@ -24,6 +28,7 @@ export default function SimplePlanMeals({ plan, focusSlotId, job, waitingForJob,
 }) {
   const { t, locale } = useLanguage();
   const formId = useId();
+  const [librarySlot, setLibrarySlot] = useState<PlanSlot | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [edit, setEdit] = useState<Edit | null>(null);
   const [validationError, setValidationError] = useState('');
@@ -112,6 +117,7 @@ export default function SimplePlanMeals({ plan, focusSlotId, job, waitingForJob,
             <p className="text-sm text-primary/70">{slot.recipe.timeToPrepare} · {t('{count} servings', { count: slot.servings })}</p>
           </> : <p className="my-1 text-sm text-primary/70">{t('No meal planned')}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-x-1 border-t border-primary/10 pt-2">
+            <button type="button" className={button} disabled={disabled || archived} onClick={() => setLibrarySlot(slot)}>{t('From my recipes')}</button>
             {slot.recipe && <button type="button" className={`${button} bg-secondary`} disabled={disabled}
               onClick={() => void changeMeal(slot, () => swapSimpleMeal(plan, slot))}>{t('Swap')}</button>}
             <button type="button" className={button} disabled={disabled} onClick={() => beginEdit(slot)}>
@@ -124,15 +130,23 @@ export default function SimplePlanMeals({ plan, focusSlotId, job, waitingForJob,
         </>}
       </article>
     } />
+    {librarySlot && <SavedRecipePicker onClose={() => setLibrarySlot(null)} onChoose={recipe => {
+      const target = librarySlot;
+      if (target.recipe && !target.skipped && !window.confirm(t('Replace this meal with the saved recipe?'))) return;
+      setLibrarySlot(null); void changeMeal(target, () => importPlannerRecipe(plan, target.id, recipe.id, target.servings, Boolean(target.recipe && !target.skipped)));
+    }} />}
     {planned > 0 && <PlanChecklistAction plan={plan} disabled={disabled} archived={archived} />}
     {detail?.recipe && <PlannerDialog open title={detail.recipe.name} recipeScreen onClose={() => setDetailId(null)}>
       <p className="mb-4 text-sm text-primary/70">{detail.recipe.timeToPrepare} · {t('{count} servings', { count: detail.servings })}</p>
+      <RecipeWarnings recipe={detail.recipe} />
+      {detail.servings !== detail.recipe.servings && <p className="mb-3 text-sm text-primary/70">{t('Ingredient amounts follow the selected servings. Cooking time and temperature stay unchanged; cook in batches if needed.')}</p>}
       <h3 className="font-bold">{t('Ingredients')}</h3>
       <ul className="mb-5 divide-y divide-primary/10">
         {scalePlanRecipe(detail.recipe, detail.servings).ingredients.map((item, index) => <li key={index} className="flex justify-between gap-4 py-2.5">
-          <span>{item.name}</span><span className="shrink-0">{shoppingQuantity(item.amount, item.unit, locale)}</span>
+          <span>{item.name}</span><span className="shrink-0">{recipeQuantity(item.amount, item.unit, locale)}</span>
         </li>)}
       </ul>
+      <SaveMealRecipe key={`${detail.id}:${plan.version}`} plan={plan} slot={detail} />
       <h3 className="font-bold">{t('Instructions')}</h3>
       <ol className="mb-5 list-decimal space-y-3 pl-5 pt-2">{detail.recipe.instructions.map((line, index) => <li key={index}>{line}</li>)}</ol>
     </PlannerDialog>}

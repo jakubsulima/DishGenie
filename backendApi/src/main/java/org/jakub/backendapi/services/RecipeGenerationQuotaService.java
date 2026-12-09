@@ -36,6 +36,17 @@ public class RecipeGenerationQuotaService {
         reservation.setStatus("COMPLETED");
     }
     @Transactional
+    public void consumeProviderAttempt(String email, UUID operation) {
+        var owner = repository.findByEmailForUpdate(email).orElseThrow();
+        var reservation = reservations.findById(operation).orElseThrow();
+        if (!reservation.getUserId().equals(owner.getId()) || !reservation.getStatus().equals("RESERVED"))
+            throw new AppException("Operation unavailable.", HttpStatus.CONFLICT);
+        if (reservation.getProviderAttempts() >= 2)
+            throw new AppException("The two AI attempts for this meal have been used. Retry explicitly to start a new operation.", HttpStatus.BAD_GATEWAY);
+        reservation.setProviderAttempts(reservation.getProviderAttempts() + 1);
+        reservations.saveAndFlush(reservation);
+    }
+    @Transactional
     public void release(String email, UUID operation) {
         var owner = repository.findByEmailForUpdate(email).orElseThrow();
         reservations.findById(operation).filter(r -> r.getUserId().equals(owner.getId()) && r.getStatus().equals("RESERVED")).ifPresent(r -> {

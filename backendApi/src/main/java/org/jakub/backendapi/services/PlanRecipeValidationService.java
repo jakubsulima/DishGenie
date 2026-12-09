@@ -24,8 +24,10 @@ public class PlanRecipeValidationService {
         String time = recipe.getTimeToPrepare();
         if (time == null || !time.matches("(?i)\\s*\\d{1,3}\\s*(min|minut|minuty|minuta|minutes?|mins?)[.]?\\s*"))
             throw new AppException("Use preparation time in minutes.", HttpStatus.BAD_REQUEST);
+        RecipeConsistency.requireConsistent(json.valueToTree(recipe), locale, HttpStatus.BAD_REQUEST);
         rules.validate(json.valueToTree(recipe), 1, preferences.getPreferences(email), List.of(), minutes,
                 ShoppingPolicy.MINIMIZE, recipe.getServings(), locale);
+        RecipeConsistency.annotate(recipe, json);
     }
     public boolean allowedIngredient(String email, String name, String locale) {
         var recipe = new RecipeDto(null, "Ingredient check", List.of(new RecipeIngredientDto(name, 1, "g")), List.of("Check"), "", "5 min", 1);

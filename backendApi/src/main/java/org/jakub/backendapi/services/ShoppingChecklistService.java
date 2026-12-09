@@ -20,16 +20,38 @@ public class ShoppingChecklistService {
             @DecimalMin("0.001") Double amount, @Size(max=50) String unit, Boolean checked) {}
     public record Extra(@NotBlank @Size(max=100) String name, @DecimalMin("0.001") Double amount, @Size(max=50) String unit) {}
     public record Extras(@Min(0) long version, @NotNull UUID requestId, @NotNull @Size(max=100) List<@NotNull @jakarta.validation.Valid Extra> items) {}
+    public record StockChoice(@NotBlank @Size(max=64) String key, @NotNull @Pattern(regexp="HOME|BUY") String decision,
+            @DecimalMin("0.001") Double amount, @Size(max=50) String unit) {}
+    public record CreateChecklist(@Min(0) long version, @NotNull UUID requestId,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+            @Size(max=200) List<@NotNull @jakarta.validation.Valid StockChoice> stockChoices,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            @Size(max=128) String inventoryFingerprint) {
+        public CreateChecklist { stockChoices=stockChoices==null?List.of():List.copyOf(stockChoices); }
+    }
+    public record Preview(long version, String inventoryFingerprint, List<ShoppingItem> items) {}
+    private final ShoppingChecklistDetails details;
+    private final UnitConversionService units;
     private final WeekCycleSupport s;
     private final MealPlanWorkspaceService workspace;
     private final ShoppingListItemRepository manual;
 
-    public ShoppingChecklistService(WeekCycleSupport s, MealPlanWorkspaceService workspace, ShoppingListItemRepository manual) {
-        this.s=s; this.workspace=workspace; this.manual=manual;
+    public ShoppingChecklistService(WeekCycleSupport s, MealPlanWorkspaceService workspace, ShoppingListItemRepository manual,ShoppingChecklistDetails details,UnitConversionService units) {
+        this.details=details; this.units=units; this.s=s; this.workspace=workspace; this.manual=manual;
     }
 
     @Transactional
+    public Preview preview(String email,UUID id) {
+        var owner=s.owner(email); var plan=s.owned(email,id); var d=s.read(plan);
+        return new Preview(plan.getVersion(),s.fingerprint(owner.getId()),s.shopping(plan,d).items().stream()
+                .filter(item->item.needsReview()||item.amount()==null||item.amount()>0).toList());
+    }
+    @Transactional
     public View create(String email, UUID id, Generate input) {
+        return create(email,id,new CreateChecklist(input.version(),input.requestId(),List.of(),null));
+    }
+    @Transactional
+    public View create(String email, UUID id, CreateChecklist input) {
         var owner=s.owner(email);
         return s.once(owner,input.requestId(),"checklist-create:"+id,input,View.class,()->{
             var plan=s.owned(email,id); var d=s.read(plan);
@@ -38,9 +60,26 @@ public class ShoppingChecklistService {
             var current=workspace.current(email);
             if(!id.equals(current.activePlanId())) throw conflict("Create the shopping list from your active meal plan.");
             if(d.slots().stream().anyMatch(slot->!slot.skipped()&&slot.recipe()==null)) throw conflict("Finish planning your meals before creating the list.");
-            var calculated=d.shopping()!=null ? d.shopping() : s.aggregation.aggregate(d,
-                    s.cycle(d).inventoryReview()?List.of():s.fridge.findByUser_Id(owner.getId()),d.settings().locale());
+            if (!input.stockChoices().isEmpty() && (input.inventoryFingerprint()==null || !input.inventoryFingerprint().equals(s.fingerprint(owner.getId()))))
+                throw conflict("Home stock changed. Review the current quantities before creating the list.");
+            var calculated=s.shopping(plan,d);
             var rows=new ArrayList<>(calculated.items().stream().filter(item->item.needsReview()||item.amount()==null||item.amount()>0).toList());
+            Set<String> reviewed=new HashSet<>();
+            for(var choice:input.stockChoices()) {
+                var target=rows.stream().filter(item->item.key().equals(choice.key())).findFirst().orElseThrow(()->conflict("Shopping requirements changed. Review the list again."));
+                if(!target.needsReview()||!reviewed.add(choice.key())) throw conflict("Review only uncertain quantities once.");
+                if(choice.decision().equals("HOME")) rows.remove(target);
+                else {
+                    var selectedUnit=units.normalize(choice.unit()).orElseThrow(()->error("Choose a known unit for the quantity to buy.",HttpStatus.BAD_REQUEST));
+                    var originalUnit=units.normalize(target.unit()).orElse(null);
+                    if(choice.amount()==null||!Double.isFinite(choice.amount())||choice.amount()<=0
+                            || originalUnit!=null&&!units.areCompatible(originalUnit,selectedUnit))
+                        throw error("Enter a positive quantity in a compatible unit.",HttpStatus.BAD_REQUEST);
+                    double amount=originalUnit==null?choice.amount():units.toBaseAmount(choice.amount(),selectedUnit)/originalUnit.factorToBase();
+                    String unit=originalUnit==null?selectedUnit.canonical():target.unit();
+                    rows.set(rows.indexOf(target),new ShoppingItem(target.key(),target.name(),amount,unit,target.usedFromFridge(),target.slotIds(),false,target.manual()));
+                }
+            }
             // Carry the latest checklist's outstanding extras once, preserving their identities.
             var previous=s.repository.findByUserEmailOrderByCreatedAtDescIdDesc(email,Pageable.unpaged()).stream()
                     .filter(other->!other.getId().equals(id)).map(s::read).map(Document::shopping)
@@ -51,7 +90,7 @@ public class ShoppingChecklistService {
                     rows.add(new ShoppingItem("manual-"+item.getId(),item.getName(),item.getAmount(),item.getUnit(),0,List.of(),false,true)));
             var checks=new HashSet<>(calculated.checkedKeys());
             checks.retainAll(rows.stream().map(ShoppingItem::key).toList());
-            var shopping=new Shopping(Instant.now(),List.copyOf(rows),checks,null,null,input.requestId(),true);
+            var shopping=new Shopping(Instant.now(),details.capture(email,d,rows),checks,null,null,input.requestId(),true);
             return s.save(plan,d.withSlots(d.slots(),d.status(),shopping));
         });
     }
@@ -77,7 +116,8 @@ public class ShoppingChecklistService {
                     if(input.action().equals("ADD")&&rows.size()>=200) throw conflict("The shopping list contains 200 items.");
                     var item=new ShoppingItem(target==null?input.requestId().toString():target.key(), input.name().trim(),input.amount(),
                             input.unit()==null||input.unit().isBlank()?null:input.unit().trim(), target==null?0:target.usedFromFridge(),
-                            target==null?List.of():target.slotIds(),false,target==null||target.manual());
+                            target==null?List.of():target.slotIds(),target!=null&&!target.manual()&&input.amount()==null,target==null||target.manual(),
+                            target==null?List.of():target.meals(),updatedHint(target,input));
                     if(target==null) rows.add(item); else rows.set(rows.indexOf(target),item);
                 }
                 default -> throw error("Invalid checklist action",HttpStatus.BAD_REQUEST);
@@ -85,6 +125,16 @@ public class ShoppingChecklistService {
             var saved=new Shopping(shopping.calculatedAt(),List.copyOf(rows),checks,shopping.basketOption(),shopping.quote(),shopping.syncRequestId(),true);
             return s.save(plan,d.withSlots(d.slots(),d.status(),saved));
         });
+    }
+
+    private PackageHint updatedHint(ShoppingItem item, Command input) {
+        if(item==null||item.packageHint()==null||input.amount()==null||!item.name().equalsIgnoreCase(input.name().trim()))return null;
+        var hint=item.packageHint();var oldUnit=units.normalize(hint.unit()).orElse(null);var nextUnit=units.normalize(input.unit()).orElse(null);
+        if(!units.areCompatible(oldUnit,nextUnit))return null;
+        double packageAmount=units.toBaseAmount(hint.packageAmount(),oldUnit)/nextUnit.factorToBase();
+        int count=(int)Math.ceil(input.amount()/packageAmount-1e-10);
+        if(count<1)return null;
+        return new PackageHint(hint.productName(),hint.store(),packageAmount,input.unit(),count,Math.max(0,count*packageAmount-input.amount()),hint.conditions(),hint.validTo(),hint.sourceUrl());
     }
 
     @Transactional

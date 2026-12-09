@@ -39,6 +39,12 @@ public class RecipeDto {
     private ContentLocale locale = ContentLocale.en;
     private RecipeVisibility visibility;
     private boolean canManage;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private List<RecipeIssueDto> consistencyIssues = List.of();
+    public List<RecipeIssueDto> getConsistencyIssues() { return consistencyIssues; }
+    public void setConsistencyIssues(List<RecipeIssueDto> value) {
+        consistencyIssues = value == null ? List.of() : List.copyOf(value);
+    }
 
     public RecipeDto() {
     }

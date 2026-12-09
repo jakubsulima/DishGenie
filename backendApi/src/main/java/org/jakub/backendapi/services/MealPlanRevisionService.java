@@ -53,7 +53,7 @@ public class MealPlanRevisionService {
         if (!reservation.execute()) return reservation.data().preview();
         boolean reserved = false;
         UUID operation = RecipeGenerationQuotaService.key("revision:" + input.requestId());
-        try {
+        try (var budget = AiRequestBudget.open(() -> quota.consumeProviderAttempt(email, operation))) {
             var plan = plans.get(email, planId); var settings = plan.plan().settings();
             if (plan.version() != input.version()) throw new AppException("Plan changed.", HttpStatus.CONFLICT);
             var slot = plan.plan().slots().stream().filter(s -> s.id().equals(slotId)).findFirst().orElseThrow();

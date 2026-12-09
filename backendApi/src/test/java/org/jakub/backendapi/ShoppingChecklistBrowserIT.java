@@ -35,16 +35,20 @@ class ShoppingChecklistBrowserIT {
     @Autowired MealPlanGenerationService generation;
     @Autowired MealPlanWorkspaceService workspace;
     @Autowired ObjectMapper json;
+    @Autowired RecipeRepository recipes;
     @MockitoBean GeminiService gemini;
 
     @Test void checklistWorksThroughBrowserApiAndDatabase() throws Exception {
+        var aiCalls=new java.util.concurrent.atomic.AtomicInteger();
         when(gemini.generateRecipes(any(RecipeGenerationRequestDto.class),any())).thenAnswer(call->{
+            aiCalls.incrementAndGet();
             var recipe=new RecipeDto(null,"Ryż z warzywami",List.of(new RecipeIngredientDto("ryż",300,"g")),List.of("Ugotuj ryż."),"Przepis testowy","15 min",2);
+            recipe.setNutrition(new RecipeNutritionDto(400d,10d,70d,5d));
             recipe.setLocale(ContentLocale.pl); return json.writeValueAsString(recipe);
         });
-        for(int width:List.of(320,390,1440)) {
+        for(int width:List.of(320,390,1440,480)) {
             var owner=new User();owner.setEmail("checklist-browser-"+width+"@example.com");owner.setPassword(passwords.encode("Browser-test-only-123!"));owner.setRole(Role.USER);owner=users.saveAndFlush(owner);
-            var stock=new FridgeIngredient(null,"ryż",null,200d,Unit.GRAMS,owner);stock.setQuantityAccuracy(QuantityAccuracy.EXACT);fridge.saveAndFlush(stock);
+            var stock=new FridgeIngredient(null,"ryż",null,width==480?null:200d,Unit.GRAMS,owner);stock.setQuantityAccuracy(width==480?QuantityAccuracy.UNKNOWN:QuantityAccuracy.EXACT);fridge.saveAndFlush(stock);
             var settings=new Create(UUID.randomUUID(),LocalDate.now(),1,2,Set.of(MealType.LUNCH),Set.of(Store.LIDL),null,"pl",45,
                     PlanningMode.PRACTICAL,BudgetMode.NONE,new ShoppingOptions(null,1,Set.of(),Set.of(),Set.of(),false));
             var plan=cycle.createSimple(owner.getEmail(),settings).view();
@@ -61,7 +65,11 @@ class ShoppingChecklistBrowserIT {
         builder.environment().put("PLAYWRIGHT_PORT","5175");
         if(Path.of(node).getParent()!=null) builder.environment().put("PATH",Path.of(node).getParent()+":"+builder.environment().getOrDefault("PATH",""));
         var process=builder.start();
-        try {assertThat(process.waitFor(240,TimeUnit.SECONDS)).isTrue();assertThat(process.exitValue()).isZero();}
+        try {assertThat(process.waitFor(240,TimeUnit.SECONDS)).isTrue();assertThat(process.exitValue()).isZero();
+            assertThat(aiCalls.get()).as("Library transfers and home-stock review must not call AI").isEqualTo(4);
+            var libraryOwner=users.findByEmail("checklist-browser-480@example.com").orElseThrow();
+            assertThat(fridge.findByUser_Id(libraryOwner.getId()).get(0).getAmount()).isNull();
+            assertThat(recipes.countByUser(libraryOwner)).isEqualTo(1);}
         finally {if(process.isAlive())process.destroyForcibly();}
     }
 }

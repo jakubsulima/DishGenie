@@ -38,6 +38,10 @@ import java.util.stream.Collectors;
 
 @Service
 public class RecipeService {
+    @Transactional
+    public Page<RecipeDto> searchOwnRecipes(String email, String search, Pageable pageable) {
+        return mapRecipeIdPage(recipeRepository.searchOwnRecipeIds(email, search, pageable), pageable);
+    }
     private static final Pattern NUMERIC_IDENTIFIER_PATTERN = Pattern.compile("^\\d+$");
 
     private final RecipeRepository recipeRepository;
@@ -136,6 +140,7 @@ public class RecipeService {
 
     @Transactional
     public Recipe saveRecipe(RecipeDto recipeDto, String login) {
+        RecipeConsistency.requireConsistent(recipeDto, HttpStatus.BAD_REQUEST);
         User user = userRepository.findByEmailForUpdate(login)
                 .orElseThrow(() -> new AppException("User not found", HttpStatus.NOT_FOUND));
 
@@ -246,6 +251,7 @@ public class RecipeService {
     }
 
     private RecipeDto getRecipeDto(RecipeDto recipeDto, Recipe recipe) {
+        RecipeConsistency.requireConsistent(recipeDto, HttpStatus.BAD_REQUEST);
         if (recipeDto.getIngredients() == null || recipeDto.getIngredients().isEmpty()) {
             throw new AppException("Recipe must have at least one ingredient", HttpStatus.BAD_REQUEST);
         }

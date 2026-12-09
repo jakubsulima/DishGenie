@@ -1,4 +1,5 @@
-import { type ReactNode } from 'react';
+import ShoppingItemDetails from './ShoppingItemDetails';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/languageContext';
 import { useUser } from '../context/context';
@@ -9,7 +10,9 @@ import ShoppingChecklistView from './ShoppingChecklistView';
 export default function SimplePlanShopping({ initial, sourceSelector, readOnly = false }: { initial: MealPlan; sourceSelector?: ReactNode; readOnly?: boolean }) {
   const { t, locale } = useLanguage();
   const { user } = useUser();
-  const { plan, pending, failure, change, retry, discard } = useShoppingChecklist(initial, String(user?.id ?? 'session'));
+  const [detailsBusy, setDetailsBusy] = useState(false);
+  const [detailsDirty, setDetailsDirty] = useState(false);
+  const { plan, pending, failure, change, retry, discard, adopt } = useShoppingChecklist(initial, String(user?.id ?? 'session'));
   const shopping = plan.plan.shopping;
   return <section className="mx-auto max-w-4xl px-4 pt-5 text-primary sm:pt-8">
     <header className="mb-2">
@@ -19,7 +22,8 @@ export default function SimplePlanShopping({ initial, sourceSelector, readOnly =
     {!shopping || (!shopping.frozen && !readOnly) ? <div className="space-y-4 py-6">
       <p>{t('Create your shopping list after choosing your meals.')}</p>
       <Link className="inline-flex min-h-12 items-center rounded-xl bg-primary px-5 py-3 font-semibold text-white" to={`/MealPlanner?plan=${encodeURIComponent(plan.id)}`}>{t('Back to meal plan')}</Link>
-    </div> : <ShoppingChecklistView items={shopping.items} checkedKeys={shopping.checkedKeys} onChange={change} readOnly={readOnly}
+    </div> : <ShoppingChecklistView items={shopping.items} checkedKeys={shopping.checkedKeys} onChange={change} readOnly={readOnly} detailsBusy={detailsBusy} detailsDirty={detailsDirty}
+      renderDetails={item => <ShoppingItemDetails key={`${item.key}:${plan.version}`} item={item} plan={plan} disabled={readOnly || pending} onPlanSaved={adopt} onBusyChange={setDetailsBusy} onDraftChange={setDetailsDirty} />}
       options={<>{sourceSelector}<Link className="block min-h-12 py-3 text-sm font-semibold underline" to={`/MealPlanner?plan=${encodeURIComponent(plan.id)}`}>{t('Back to meal plan')}</Link></>}
       status={<>
         {readOnly && <p className="text-sm text-primary/65">{t('Archived shopping list')}</p>}

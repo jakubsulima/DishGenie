@@ -146,7 +146,8 @@ export default function MealPlanner() {
       const report = scope === "generation" ? setGenerationError : setError;
       const message = failure instanceof Error ? failure.message : "";
       const showMessage = ["Update preparation instructions after changing ingredients.", "Use preparation time in minutes.", "Check recipe fields."].includes(message);
-      report(showMessage ? t(message)
+      report(message.startsWith('Recipe consistency: ') ? t('Recipe needs a correction: {problem}', { problem: message.slice('Recipe consistency: '.length) })
+        : showMessage ? t(message)
         : status === 409 ? t("The plan changed or a meal is still generating. The latest saved version has been loaded.")
         : !selectedId && status === 403 ? t("Promotions became unavailable. Try planning without promotions.")
         : status === 422 ? t(plan && isSimplePlan(plan)

@@ -9,6 +9,9 @@ public class RecipeGenerationReservation {
     @Column(nullable = false) private Long userId;
     @Column(nullable = false) private String status;
     @Column(nullable = false) private LocalDate chargedOn;
+    @Column(nullable = false) private int providerAttempts;
+    public int getProviderAttempts() { return providerAttempts; }
+    public void setProviderAttempts(int value) { providerAttempts = value; }
     public UUID getId() { return id; }
     public void setId(UUID value) { id = value; }
     public Long getUserId() { return userId; }

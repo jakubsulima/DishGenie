@@ -11,8 +11,11 @@ export type ChecklistCommand = { requestId: string; version?: number; change: Ch
 export type MealPlanWorkspace = { activePlanId: string | null; preparingPlanId: string | null };
 
 export const getMealPlanWorkspace = () => apiClient<MealPlanWorkspace>('v4/meal-plans/workspace');
-export const createShoppingChecklist = (plan: MealPlan) => cycleMutation<MealPlan>(
-  `checklist-create:${plan.id}`, `v4/meal-plans/${plan.id}/checklist`, { version: plan.version },
+export interface StockChoice { key: string; decision: 'HOME' | 'BUY'; amount?: number; unit?: string }
+export interface ChecklistPreview { version: number; inventoryFingerprint: string; items: ChecklistItem[] }
+export const previewShoppingChecklist = (plan: MealPlan) => apiClient<ChecklistPreview>(`v4/meal-plans/${plan.id}/checklist/preview`);
+export const createShoppingChecklist = (plan: MealPlan, stockChoices: StockChoice[] = [], inventoryFingerprint?: string) => cycleMutation<MealPlan>(
+  `checklist-create:${plan.id}`, `v4/meal-plans/${plan.id}/checklist`, { version: plan.version, ...(stockChoices.length ? { stockChoices, inventoryFingerprint } : {}) },
 );
 export const addChecklistExtras = (plan: MealPlan, items: { name: string; amount: number | null; unit: string | null }[], scope: string) =>
   cycleMutation<MealPlan>(`checklist-extras:${scope}:${plan.id}`, `v4/meal-plans/${plan.id}/checklist/extras`, { version: plan.version, items });

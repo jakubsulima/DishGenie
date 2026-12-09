@@ -19,7 +19,8 @@ public class ShoppingChecklistController {
     }
     private String email(Authentication user) { return user.getPrincipal() instanceof UserDto dto?dto.getEmail():user.getName(); }
     @GetMapping("/workspace") public MealPlanWorkspaceService.Workspace workspace(Authentication user) { return workspace.current(email(user)); }
-    @PostMapping("/{id}/checklist") public View create(Authentication user,@PathVariable UUID id,@Valid @RequestBody Generate input) {
+    @GetMapping("/{id}/checklist/preview") public ShoppingChecklistService.Preview preview(Authentication user,@PathVariable UUID id) { return checklists.preview(email(user),id); }
+    @PostMapping("/{id}/checklist") public View create(Authentication user,@PathVariable UUID id,@Valid @RequestBody ShoppingChecklistService.CreateChecklist input) {
         return checklists.create(email(user),id,input);
     }
     @PostMapping("/{id}/checklist/items") public View change(Authentication user,@PathVariable UUID id,@Valid @RequestBody ShoppingChecklistService.Command input) {
