@@ -26,9 +26,11 @@ public class WeekCycleService {
     private final MealPlanCandidateService candidates;
     private final PreparedPortionService portions;
     private final MealPlanWorkspaceService workspace;
+    private final RecipeService recipes;
     public WeekCycleService(WeekCycleSupport s,MealPlanService plans,PlanRecipeValidationService validation,
             FridgeInventoryOperationService inventory,ServingScalingService scaling,UnitConversionService units,
-            IngredientNormalizationService names,ShoppingTripRepository trips,MealPlanCandidateService candidates,PreparedPortionService portions,MealPlanWorkspaceService workspace) {
+            IngredientNormalizationService names,ShoppingTripRepository trips,MealPlanCandidateService candidates,PreparedPortionService portions,MealPlanWorkspaceService workspace,RecipeService recipes) {
+        this.recipes=recipes;
         this.workspace=workspace;
         this.portions=portions;this.s=s;this.plans=plans;this.validation=validation;this.inventory=inventory;this.scaling=scaling;this.units=units;this.names=names;this.trips=trips;this.candidates=candidates;
     }
@@ -64,9 +66,21 @@ public class WeekCycleService {
                     .orElseThrow(()->error("Choose a later meal for the extra portions",HttpStatus.BAD_REQUEST));
                 if(!batchSlots.add(source.id())||!batchSlots.add(target.id())) throw error("Cooking allocations overlap",HttpStatus.BAD_REQUEST);
             }
+            Set<UUID> selectedSlots = new HashSet<>();
+            if (schema == MealPlanDto.SIMPLE_PLAN_SCHEMA) for (var selected : settings.savedMeals()) {
+                var target = slots.stream().filter(slot -> slot.date().equals(selected.date()) && slot.mealType() == selected.mealType())
+                    .findFirst().orElseThrow(() -> error("Choose a meal within this plan for the saved recipe.", HttpStatus.BAD_REQUEST));
+                if (!selectedSlots.add(target.id())) throw error("Choose only one saved recipe per meal.", HttpStatus.BAD_REQUEST);
+                var recipe = recipes.getRecipeByIdentifier(selected.recipeId().toString(), email);
+                validation.validate(email, recipe, settings.maxMinutes(), recipe.getLocale().name());
+                var copy = s.json.readValue(s.json.writeValueAsString(recipe), RecipeDto.class);
+                copy.setId(null); copy.setCanManage(false);
+                var chosen = new Slot(target.id(), target.date(), target.mealType(), selected.servings(), true, false, copy, null, null, null);
+                slots = slots.stream().map(slot -> slot.id().equals(target.id()) ? chosen : slot).toList();
+            }
             var next=new Document(schema,d.settings(),Status.DRAFT,slots,null,new Cycle(input.exceptions(),input.priorityFridgeIds(),List.of(),false));
             var saved = s.save(p,next);
-            if (schema == MealPlanDto.SIMPLE_PLAN_SCHEMA) workspace.begin(email, saved.id());
+            if (schema == MealPlanDto.SIMPLE_PLAN_SCHEMA) { workspace.begin(email, saved.id()); workspace.complete(email, saved.id()); }
             return new Started(saved,UUID.nameUUIDFromBytes(("week-start:"+id).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         });
     }
@@ -210,6 +224,7 @@ public class WeekCycleService {
                     slot.recipe(), slot.generationId(), slot.generationStatus(), slot.generationStartedAt());
         } else if ("RECIPE".equals(input.action()) && input.recipe() != null && !slot.skipped()) {
             var recipe = input.recipe();
+            RecipeConsistency.invalidateStaleNutrition(slot.recipe(), recipe);
             if (slot.recipe() != null
                     && !recipe.getIngredients().stream().map(RecipeIngredientDto::getName).toList().equals(slot.recipe().getIngredients().stream().map(RecipeIngredientDto::getName).toList())
                     && recipe.getInstructions().equals(slot.recipe().getInstructions()))

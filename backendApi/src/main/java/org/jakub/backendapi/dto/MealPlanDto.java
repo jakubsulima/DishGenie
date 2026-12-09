@@ -27,12 +27,20 @@ public final class MealPlanDto {
             @DecimalMin("0.01") @DecimalMax("100000.00") @Digits(integer = 6, fraction = 2) BigDecimal budget,
             @NotNull @Pattern(regexp = "pl|en") String locale,
             @Min(5) @Max(240) int maxMinutes,
-            PlanningMode planningMode, BudgetMode budgetMode, @Valid ShoppingOptions shopping) {
+            PlanningMode planningMode, BudgetMode budgetMode, @Valid ShoppingOptions shopping,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+            @Size(max = 21) List<@NotNull @Valid SavedMeal> savedMeals) {
         public Create {
             planningMode = planningMode == null ? PlanningMode.DEALS : planningMode;
             budgetMode = budgetMode == null ? (budget == null ? BudgetMode.NONE : BudgetMode.SOFT) : budgetMode;
             // Old clients selected both stores to compare the combined basket.
             shopping = shopping == null ? new ShoppingOptions(null, 2, Set.of(), Set.of(), Set.of(), true) : shopping;
+            savedMeals = savedMeals == null ? List.of() : List.copyOf(savedMeals);
+        }
+        public Create(UUID requestId, LocalDate startDate, int dayCount, int servings, Set<MealType> mealTypes,
+                      Set<Store> stores, BigDecimal budget, String locale, int maxMinutes,
+                      PlanningMode planningMode, BudgetMode budgetMode, ShoppingOptions shopping) {
+            this(requestId,startDate,dayCount,servings,mealTypes,stores,budget,locale,maxMinutes,planningMode,budgetMode,shopping,List.of());
         }
         public Create(UUID requestId, LocalDate startDate, int dayCount, int servings, Set<MealType> mealTypes,
                       Set<Store> stores, BigDecimal budget, String locale, int maxMinutes) {
@@ -40,6 +48,8 @@ public final class MealPlanDto {
         }
         @AssertTrue public boolean isBudgetConsistent() { return (budgetMode == BudgetMode.NONE) == (budget == null); }
     }
+    public record SavedMeal(@NotNull LocalDate date, @NotNull MealType mealType,
+                            @NotNull @Positive Long recipeId, @Min(1) @Max(100) int servings) {}
     public record ShoppingOptions(LocalDate shoppingDate, @Min(1) @Max(2) int maxStores,
             @NotNull @Size(max = 2) Set<@NotNull Store> loyaltyStores,
             @NotNull @Size(max = 100) Set<@NotNull UUID> confirmedCouponOffers,
@@ -69,8 +79,19 @@ public final class MealPlanDto {
     public record Slot(UUID id, LocalDate date, MealType mealType, int servings,
                        boolean locked, boolean skipped, RecipeDto recipe,
                        UUID generationId, GenerationStatus generationStatus, Instant generationStartedAt) {}
+    public record MealUse(UUID slotId, LocalDate date, MealType mealType, String recipeName, Double amount,
+                          String unit, List<String> ingredientNames) {}
+    public record PackageHint(String productName, Store store, double packageAmount, String unit, int packages,
+                              double leftoverAmount, String conditions, LocalDate validTo, String sourceUrl) {}
     public record ShoppingItem(String key, String name, Double amount, String unit,
-                               double usedFromFridge, List<UUID> slotIds, boolean needsReview, boolean manual) {
+                               double usedFromFridge, List<UUID> slotIds, boolean needsReview, boolean manual,
+                               List<MealUse> meals, PackageHint packageHint) {
+        public ShoppingItem {
+            meals = meals == null ? List.of() : List.copyOf(meals);
+        }
+        public ShoppingItem(String key, String name, Double amount, String unit, double usedFromFridge, List<UUID> slotIds, boolean needsReview, boolean manual) {
+            this(key,name,amount,unit,usedFromFridge,slotIds,needsReview,manual,List.of(),null);
+        }
         public ShoppingItem(String key, String name, Double amount, String unit, double usedFromFridge, List<UUID> slotIds, boolean needsReview) {
             this(key, name, amount, unit, usedFromFridge, slotIds, needsReview, false);
         }

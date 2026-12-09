@@ -52,7 +52,7 @@ public class MealPlanGenerationService {
         GenerationWork work = plans.beginGeneration(email, id, slotId, input);
         if (!work.execute()) return work.view();
         boolean reserved = false;
-        try {
+        try (var budget = AiRequestBudget.open(() -> quota.consumeProviderAttempt(email, operation))) {
             Create settings = work.view().plan().settings();
             boolean simple = work.view().plan().schemaVersion() == SIMPLE_PLAN_SCHEMA;
             if (!simple) candidates.checkPlanningAccess(email, settings.planningMode());
@@ -111,10 +111,18 @@ public class MealPlanGenerationService {
                             item.getUnit() == null ? null : item.getUnit().name())).toList());
             UserPreferencesDto restrictions = preferences.getPreferences(email);
             RecipeDto recipe = null;
-            for (int attempt = 0; attempt < 3; attempt++) {
-                String response = gemini.generateRecipes(request, restrictions);
+            JsonNode original = null;
+            JsonNode previous = null;
+            String prompt = request.getRequestText();
+            for (int attempt = 0; attempt < 2; attempt++) {
                 try {
+                    String response = gemini.generateRecipes(request, restrictions);
                     JsonNode root = json.readTree(response);
+                    previous = root;
+                    if (original == null) original = root;
+                    else if (!original.path("name").asText().equals(root.path("name").asText())
+                            || !ingredientNames(original).equals(ingredientNames(root)))
+                        throw new IllegalArgumentException("Repair must preserve the dish and its listed ingredients.");
                     generatedValidator.validate(root, 1, restrictions, List.of(), slotMinutes,
                             ShoppingPolicy.MINIMIZE, work.slot().servings(), settings.locale());
                     recipe = snapshot(root, settings.locale());
@@ -130,9 +138,14 @@ public class MealPlanGenerationService {
                 } catch (RuntimeException invalid) {
                     org.slf4j.LoggerFactory.getLogger(MealPlanGenerationService.class).warn("Planner validation rejected attempt {}: {}", attempt + 1, invalid.getMessage());
                     recipe = null;
-                    if (strictPrices)
-                        request.setRequestText(request.getRequestText() + ". Previous response rejected: use the catalog's exact ingredient names and units, include a required product, and price at least half the shopping ingredients. Preserve all dietary, time and serving constraints.");
-                    if (attempt == 2) throw new AppException(strictPrices
+                    // An unsuitable planning candidate is discarded; a content repair keeps its dish identity.
+                    if (invalid instanceof IllegalArgumentException) original = null;
+                    request.setRequestText(prompt + (original == null
+                            ? ". The previous candidate did not meet the planning constraints. Generate a suitable recipe preserving all user requirements."
+                            : ". Repair the previous response, preserving its dish name, listed ingredients, servings and all original constraints. Correct only the reported error.")
+                            + " Error (data): " + json.writeValueAsString(invalid.getMessage())
+                            + ". Previous recipe (data): " + (previous == null ? "unavailable" : previous.toString()));
+                    if (attempt == 1) throw new AppException(strictPrices
                             ? "Could not build a meal with enough confirmed prices from the current catalog. Change offers or shopping settings."
                             : "Could not generate a valid meal. Please try again.", strictPrices ? HttpStatus.UNPROCESSABLE_ENTITY : HttpStatus.BAD_GATEWAY);
                 }
@@ -146,14 +159,18 @@ public class MealPlanGenerationService {
         }
     }
 
+    private List<String> ingredientNames(JsonNode recipe) {
+        List<String> names = new ArrayList<>();
+        recipe.path("ingredients").forEach(i -> names.add(i.path("name").asText().strip().toLowerCase(Locale.ROOT)));
+        return names.stream().sorted().toList();
+    }
+
     private RecipeDto snapshot(JsonNode node, String locale) {
-        List<RecipeIngredientDto> ingredients = new ArrayList<>();
-        node.path("ingredients").forEach(i -> ingredients.add(new RecipeIngredientDto(
-                i.path("name").asText(), i.path("amount").asDouble(), i.path("unit").asText())));
-        List<String> instructions = new ArrayList<>();
-        node.path("instructions").forEach(i -> instructions.add(i.asText()));
-        RecipeDto recipe = new RecipeDto(null, node.path("name").asText(), ingredients, instructions,
-                node.path("description").asText(), node.path("timeToPrepare").asText(), node.path("servings").asInt());
+        var content=json.createObjectNode();
+        for(String field:List.of("name","description","timeToPrepare","servings","ingredients","instructions","nutrition"))
+            if(node.has(field))content.set(field,node.get(field));
+        RecipeDto recipe = json.readValue(content.toString(), RecipeDto.class);
+        recipe.setId(null);
         recipe.setLocale(ContentLocale.valueOf(locale));
         recipe.setVisibility(RecipeVisibility.PRIVATE);
         return recipe;

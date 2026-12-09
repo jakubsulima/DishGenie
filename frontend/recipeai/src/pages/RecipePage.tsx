@@ -33,39 +33,10 @@ import {
 import { buildCookedRecipeFridgeChanges } from "../lib/cookedRecipe";
 import FridgeOperationSuccess from "../components/FridgeOperationSuccess";
 
-export interface RecipeIngredient {
-  name: string;
-  amount: string | number | null;
-  unit: string;
-}
-
-export interface RecipeData {
-  title: string;
-  id?: string;
-  description?: string;
-  name: string;
-  ingredients: RecipeIngredient[];
-  instructions: string[];
-  timeToPrepare: string;
-  servings?: number;
-  locale?: "en" | "pl";
-  visibility?: "PRIVATE" | "PUBLIC";
-  canManage?: boolean;
-  fridgeCoverage?: {
-    available?: string[];
-    missing?: RecipeIngredient[];
-    unresolved?: RecipeIngredient[];
-    coverageRatio?: number;
-    reasonCodes?: string[];
-    explanation?: string;
-  };
-  nutrition?: {
-    calories?: string | number;
-    protein?: string | number;
-    carbs?: string | number;
-    fats?: string | number;
-  };
-}
+export type { RecipeView as RecipeData } from '../lib/recipe';
+import type { RecipeView as RecipeData, RecipeIngredient as IngredientContent } from '../lib/recipe';
+import RecipeWarnings from '../components/RecipeWarnings';
+export type RecipeIngredient = IngredientContent<string | number | null>;
 
 const GENERATED_RECIPES_REQUEST_COUNT = 3;
 const RECIPE_GENERATION_TIMEOUT_MS = 45000;
@@ -120,7 +91,7 @@ const getGenerationFailureReason = (error: unknown): string => {
   return "generation_failed";
 };
 
-const formatMacro = (value: string | number | undefined, suffix: string) => {
+const formatMacro = (value: string | number | null | undefined, suffix: string) => {
   if (value === undefined || value === null || value === "") {
     return "-";
   }
@@ -133,7 +104,7 @@ const formatMacro = (value: string | number | undefined, suffix: string) => {
   return trimmed ? `${trimmed}${suffix}` : "-";
 };
 
-const parseNumericValue = (value: string | number | undefined) => {
+const parseNumericValue = (value: string | number | null | undefined) => {
   if (value === undefined || value === null || value === "") {
     return null;
   }
@@ -284,6 +255,7 @@ const normalizeGeneratedRecipes = (
 
       return {
         title: name,
+        consistencyIssues: Array.isArray(candidate.consistencyIssues) ? candidate.consistencyIssues : [],
         id:
           typeof candidate.id === "string"
             ? candidate.id
@@ -1324,6 +1296,7 @@ const RecipePage = ({ planner }: { planner?: PlannerRecipeView } = {}) => {
           </section>
         )}
 
+        <RecipeWarnings recipe={recipeData} />
         {recipeData.nutrition && (
           <div className="mobile-card-enter mobile-card-delay-1 mt-6 rounded-2xl border border-accent/30 bg-secondary p-5">
             <h3 className="mb-4 text-lg font-semibold text-text">

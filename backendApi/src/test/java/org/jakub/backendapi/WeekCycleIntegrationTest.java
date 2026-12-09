@@ -25,9 +25,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@org.springframework.context.annotation.Import(org.jakub.backendapi.OffersEnabledTestConfiguration.class)
 @SpringBootTest(properties={"security.jwt.token.secret-key=cycle-integration-test-secret-key-32-characters","posthog.enabled=false","spring.jpa.show-sql=false","app.planner.jobs-enabled=false"})
 @AutoConfigureMockMvc
+@org.springframework.context.annotation.Import(org.jakub.backendapi.OffersEnabledTestConfiguration.class)
 class WeekCycleIntegrationTest {
     @Autowired WeekCycleService cycle; @Autowired WeekCycleSupport support; @Autowired PreparedPortionService portions; @Autowired ShoppingTripService trips;
     @Autowired MealPlanRevisionService revisions; @Autowired MealPlanRevisionStore revisionStore;
@@ -40,6 +40,9 @@ class WeekCycleIntegrationTest {
     @Autowired ShoppingListItemRepository manual; @Autowired ObjectMapper json; @Autowired MockMvc mvc;
     @MockitoBean GeminiService gemini;
     @Autowired ShoppingChecklistService checklists;
+    @Autowired PlannerRecipeService plannerRecipes;
+    @Autowired StoreOfferService storeOffers;
+    @Autowired RecipeGenerationQuotaService quotas;
     @Autowired MealPlanWorkspaceService workspace;
     @Autowired MealPlanWorkspaceRepository workspaces;
     String email; User owner; AtomicInteger calls;
@@ -55,6 +58,100 @@ class WeekCycleIntegrationTest {
     View change(View p,BatchChange in) {var preview=cycle.preview(email,p.id(),in);return cycle.apply(email,p.id(),new WeekCycleService.Apply(p.version(),UUID.randomUUID(),preview.id()));}
     BatchChange share(View p,int from,int to) {return new BatchChange(p.version(),UUID.randomUUID(),"SHARE",p.plan().slots().get(from).id(),p.plan().slots().get(to).id(),2,null,true,false,null);}
     double stock(){return fridge.findByUser_Id(owner.getId()).stream().mapToDouble(i->i.getAmount()==null?0:i.getAmount()).sum();}
+
+    @Test void savedRecipesRoundTripWithoutAiAndKeepIndependentCopies() {
+        var original=recipe("Zapisany ryż "+UUID.randomUUID(),400);original.setServings(4);
+        original.setNutrition(new RecipeNutritionDto(300d,10d,50d,5d));
+        original.setInstructions(List.of("Ugotuj 400 g ryżu przez 10 minut."));
+        var library=recipes.saveRecipeDto(original,email);var settings=settings(1);
+        var seeded=new Create(settings.requestId(),settings.startDate(),1,2,settings.mealTypes(),settings.stores(),null,"pl",45,
+                settings.planningMode(),settings.budgetMode(),settings.shopping(),List.of(new SavedMeal(settings.startDate(),MealType.LUNCH,library.getId(),3)));
+        var plan=cycle.createSimple(email,seeded).view();
+        assertThat(calls.get()).isZero();assertThat(workspace.current(email).activePlanId()).isEqualTo(plan.id());
+        var slot=plan.plan().slots().get(0);assertThat(slot.recipe().getServings()).isEqualTo(4);
+        assertThat(slot.recipe().getIngredients().get(0).getAmount()).isEqualTo(400);
+        assertThat(cycle.previewShopping(email,plan.id()).items().get(0).amount()).isEqualTo(300);
+        var save=new PlannerRecipeService.Export(plan.version(),UUID.randomUUID(),"Moje trzy porcje "+UUID.randomUUID());
+        var exported=plannerRecipes.save(email,plan.id(),slot.id(),save);
+        assertThat(plannerRecipes.save(email,plan.id(),slot.id(),save).getId()).isEqualTo(exported.getId());
+        assertThat(exported.getServings()).isEqualTo(3);assertThat(exported.getIngredients().get(0).getAmount()).isEqualTo(300);
+        assertThat(exported.getInstructions()).containsExactly("Ugotuj 300 g ryżu przez 10 minut.");
+        assertThat(exported.getNutrition()).isEqualTo(original.getNutrition());
+        assertThat(exported.getVisibility()).isEqualTo(RecipeVisibility.PRIVATE);
+        plan=plannerRecipes.add(email,plan.id(),slot.id(),new PlannerRecipeService.Import(plan.version(),UUID.randomUUID(),exported.getId(),5,true));
+        assertThat(cycle.previewShopping(email,plan.id()).items().get(0).amount()).isEqualTo(500);
+        assertThat(calls.get()).isZero();
+        var copy=recipe("Tylko w jadłospisie",900);
+        plan=cycle.editSimple(email,plan.id(),new BatchChange(plan.version(),UUID.randomUUID(),"RECIPE",slot.id(),null,2,copy,false,false,null));
+        assertThat(recipes.getRecipeByIdentifier(exported.getId().toString(),email).getIngredients().get(0).getAmount()).isEqualTo(300);
+        assertThat(recipes.getRecipeByIdentifier(library.getId().toString(),email).getIngredients().get(0).getAmount()).isEqualTo(400);
+    }
+
+    @Test void uncertainHomeConfirmationIsListScopedAndChecksStockFingerprint() {
+        var stockItem=rice(null,QuantityAccuracy.UNKNOWN);
+        var plan=generate(cycle.createSimple(email,settings(1)).view(),0);
+        var preview=checklists.preview(email,plan.id());var row=preview.items().get(0);
+        assertThat(row.needsReview()).isTrue();assertThat(row.amount()).isEqualTo(300);
+        var stale=new ShoppingChecklistService.CreateChecklist(plan.version(),UUID.randomUUID(),List.of(new ShoppingChecklistService.StockChoice(row.key(),"HOME",null,null)),"old-stock");
+        assertThatThrownBy(()->checklists.create(email,plan.id(),stale)).hasMessageContaining("Home stock changed");
+        var input=new ShoppingChecklistService.CreateChecklist(plan.version(),UUID.randomUUID(),List.of(new ShoppingChecklistService.StockChoice(row.key(),"HOME",null,null)),preview.inventoryFingerprint());
+        var saved=checklists.create(email,plan.id(),input);
+        assertThat(saved.plan().shopping().items()).isEmpty();
+        assertThat(checklists.create(email,plan.id(),input).version()).isEqualTo(saved.version());
+        assertThat(fridge.findById(stockItem.getId()).orElseThrow().getAmount()).isNull();assertThat(trips.list(email)).isEmpty();
+    }
+
+    @Test void shoppingDetailsAreSnapshotsAndManualCorrectionDoesNotRewriteMeals() {
+        rice(100d,QuantityAccuracy.EXACT);
+        var plan=cycle.createSimple(email,settings(2)).view();plan=generate(plan,0);plan=generate(plan,1);
+        plan=checklists.create(email,plan.id(),new Generate(plan.version(),UUID.randomUUID()));
+        var row=plan.plan().shopping().items().get(0);
+        assertThat(row.amount()).isEqualTo(500);assertThat(row.usedFromFridge()).isEqualTo(100);
+        assertThat(row.meals()).hasSize(2);assertThat(row.meals()).allSatisfy(meal->assertThat(meal.amount()).isEqualTo(300));
+        var frozen=plan.plan().shopping();var first=plan.plan().slots().get(0);
+        plan=cycle.editSimple(email,plan.id(),new BatchChange(plan.version(),UUID.randomUUID(),"RECIPE",first.id(),null,2,recipe("Zmienione danie",700),false,false,null));
+        assertThat(plan.plan().shopping()).isEqualTo(frozen);
+        plan=checklists.change(email,plan.id(),new ShoppingChecklistService.Command(plan.version(),UUID.randomUUID(),"EDIT",row.key(),row.name(),250d,"g",null));
+        assertThat(plan.plan().shopping().items().get(0).meals()).isEqualTo(row.meals());
+        assertThat(plan.plan().slots().get(0).recipe().getIngredients().get(0).getAmount()).isEqualTo(700);
+    }
+
+    @Test void knownFixedPackageIsOnlyAdviceAndDoesNotRoundShoppingQuantity() {
+        owner.setRole(Role.ADMIN);owner=users.saveAndFlush(owner);
+        var ingredient=ingredients.findByNameIgnoreCase("ryż").orElseThrow();
+        var today=LocalDate.now(ZoneId.of("Europe/Warsaw"));
+        storeOffers.publish(UUID.randomUUID(),new StoreOfferDto.Publish(0,Store.LIDL,ingredient.getId(),"Ryż w opakowaniu",new java.math.BigDecimal("400"),"g",new java.math.BigDecimal("5.00"),
+                1,1,null,false,today,today.plusDays(2),"https://www.lidl.pl/","Potwierdzone opakowanie",Instant.now(),true,true,true));
+        var saved=recipes.saveRecipeDto(recipe("Ryż na 650 g "+UUID.randomUUID(),650),email);var settings=settings(1);
+        var seeded=new Create(settings.requestId(),settings.startDate(),1,2,settings.mealTypes(),settings.stores(),null,"pl",45,
+                settings.planningMode(),settings.budgetMode(),settings.shopping(),List.of(new SavedMeal(settings.startDate(),MealType.LUNCH,saved.getId(),2)));
+        var plan=cycle.createSimple(email,seeded).view();
+        plan=checklists.create(email,plan.id(),new Generate(plan.version(),UUID.randomUUID()));
+        var row=plan.plan().shopping().items().get(0);
+        assertThat(row.amount()).isEqualTo(650);assertThat(row.packageHint()).isNotNull();
+        assertThat(row.packageHint().packageAmount()).isEqualTo(400);assertThat(row.packageHint().packages()).isEqualTo(2);
+        assertThat(row.packageHint().leftoverAmount()).isEqualTo(150);assertThat(row.meals().get(0).amount()).isEqualTo(650);
+    }
+
+    @Test void aiAttemptBudgetPersistsAcrossReservationReleaseAndResume() {
+        var operation=UUID.randomUUID();quotas.reserve(email,operation);
+        quotas.consumeProviderAttempt(email,operation);quotas.consumeProviderAttempt(email,operation);
+        assertThatThrownBy(()->quotas.consumeProviderAttempt(email,operation)).hasMessageContaining("two AI attempts");
+        quotas.release(email,operation);quotas.reserve(email,operation);
+        assertThatThrownBy(()->quotas.consumeProviderAttempt(email,operation)).hasMessageContaining("two AI attempts");
+        quotas.release(email,operation);
+    }
+
+    @Test void generationRepairsOnlyOnceAndSuppliesTheSpecificError() {
+        var bad=recipe("Naprawiany ryż",300);bad.setInstructions(List.of("Usmaż kurczaka, następnie ugotuj ryż."));
+        var good=recipe("Naprawiany ryż",300);
+        when(gemini.generateRecipes(any(RecipeGenerationRequestDto.class),any())).thenReturn(json.writeValueAsString(bad),json.writeValueAsString(good));
+        var plan=generate(cycle.createSimple(email,settings(1)).view(),0);
+        assertThat(plan.plan().slots().get(0).recipe().getName()).isEqualTo("Naprawiany ryż");
+        var requests=org.mockito.ArgumentCaptor.forClass(RecipeGenerationRequestDto.class);
+        verify(gemini,times(2)).generateRecipes(requests.capture(),any());
+        assertThat(requests.getValue().getRequestText()).contains("kurczak","Previous recipe");
+    }
 
     @Test void frozenChecklistSurvivesMealStockChangesAndCommandReplays() throws Exception {
         var stockItem=rice(200d,QuantityAccuracy.EXACT);
@@ -318,6 +415,7 @@ class WeekCycleIntegrationTest {
         var salt=new FridgeIngredient(null,"sól",null,5d,Unit.GRAMS,owner);salt.setQuantityAccuracy(QuantityAccuracy.EXACT);fridge.saveAndFlush(salt);
         var english=recipe("Danie pierwsze",8);english.setIngredients(List.of(new RecipeIngredientDto("Salt",8,"g")));
         var polish=recipe("Danie drugie",4);polish.setIngredients(List.of(new RecipeIngredientDto("sól",4,"g")));
+        english.setInstructions(List.of("Wymieszaj składniki."));polish.setInstructions(List.of("Wymieszaj składniki."));
         when(gemini.generateRecipes(any(RecipeGenerationRequestDto.class),any())).thenReturn(json.writeValueAsString(english),json.writeValueAsString(polish));
         var p=cycle.create(email,new Start(settings(2),List.of(),Set.of())).view();p=generate(p,0);p=generate(p,1);
         var needs=cycle.previewShopping(email,p.id());assertThat(needs.items()).hasSize(1);

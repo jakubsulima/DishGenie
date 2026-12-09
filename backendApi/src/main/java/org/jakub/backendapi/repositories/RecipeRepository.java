@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface RecipeRepository extends JpaRepository<Recipe, Long> {
+    @Query("SELECT r.id FROM Recipe r WHERE r.user.email = :email AND LOWER(r.name) LIKE LOWER(CONCAT('%', :search, '%'))")
+    Page<Long> searchOwnRecipeIds(@Param("email") String email, @Param("search") String search, Pageable pageable);
 
     @Query("SELECT r.id FROM Recipe r WHERE r.locale = :locale AND (r.visibility = :visibility OR r.user.email = :email) ORDER BY r.updatedAt DESC, r.id DESC")
     List<Long> findPlanningCandidates(@Param("email") String email, @Param("locale") ContentLocale locale,

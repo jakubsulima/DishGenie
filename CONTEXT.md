@@ -25,6 +25,15 @@ A checklist of ingredient needs established from agreed meals and home stock at 
 **Manual Shopping Extra**:
 A shopping item intentionally added independently of planned meals.
 
+**Recipe**:
+A dish's ingredients, quantities, preparation instructions and base serving count, independent of where the dish is saved or planned.
+
+**Library Recipe**:
+A **Recipe** saved in a user's recipe collection for later reuse.
+
+**Meal Plan Recipe**:
+A copy of a **Recipe** assigned to a meal in a **Meal Plan**.
+
 **Meal Plan**:
 A user's set of meals planned for specific dates.
 
@@ -50,6 +59,10 @@ A recorded shopping visit retained for historical purchase facts.
 - A **Selected Promotion** does not create a **Shopping Requirement** by itself.
 - Before a **Shopping List** is established, removing the last planned meal needing an ingredient removes its **Shopping Requirement**; recorded purchases remain historical facts.
 - A **Manual Shopping Extra** remains independent of meal changes.
+- A **Library Recipe** may be used for multiple meals as independent **Meal Plan Recipes**.
+- A **Meal Plan Recipe** may be saved as a **Library Recipe** while preserving its recipe content.
+- Editing a **Meal Plan Recipe** does not change its source **Library Recipe**; editing or removing a **Library Recipe** does not change existing **Meal Plan Recipes**.
+- Confirming sufficient home stock while preparing a **Shopping List** resolves that list's shopping need without changing the amount of any **Fridge Item**.
 - Outstanding **Manual Shopping Extras** carry over when the **Active Meal Plan** changes, without creating duplicate purchase intents; purchased extras remain historical facts.
 - A user has at most one **Active Meal Plan**.
 - Successfully replacing an **Active Meal Plan** preserves the previous plan as an **Archived Meal Plan**; an unsuccessful replacement leaves the current plan active.
@@ -79,11 +92,15 @@ A recorded shopping visit retained for historical purchase facts.
 > **Dev:** "Should correcting several receipt-scanned **Fridge Items** require opening a separate screen?"
 > **Domain expert:** "No - editing should stay lightweight and easy to repeat on mobile."
 
+> **Dev:** "If someone adds a **Library Recipe** to a **Meal Plan** and changes its ingredients there, does the saved recipe change too?"
+> **Domain expert:** "No - the meal has its own **Meal Plan Recipe**. They can explicitly save that version in their collection."
+
 ## Flagged ambiguities
 
 - "product" was used to mean **Fridge Item**; resolved: use **Fridge Item** for the broader user-facing concept.
 - Selecting a promotion was ambiguous between planning input and purchase intent; resolved: a **Selected Promotion** is planning input. Independent purchase intent is a **Manual Shopping Extra**.
 - A simple shopping checklist was being conflated with a **Shopping Trip**; resolved: checklist marks have no shopping-session lifecycle. Existing **Shopping Trips** retain historical purchase facts.
+- A shared recipe format was being conflated with one automatically synchronized recipe; resolved: **Library Recipes** and **Meal Plan Recipes** share recipe content concepts while retaining independent changes.
 
 ## Weekly meal planning
 

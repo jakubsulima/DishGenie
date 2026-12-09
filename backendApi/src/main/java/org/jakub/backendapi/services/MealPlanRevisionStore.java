@@ -40,8 +40,9 @@ public class MealPlanRevisionStore {
         if (plan.getVersion() != input.version()) throw error(HttpStatus.CONFLICT);
         var slot = plans.get(email, planId).plan().slots().stream().filter(s -> s.id().equals(slotId)).findFirst().orElseThrow(() -> error(HttpStatus.NOT_FOUND));
         var doc=plans.get(email,planId).plan();
+        plans.assertSimpleGenerationIdle(planId,doc);
         if(doc.schemaVersion()>=4 && !cycleSupport.forSlot(doc,slotId).status().equals("PLANNED")) throw error(HttpStatus.CONFLICT);
-        if (slot.recipe() == null || slot.locked() || slot.skipped()) throw error(HttpStatus.CONFLICT);
+        if (slot.recipe() == null || slot.locked() && doc.schemaVersion()!=org.jakub.backendapi.dto.MealPlanDto.SIMPLE_PLAN_SCHEMA || slot.skipped()) throw error(HttpStatus.CONFLICT);
         var entity = new MealPlanRevision(); entity.setId(input.requestId()); entity.setPlan(plan); entity.setCreatedAt(Instant.now()); entity.setStatus("PREPARING");
         Data data = new Data(slotId, input, null, null); entity.setDocument(json.writeValueAsString(data)); revisions.saveAndFlush(entity);
         return new Reservation(data, true);

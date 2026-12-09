@@ -83,7 +83,7 @@ class PromotionFirstPlannerIntegrationTest {
         assertThatThrownBy(() -> generation.generate(email, plan.id(), slot.id(), new Generate(plan.version(), UUID.randomUUID())))
                 .isInstanceOf(AppException.class).hasMessageContaining("enough confirmed prices");
         assertThat(plans.get(email, plan.id()).plan().slots().get(0).recipe()).isNull();
-        verify(gemini, times(3)).generateRecipes(any(RecipeGenerationRequestDto.class), any());
+        verify(gemini, times(2)).generateRecipes(any(RecipeGenerationRequestDto.class), any());
     }
     @Test void halfCoverageAloneDoesNotAllowAiToIgnoreTheSecondChosenPromotion() {
         publish("ryż", "500", "g", "3.99", false, null);

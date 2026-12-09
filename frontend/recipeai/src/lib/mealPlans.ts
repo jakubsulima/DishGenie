@@ -1,3 +1,4 @@
+import type { RecipeContent } from './recipe';
 import { durableIntent, clearIntent, cycleMutation, type Cycle } from "./weekCycle";
 import axios from "axios";
 import { apiClient, ensureCsrfToken } from "./hooks";
@@ -7,6 +8,7 @@ export type MealType = "BREAKFAST" | "LUNCH" | "DINNER";
 export type PlanStore = "LIDL" | "BIEDRONKA";
 export interface PlanSettings {
   requestId: string;
+  savedMeals?: { date: string; mealType: MealType; recipeId: number; servings: number }[];
   cyclePreferences?: boolean;
   startDate: string;
   dayCount: number;
@@ -23,15 +25,7 @@ export interface PlanSettings {
   weekExceptions?: import("./weekCycle").WeekException[];
   priorityFridgeIds?: number[];
 }
-export interface PlanRecipe {
-  locale?: "pl" | "en";
-  name: string;
-  description: string;
-  timeToPrepare: string;
-  servings: number;
-  ingredients: { name: string; amount: number; unit: string }[];
-  instructions: string[];
-}
+export interface PlanRecipe extends RecipeContent { description: string; servings: number }
 export interface PlanSlot {
   id: string;
   date: string;
@@ -44,13 +38,15 @@ export interface PlanSlot {
   generationStatus: "RUNNING" | "COMPLETED" | "FAILED" | null;
   generationStartedAt: string | null;
 }
+export interface MealUse { slotId: string; date: string; mealType: MealType; recipeName: string; amount: number | null; unit: string; ingredientNames: string[] }
+export interface PackageHint { productName: string; store: PlanStore; packageAmount: number; unit: string; packages: number; leftoverAmount: number; conditions: string; validTo: string; sourceUrl: string }
 export interface PlanShopping {
   frozen?: boolean;
   basketOption?: string | null; quote?: import("./planPricing").PlanQuote | null;
   calculatedAt: string;
   checkedKeys: string[];
   items: { key: string; name: string; amount: number | null; unit: string;
-    usedFromFridge: number; slotIds: string[]; needsReview: boolean; manual?: boolean }[];
+    usedFromFridge: number; slotIds: string[]; needsReview: boolean; manual?: boolean; meals?: MealUse[]; packageHint?: PackageHint | null }[];
 }
 export interface MealPlan {
   id: string;

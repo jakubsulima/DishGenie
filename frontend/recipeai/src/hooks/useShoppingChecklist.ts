@@ -88,5 +88,9 @@ export default function useShoppingChecklist(initial: MealPlan, account: string)
     catch { setFailure('offline'); }
   }
 
-  return { plan: applyChecklistCommands(cache.plan, cache.commands), pending: cache.commands.length > 0, failure, change, retry, discard };
+  function adopt(saved: MealPlan) {
+    if (saved.id === initial.id && !sending.current && !current.current.commands.length && saved.version >= current.current.plan.version)
+      commit({ plan: saved, commands: [] });
+  }
+  return { adopt, plan: applyChecklistCommands(cache.plan, cache.commands), pending: cache.commands.length > 0, failure, change, retry, discard };
 }

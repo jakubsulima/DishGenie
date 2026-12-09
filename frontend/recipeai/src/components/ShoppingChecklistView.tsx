@@ -9,9 +9,9 @@ import PlannerMenu from './PlannerMenu';
 type Editor = { item: ChecklistItem | null; name: string; amount: string; unit: string };
 const field = 'mt-1 min-h-12 w-full rounded-lg border border-primary/20 px-3';
 
-export default function ShoppingChecklistView({ items, checkedKeys, onChange, options, status, readOnly = false }: {
+export default function ShoppingChecklistView({ items, checkedKeys, onChange, options, status, renderDetails, detailsBusy = false, detailsDirty = false, readOnly = false }: {
   items: ChecklistItem[]; checkedKeys: string[]; onChange: (change: ChecklistChange) => void;
-  options?: ReactNode; status?: ReactNode; readOnly?: boolean;
+  options?: ReactNode; status?: ReactNode; readOnly?: boolean; renderDetails?: (item: ChecklistItem) => ReactNode; detailsBusy?: boolean; detailsDirty?: boolean;
 }) {
   const { t, locale } = useLanguage();
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -46,7 +46,7 @@ export default function ShoppingChecklistView({ items, checkedKeys, onChange, op
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editor || !editor.name.trim()) return;
+    if (!editor || !editor.name.trim() || detailsBusy || detailsDirty && !window.confirm(t('Discard unfinished changes?'))) return;
     const amount = editor.amount.trim() ? Number(editor.amount.replace(',', '.')) : null;
     if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) return;
     const values = { name: editor.name.trim(), amount, unit: editor.unit.trim() || null };
@@ -63,7 +63,7 @@ export default function ShoppingChecklistView({ items, checkedKeys, onChange, op
             onChange={() => toggle(item)} />
         </label>
         <button type="button" className="flex min-h-12 min-w-0 flex-1 items-baseline justify-between gap-3 py-3 text-left disabled:opacity-70"
-          disabled={readOnly} aria-label={t('Edit {name}', { name: item.name })}
+          disabled={readOnly && !renderDetails} aria-label={t('Edit {name}', { name: item.name })}
           onClick={() => setEditor({ item, name: item.name, amount: item.amount === null ? '' : String(item.amount), unit: item.unit ?? '' })}>
           <span className={`min-w-0 break-words font-semibold ${checked.has(item.key) ? 'text-primary/55 line-through' : ''}`}>{item.name}</span>
           <span className={`shrink-0 text-right text-sm ${item.needsReview ? 'text-amber-800' : 'text-primary/70'}`}>
@@ -94,8 +94,10 @@ export default function ShoppingChecklistView({ items, checkedKeys, onChange, op
       <button type="button" className="min-h-11 underline" onClick={() => { onChange({ action: 'CHECK', key: undo.key, checked: undo.checked }); setUndo(null); }}>{t('Undo')}</button>
       <button type="button" className="min-h-11 min-w-11" aria-label={t('Close')} onClick={() => setUndo(null)}>×</button>
     </div>}
-    <PlannerDialog sheet open={editor !== null} title={t(editor?.item ? 'Edit product' : 'Add product')} onClose={() => setEditor(null)}>
-      {editor && <form className="space-y-4" onSubmit={save}>
+    <PlannerDialog sheet open={editor !== null} title={t(editor?.item ? 'Edit product' : 'Add product')} onClose={() => { if (!detailsBusy && (!detailsDirty || window.confirm(t('Discard unfinished changes?')))) setEditor(null); }}>
+      {editor?.item && renderDetails?.(editor.item)}
+      {editor && !readOnly && <form className="space-y-4" onSubmit={save}>
+        <fieldset disabled={detailsBusy} className="space-y-4">
         <label className="block text-sm font-semibold">{t('Name')}<input required maxLength={100} value={editor.name} className={field}
           onChange={event => setEditor({ ...editor, name: event.target.value })} /></label>
         <div className="grid grid-cols-2 gap-3">
@@ -106,7 +108,8 @@ export default function ShoppingChecklistView({ items, checkedKeys, onChange, op
         </div>
         <button type="submit" className="min-h-12 w-full rounded-xl bg-primary px-4 py-3 font-semibold text-white">{t(editor.item ? 'Save' : 'Add')}</button>
         {editor.item && <button type="button" className="min-h-11 w-full text-sm font-semibold text-red-700"
-          onClick={() => { onChange({ action: 'REMOVE', key: editor.item!.key }); setUndo(null); setEditor(null); }}>{t('Remove product')}</button>}
+          onClick={() => { if (detailsBusy || detailsDirty && !window.confirm(t('Discard unfinished changes?'))) return; onChange({ action: 'REMOVE', key: editor.item!.key }); setUndo(null); setEditor(null); }}>{t('Remove product')}</button>}
+        </fieldset>
       </form>}
     </PlannerDialog>
   </div>;

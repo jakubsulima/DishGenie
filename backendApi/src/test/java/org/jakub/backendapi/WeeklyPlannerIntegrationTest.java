@@ -418,7 +418,7 @@ class WeeklyPlannerIntegrationTest {
         assertThatThrownBy(() -> generation.generate(email, plan.id(), plan.plan().slots().get(0).id(), new Generate(plan.version(), UUID.randomUUID())))
                 .isInstanceOf(AppException.class);
         assertThat(plans.get(email, plan.id()).plan().slots().get(0).recipe()).isNull();
-        verify(gemini, times(3)).generateRecipes(any(RecipeGenerationRequestDto.class), any());
+        verify(gemini, times(2)).generateRecipes(any(RecipeGenerationRequestDto.class), any());
     }
     @Test void substitutionRejectsTheOldIngredientEvenWhenReturnedUnderAnAlias() {
         var plan = generated(1); var rice = ingredient("ryż"); alias(rice, "ziarno ryżowe"); ingredient("brokuł");
