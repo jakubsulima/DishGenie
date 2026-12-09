@@ -221,10 +221,16 @@ Użytkownik zakończył pytania; poniższe punkty nie stanowią oczekujących py
 - Frontend: 264 testy w 40 plikach przeszło. Obejmują wybór przepisu przed generowaniem, zapis z jadłospisu, skalowanie, przegląd i pominięcie zapasów, szczegóły opakowań oraz dotychczasową kolejkę checklisty.
 - Testy HTTP dostawcy AI potwierdzają, że ponowienia i model zapasowy nie przekraczają dwóch rzeczywistych żądań. Test trwałej rezerwacji potwierdza, że zwolnienie i wznowienie nie zerują licznika.
 - Test przeglądarkowy z rzeczywistym API i izolowaną bazą sprawdza checklistę przy 320, 390 i 1440 px, utratę odpowiedzi, odtworzenie odhaczeń i stałość listy po edycji dania. Dodatkowy scenariusz przechodzi przez zmianę porcji, zapis do biblioteki, wybór zapisanego przepisu w nowym planie oraz potwierdzenie niepewnego zapasu. Potwierdza zachowanie wartości odżywczych, brak podwójnego skalowania, brak zmiany lodówki i brak dodatkowych wywołań AI. Obejrzano mobilne zrzuty ekranu formularza i przeglądu zapasów.
-- Typecheck, kompilacja produkcyjna i sprawdzenie nieużywanego kodu przeszły. Lint pozostawia istniejące ostrzeżenie Fast Refresh w `visual-check.tsx`, bez błędów.
+- Typecheck, kompilacja produkcyjna i sprawdzenie nieużywanego kodu frontendu przeszły. Lint pozostawia istniejące ostrzeżenie Fast Refresh w `visual-check.tsx`, bez błędów.
 - Testy backendu uruchomiono w izolowanym katalogu wynikowym `/private/tmp/recipeai-push-verification-build`, ponieważ w standardowym katalogu kompilacji odtwarzały się zduplikowane pliki z dopiskiem „2.class”. Nie zmieniano z tego powodu źródłowej konfiguracji projektu.
 - Nie wykonywano publikacji produkcyjnej ani płatnego generowania podczas testów; odpowiedzi dostawcy AI były kontrolowane w testach.
 
 ## Przygotowanie publikacji zmian
 
 Zmiany połączono z aktualnym `origin/develop` opartym na `e45b558`, zachowując nowszą weryfikację aktualności promocji, wybór ofert i konfigurację ich dostępności. Na połączonej wersji powtórzono pełny backend, testy frontendu, kontrolę typów, build, lint oraz cztery scenariusze przeglądarkowe. Lokalnego katalogu z wcześniejszymi niezacommitowanymi zmianami nie resetowano.
+
+## Korekta po sprawdzeniu CI na PR #107
+
+Pierwsza weryfikacja lokalna nie obejmowała backendowego `unusedJava` ani pełnego zestawu Playwright z atrapami API. CI uruchomione zdarzeniem `pull_request` na commicie `610c249` wykryło nieużywany import oraz pięć błędów scenariuszy przeglądarkowych. PR scalono o 11:01:00 UTC, przed zakończeniem tego przebiegu o 11:01:28 UTC. Przyczyny ustawień pozwalających na taki merge nie ustalono, ponieważ integracja nie udostępnia odczytu ochrony gałęzi.
+
+Usunięto import `HttpStatus`, dodano do atrap odpowiedź podglądu zapasów i uwzględniono opcjonalny przegląd w scenariuszu promocji. Test sprawdza, że podgląd nie tworzy listy, a pominięcie przeglądu tworzy ją dokładnie raz. Po poprawce `unusedJava` przechodzi, pełny `npm run test:e2e` daje 50 zaliczonych testów i 23 warunkowo pominięte, a lint zmienionych scenariuszy nie zgłasza błędów. Workflow uruchamia się także po pushu na `develop`; publikacja nadal wymaga pushu do domyślnej gałęzi.

@@ -6,7 +6,6 @@ import org.jakub.backendapi.dto.MealPlanDto.*;
 import org.jakub.backendapi.entities.Enums.RecipeVisibility;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.http.HttpStatus;
 import java.util.*;
 import static org.jakub.backendapi.services.WeekCycleSupport.*;
 
