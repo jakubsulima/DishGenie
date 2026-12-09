@@ -89,6 +89,10 @@ body {
 .planner-week-compact .planner-day-section,
 .planner-week-compact article { scroll-margin-top: 10rem; }
 
+/* A short day must still fill the space below the sticky day selector. */
+.planner-day-content { min-height: calc(100dvh - 15rem); }
+.planner-week-compact .planner-day-content { min-height: calc(100dvh - 10rem); }
+
 .shopping-action-bar {
   position: fixed;
   z-index: 35;
