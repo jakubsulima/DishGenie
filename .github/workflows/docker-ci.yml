@@ -417,11 +417,15 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.TEMURIN_JAVA_VERSION }}
-          cache: gradle
+
+      - name: Setup Gradle dependency cache
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          cache-read-only: false
 
       - name: Compile backend
         working-directory: backendApi
-        run: ./gradlew compileJava --no-daemon -Dorg.gradle.vfs.watch=false
+        run: python3 ../.github/scripts/gradle_ci.py ./gradlew compileJava --no-daemon -Dorg.gradle.vfs.watch=false
 
   backend-test:
     name: Backend Test
@@ -439,11 +443,15 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.TEMURIN_JAVA_VERSION }}
-          cache: gradle
+
+      - name: Setup Gradle dependency cache
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          cache-read-only: false
 
       - name: Run backend tests
         working-directory: backendApi
-        run: ./gradlew test --no-daemon -Dorg.gradle.vfs.watch=false
+        run: python3 ../.github/scripts/gradle_ci.py ./gradlew test --no-daemon -Dorg.gradle.vfs.watch=false
 
   backend-unused-code:
     name: Backend Unused Code
@@ -461,11 +469,15 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.TEMURIN_JAVA_VERSION }}
-          cache: gradle
+
+      - name: Setup Gradle dependency cache
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          cache-read-only: false
 
       - name: Run PMD unused-code rules
         working-directory: backendApi
-        run: ./gradlew unusedJava --no-daemon -Dorg.gradle.vfs.watch=false
+        run: python3 ../.github/scripts/gradle_ci.py ./gradlew unusedJava --no-daemon -Dorg.gradle.vfs.watch=false
 
       - name: Upload PMD report
         if: always()
@@ -479,7 +491,7 @@ jobs:
     name: Backend Testcontainers Integration
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    needs: changes
+    needs: [changes, backend-test]
     if: needs.changes.outputs.backend == 'true'
 
     steps:
@@ -491,7 +503,11 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.TEMURIN_JAVA_VERSION }}
-          cache: gradle
+
+      - name: Setup Gradle dependency cache
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          cache-read-only: false
 
       - name: Run Testcontainers-style integration tests when present
         shell: bash
@@ -499,7 +515,7 @@ jobs:
           set -euo pipefail
           if find backendApi/src/test/java -name '*IT.java' | grep -q .; then
             cd backendApi
-            ./gradlew test --tests '*IT' --no-daemon -Dorg.gradle.vfs.watch=false
+            python3 ../.github/scripts/gradle_ci.py ./gradlew test --tests '*IT' --no-daemon -Dorg.gradle.vfs.watch=false
           else
             echo "No *IT.java integration tests found. Skipping Testcontainers check."
           fi
@@ -588,12 +604,17 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.TEMURIN_JAVA_VERSION }}
-          cache: gradle
+
+      - name: Setup Gradle dependency cache
+        if: matrix.language == 'java-kotlin' && needs.changes.outputs.backend == 'true'
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          cache-read-only: false
 
       - name: Build backend for CodeQL
         if: matrix.language == 'java-kotlin' && needs.changes.outputs.backend == 'true'
         working-directory: backendApi
-        run: ./gradlew compileJava --no-daemon -Dorg.gradle.vfs.watch=false
+        run: python3 ../.github/scripts/gradle_ci.py ./gradlew compileJava --no-daemon -Dorg.gradle.vfs.watch=false
 
       - name: Analyze CodeQL
         if: (matrix.language == 'javascript-typescript' && needs.changes.outputs.frontend == 'true') || (matrix.language == 'java-kotlin' && needs.changes.outputs.backend == 'true')
@@ -817,7 +838,7 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
 
       - name: Test required-check validation
-        run: python3 -m unittest discover -s .github/scripts -p 'test_required_checks.py'
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 
       - name: Require all applicable quality checks
         env:
