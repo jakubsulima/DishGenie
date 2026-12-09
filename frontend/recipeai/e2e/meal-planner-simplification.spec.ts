@@ -22,7 +22,8 @@ for (const width of [320, 390, 1440]) {
         recipe: index ? null : { name, description: "A test recipe", timeToPrepare: "30 min", servings: 2, ingredients: [{ name: "Rice", amount: 300, unit: "g" }], instructions: ["Cook the rice."] },
         generationId: null, generationStatus: null, generationStartedAt: null })),
     } };
-    let accepted = 0;
+    saved.plan.shopping = { frozen: true, calculatedAt: new Date().toISOString(), checkedKeys: [], items: [
+      {key:'rice',name:'Rice',amount:300,unit:'g',usedFromFridge:0,slotIds:['slot-0'],needsReview:false}] };
     await page.route("**/v2/offers?**", route => route.fulfill({ json: { offers: [], sourceStatus: "MANUAL_REVIEW_ONLY" } }));
     await page.route("**/v2/shopping-preferences", route => route.fulfill({ json: saved.plan.settings }));
     await page.route("**/v3/meal-plans**", async route => {
@@ -31,13 +32,13 @@ for (const width of [320, 390, 1440]) {
       if (path.endsWith("/generations/latest")) return route.fulfill({ json: null });
       if (path.endsWith("/generations")) return route.fulfill({ status: 429, json: { message: "Test allowance exhausted" } });
       if (path.endsWith("/revisions/latest")) return route.fulfill({ json: {} });
-      if (path.endsWith("/accept")) accepted++;
+
       if (path.endsWith("/quote-preview")) return route.fulfill({ json: { planId: saved.id, planVersion: saved.version, shoppingDate: today, budget: null,
         calculatedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 900000).toISOString(),
         baskets: [{ option: "LIDL", stores: ["LIDL"], knownTotal: 42, pricedItems: 4, missingItems: 3, budgetStatus: "INCOMPLETE", items: [] }] } });
       return route.fulfill({ json: saved });
     });
-    await page.goto("/MealPlanner");
+    await page.goto("/MealPlanner?plan=fixture-plan");
     const first = page.locator('article[id^="meal-slot-"]').first();
     await expect(first.getByRole("button", { name, exact: true })).toBeVisible();
     // Keep the entire first meal readable without scrolling, including at 320px.
@@ -81,7 +82,7 @@ for (const width of [320, 390, 1440]) {
     expect(await page.evaluate(() => document.querySelector("dialog[open]")?.contains(document.activeElement))).toBe(true);
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
     page.once("dialog", dialog => dialog.dismiss());
-    await page.getByRole("button", { name: "Go to shopping", exact: true }).click();
+    await page.getByRole("link", { name: /Open shopping list/ }).click();
     await expect(page).toHaveURL(/\/MealPlanner/);
     await options.click(); await page.getByRole("button", { name: "Edit recipe", exact: true }).click();
     await expect(dialog.getByLabel("Recipe name")).toHaveValue("Unfinished recipe draft");
@@ -95,14 +96,10 @@ for (const width of [320, 390, 1440]) {
     await expect(page.getByRole("alert")).toContainText("Generation limit reached");
     await expect(first.getByRole("button", { name, exact: true })).toBeVisible();
     page.once("dialog", dialog => dialog.accept());
-    await page.getByRole("button", { name: "Go to shopping", exact: true }).click();
+    await page.getByRole("link", { name: /Open shopping list/ }).click();
     await expect(page).toHaveURL(/\/ShoppingList/);
-    expect(accepted).toBe(0);
-    await expect(page.getByRole("button", { name: "Accept plan and create shopping list" })).toBeVisible();
-    await page.getByRole("button",{name:"Prices",exact:true}).click();
-    await page.getByRole("button",{name:"Compare prices",exact:true}).click();
-    await expect(page.getByText(/3 without a price/)).toBeVisible();
-    await expect(page.getByText("This is the priced subtotal, not the full shopping cost.", { exact: true })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Rice', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Start shopping|Finish shopping|Prices/ })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
@@ -122,22 +119,11 @@ for (const width of [360,390,1440]) test(`browsing offers does not carry selecti
   await page.route('**/v2/offers?**',route=>route.fulfill({json:{sourceStatus:'LIVE_LEAFLET_REVIEWED',importSummary:{title:'Current leaflet',pages:97,reviewedCandidates:313,products:1,importSeconds:5.4,paidApiCostUsd:'0.00',excludedReasons:{REGIONAL_AVAILABILITY:7},sourceUrl:'https://www.lidl.pl/c/nasze-gazetki/s10008614'},offers:[{id:'rice',version:0,details:{store:'LIDL',productName:'Rice offer',packageAmount:500,unit:'g',packagePrice:3.99,minimumPackages:2,packageMultiple:2,maximumPackages:6,loyaltyRequired:true,couponRequired:true,validFrom:today,validTo:localDateInput(2),conditions:'Two packages and a specific coupon.',sourceUrl:'https://www.lidl.pl/p/test'}}]}}));
   await page.route('**/v4/meal-plans/start-simple',route=>{started=route.request().postDataJSON();return route.fulfill({status:429,json:{message:'Controlled quota limit'}});});
   await page.goto('/ShoppingList');
-  const promotions=page.getByRole('button',{name:'Promotions',exact:true});
-  await expect(promotions).toHaveAttribute('aria-expanded','false');
-  await expect(page.getByRole('button',{name:'Load offers',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('checkbox',{name:'Mark Tomatoes as bought',exact:true})).toBeVisible();
-  const actions=page.getByRole('group',{name:'Shopping actions',exact:true});
-  const actionsBox=(await actions.boundingBox())!;
-  expect(actionsBox.y+actionsBox.height).toBeLessThanOrEqual(844);
-  await expect(actions.getByRole('button',{name:'＋ Add',exact:true})).toBeVisible();
-  await promotions.click(); await page.getByRole('button',{name:'Load offers',exact:true}).click();
-  await expect(page.getByText('Rice offer',{exact:true})).toBeVisible();
-  await expect(page.getByText('Coupon',{exact:true})).toBeVisible();
-  await page.screenshot({path:`/tmp/planner-promotions-${width}.png`,fullPage:true});
-  await expect(page.getByText(/97 pages|313 offers|API cost|Import time|REGIONAL_AVAILABILITY/)).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Tomatoes', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Promotions', exact: true })).toHaveCount(0);
   expect(await page.evaluate(()=>localStorage.getItem('recipeai-offers-ready'))).toBe(localDateInput(5));
-  await promotions.click(); await promotions.click(); expect(refreshes).toBe(1);
-  const week=page.getByRole('link',{name:'My week',exact:true}); await expect(week).toHaveAttribute('href','/MealPlanner'); await week.click();
+  await page.goto('/MealPlanner?new=1');
+  expect(refreshes).toBe(0);
   await expect(page.getByRole('heading', { name: 'Current promotions' })).toBeVisible();
   const choice = page.getByRole('checkbox', { name: /Use offer: Rice offer/ });
   await expect(choice).not.toBeChecked();

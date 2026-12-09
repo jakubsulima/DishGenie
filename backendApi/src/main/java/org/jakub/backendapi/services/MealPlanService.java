@@ -257,6 +257,7 @@ public class MealPlanService {
     }
     private Shopping synchronizedShopping(MealPlan plan, Document d, List<Slot> slots) {
         if (d.shopping() == null) return null;
+        if (d.shopping().frozen()) return d.shopping();
         Shopping calculated = aggregate(plan, d, slots);
         Set<String> checked = new HashSet<>(d.shopping().checkedKeys());
         checked.retainAll(calculated.items().stream().map(ShoppingItem::key).toList());
@@ -282,13 +283,14 @@ public class MealPlanService {
         assertIdle(d);
         assertSimpleGenerationIdle(id, d);
         boolean simple = d.schemaVersion() == SIMPLE_PLAN_SCHEMA;
-        Shopping shopping = simple ? aggregation.retainChecks(aggregate(plan, d, d.slots()), d.shopping()) : d.shopping();
+        Shopping shopping = simple && (d.shopping() == null || !d.shopping().frozen())
+                ? aggregation.retainChecks(aggregate(plan, d, d.slots()), d.shopping()) : d.shopping();
         if (shopping == null || shopping.items().stream().noneMatch(i -> i.key().equals(input.key())
                 && (!simple || i.needsReview() || i.amount() == null || i.amount() > 0))) throw notFound();
         Set<String> checked = new HashSet<>(shopping.checkedKeys());
         if (input.checked()) checked.add(input.key()); else checked.remove(input.key());
         return save(plan, new Document(d.schemaVersion(), d.settings(), d.status(), d.slots(),
-                new Shopping(shopping.calculatedAt(), shopping.items(), checked, shopping.basketOption(), shopping.quote(), shopping.syncRequestId()), d.cycle()));
+                new Shopping(shopping.calculatedAt(), shopping.items(), checked, shopping.basketOption(), shopping.quote(), shopping.syncRequestId(), shopping.frozen()), d.cycle()));
     }
     @Transactional
     public View priceChanged(String email, UUID id, long version) {
@@ -305,6 +307,9 @@ public class MealPlanService {
     private View save(MealPlan plan, Document document) {
         if (plan.getDocument() != null && read(plan).schemaVersion() > document.schemaVersion())
             throw conflict("Update the planner before changing this document.");
+        if (plan.getDocument()!=null && read(plan).shopping()!=null && read(plan).shopping().frozen()
+                && (document.shopping()==null || !document.shopping().frozen()))
+            document=document.withSlots(document.slots(),document.status(),read(plan).shopping());
         plan.setDocument(json.writeValueAsString(document));
         return view(plans.saveAndFlush(plan));
     }

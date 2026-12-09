@@ -25,9 +25,11 @@ public class WeekCycleService {
     private final ShoppingTripRepository trips;
     private final MealPlanCandidateService candidates;
     private final PreparedPortionService portions;
+    private final MealPlanWorkspaceService workspace;
     public WeekCycleService(WeekCycleSupport s,MealPlanService plans,PlanRecipeValidationService validation,
             FridgeInventoryOperationService inventory,ServingScalingService scaling,UnitConversionService units,
-            IngredientNormalizationService names,ShoppingTripRepository trips,MealPlanCandidateService candidates,PreparedPortionService portions) {
+            IngredientNormalizationService names,ShoppingTripRepository trips,MealPlanCandidateService candidates,PreparedPortionService portions,MealPlanWorkspaceService workspace) {
+        this.workspace=workspace;
         this.portions=portions;this.s=s;this.plans=plans;this.validation=validation;this.inventory=inventory;this.scaling=scaling;this.units=units;this.names=names;this.trips=trips;this.candidates=candidates;
     }
     @Transactional
@@ -63,7 +65,9 @@ public class WeekCycleService {
                 if(!batchSlots.add(source.id())||!batchSlots.add(target.id())) throw error("Cooking allocations overlap",HttpStatus.BAD_REQUEST);
             }
             var next=new Document(schema,d.settings(),Status.DRAFT,slots,null,new Cycle(input.exceptions(),input.priorityFridgeIds(),List.of(),false));
-            return new Started(s.save(p,next),UUID.nameUUIDFromBytes(("week-start:"+id).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            var saved = s.save(p,next);
+            if (schema == MealPlanDto.SIMPLE_PLAN_SCHEMA) workspace.begin(email, saved.id());
+            return new Started(saved,UUID.nameUUIDFromBytes(("week-start:"+id).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         });
     }
     @Transactional(readOnly=true)

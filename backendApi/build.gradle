@@ -89,6 +89,9 @@ test {
     def browserPlannerSmoke = System.getenv('RUN_BROWSER_PLANNER_SMOKE') ?: '0'
     inputs.property('runBrowserPlannerSmoke', browserPlannerSmoke)
     if (browserPlannerSmoke == '1') outputs.upToDateWhen { false }
+    def checklistBrowser = System.getenv('RUN_CHECKLIST_BROWSER') ?: '0'
+    inputs.property('runChecklistBrowser', checklistBrowser)
+    if (checklistBrowser == '1') outputs.upToDateWhen { false }
     def livePriceSmoke = System.getenv('RUN_LIVE_PRICE_SMOKE') ?: '0'
     inputs.property('runLivePriceSmoke', livePriceSmoke)
     if (livePriceSmoke == '1') outputs.upToDateWhen { false }

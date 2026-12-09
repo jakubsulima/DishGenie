@@ -71,6 +71,15 @@ for (const mobile of [false, true]) {
       }
       await route.fulfill({ json: saved });
     });
+    await page.route('**/v4/meal-plans/workspace', route => route.fulfill({ json: { activePlanId: saved?.id ?? null, preparingPlanId: null } }));
+    await page.route('**/v4/meal-plans/*/checklist*', route => {
+      const body = route.request().postDataJSON();
+      if (new URL(route.request().url()).pathname.endsWith('/checklist')) {
+        saved!.plan.shopping = { frozen: true, calculatedAt: new Date().toISOString(), checkedKeys: [], items: [
+          {key:'rice',name:'Rice',amount:200,unit:'g',usedFromFridge:400,slotIds:['slot-0','slot-1'],needsReview:false}] };
+      } else saved!.plan.shopping!.checkedKeys = body.checked ? [body.key] : [];
+      saved!.version++;return route.fulfill({ json: saved });
+    });
     await page.goto("/MealPlanner");
     await page.getByRole("button", { name: mobile ? "Zaplanuj tydzień" : "Plan the week" }).click();
     await page.getByRole("button", { name: mobile ? "Zatrzymaj po tym daniu" : "Stop after this meal" }).click();
@@ -80,18 +89,14 @@ for (const mobile of [false, true]) {
     await expect(page.getByRole("heading", { name: mobile ? "Ryż DINNER" : "Rice DINNER" })).toBeVisible();
     expect(generationRequests).toHaveLength(2);
     expect(generationRequests[1]).not.toBe(generationRequests[0]);
-    await page.getByRole("button", { name: mobile ? "Przejdź do zakupów" : "Go to shopping" }).click();
-    await page.getByRole("button", { name: mobile ? "Zaakceptuj plan i utwórz listę zakupów" : "Accept plan and create shopping list" }).click();
-    await page.getByRole("checkbox", { name: "Rice", exact: true }).click();
-    await page.getByText(mobile?"W koszyku (1)":"In basket (1)",{exact:true}).click();
-    await expect(page.getByRole("checkbox", { name: "Rice", exact: true })).toBeEnabled();
+    await page.getByRole("button", { name: mobile ? "Utwórz listę zakupów" : "Create shopping list" }).click();
+    await page.getByRole('checkbox', { name: 'Rice', exact: true }).click();
+    await page.locator('summary').filter({ hasText: mobile ? /Zaznaczone produkty/ : /Checked items/ }).click();
+    await expect(page.getByRole('checkbox', { name: 'Rice', exact: true })).toBeChecked();
     await page.reload();
-    await page.getByText(mobile?"W koszyku (1)":"In basket (1)",{exact:true}).click();
-    await expect(page.getByRole("checkbox", { name: "Rice", exact: true })).toBeChecked();
-    await page.getByRole("button",{name:mobile ? "Ceny" : "Prices",exact:true}).click();
-    await page.getByRole("button", { name: mobile ? "Porównaj ceny" : "Compare prices" }).click();
-    await expect(page.getByText(mobile ? "Niepełna wycena — brakujące ceny" : "Incomplete quote — missing prices")).toHaveCount(1);
-    await expect(page.getByText(mobile ? "Brak zweryfikowanych cen" : "No verified prices", { exact: true })).toHaveCount(1);
+    await page.locator('summary').filter({ hasText: mobile ? /Zaznaczone produkty/ : /Checked items/ }).click();
+    await expect(page.getByRole('checkbox', { name: 'Rice', exact: true })).toBeChecked();
+    await expect(page.getByRole('button', { name: /Finish shopping|Zakończ zakupy|Prices|Ceny/ })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `/tmp/meal-planner-${mobile ? "mobile" : "desktop"}.png`, fullPage: true });
   });

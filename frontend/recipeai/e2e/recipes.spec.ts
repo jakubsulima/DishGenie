@@ -32,7 +32,7 @@ test("guest is prompted to log in before generating a shopping list from a publi
   ).toBeVisible();
 });
 
-test("recipe ingredients open the manual list even with a current meal plan", async ({
+test("recipe ingredients extend the saved manual list without discarding existing amounts", async ({
   page,
 }) => {
   await mockAuthenticatedRecipesApi(page);
@@ -58,12 +58,12 @@ test("recipe ingredients open the manual list even with a current meal plan", as
 
   await expect(page).toHaveURL(/\/ShoppingList\?manual=1$/);
   await expect(
-    page.getByRole("heading", { name: "Shopping List" }),
+    page.getByRole("heading", { name: "Shopping list" }),
   ).toBeVisible();
   const pasta = page.getByRole("listitem").filter({
-    has: page.getByRole("checkbox", { name: "Mark Pasta as bought" }),
+    has: page.getByRole("checkbox", { name: "Pasta", exact: true }),
   });
-  await expect(pasta.getByText("180 g", { exact: true })).toBeVisible();
+  await expect(pasta.getByText("360 g", { exact: true })).toBeVisible();
 });
 
 test("authenticated user can mark a recipe cooked and update matching fridge items", async ({

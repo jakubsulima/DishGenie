@@ -3,7 +3,7 @@ import WeekCycleWorkspace from "../components/WeekCycleWorkspace";
 import { clearIntent } from "../lib/weekCycle";
 import { useUser } from "../context/context";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Navigate, useBlocker, useSearchParams, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useBlocker, useSearchParams, useLocation } from "react-router-dom";
 import { useLanguage } from "../context/languageContext";
 import MealPlanForm from "../components/MealPlanForm";
 import MealPlanSlotCard from "../components/MealPlanSlotCard";
@@ -13,16 +13,17 @@ import PlannerDialog from "../components/PlannerDialog";
 import PlannerMenu from "../components/PlannerMenu";
 import SimplePlanStart from "../components/SimplePlanStart";
 import SimplePlanMeals from "../components/SimplePlanMeals";
-import { isSimplePlan, isSimplePlanSchema, startSimplePlan } from "../lib/simpleMealPlan";
+import PlanChecklistAction from "../components/PlanChecklistAction";
+import { getMealPlanWorkspace, type MealPlanWorkspace } from "../lib/shoppingChecklist";
+import { isSimplePlan, startSimplePlan } from "../lib/simpleMealPlan";
 import { changePlanSlot, formatPlanDateRange, generatePlanSlot,
-  getMealPlan, isSlotGenerating, listMealPlans, preferredMealPlan,
+  getMealPlan, isSlotGenerating, listMealPlans,
   updatePlanSettings, startWeekGeneration, getWeekGeneration, cancelWeekGeneration, type GenerationProgress,
   type MealPlan, type PlanSummary } from "../lib/mealPlans";
 import { captureEvent } from "../lib/posthog";
 
 export default function MealPlanner() {
   const location = useLocation();
-  const navigate = useNavigate();
   const offerSelection = (location.state as {offerSelection?:OfferSelectionDraft}|null)?.offerSelection;
   const { t, locale } = useLanguage();
   const { user } = useUser();
@@ -31,6 +32,7 @@ export default function MealPlanner() {
   const paramsSetter = useRef(setParams); paramsSetter.current = setParams;
   const selectedId = params.get("plan");
   const [summaries, setSummaries] = useState<PlanSummary[]>([]);
+  const [workspace, setWorkspace] = useState<MealPlanWorkspace | null>(null);
   const [plan, setPlan] = useState<MealPlan | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -95,12 +97,16 @@ export default function MealPlanner() {
     let ignore = false;
     setLoading(true); setError(""); setGenerationError(""); setPlan(null); setEditingSettings(false); setSettingsSnapshot(null); setRevisionBusy(new Set());
     const history = listMealPlans();
-    Promise.all([selectedId || creatingNew ? history.catch(() => []) : history, selectedId ? getMealPlan(selectedId) : Promise.resolve(null)])
-      .then(([list, current]) => { if (!ignore) {
+    Promise.all([selectedId || creatingNew ? history.catch(() => []) : history, selectedId ? getMealPlan(selectedId) : Promise.resolve(null), getMealPlanWorkspace()])
+      .then(([list, current, savedWorkspace]) => { if (!ignore) {
+        setWorkspace(savedWorkspace);
         setSummaries(list);
+        if (creatingNew && savedWorkspace.preparingPlanId) {
+          paramsSetter.current({ plan: savedWorkspace.preparingPlanId }, { replace: true }); return;
+        }
         if (!selectedId && !creatingNew) {
-          const preferred = preferredMealPlan(list.filter(item => item.schemaVersion === undefined || isSimplePlanSchema(item.schemaVersion)));
-          if (preferred) { paramsSetter.current({ plan: preferred.id }, { replace: true }); return; }
+          const preferred = savedWorkspace.activePlanId ?? savedWorkspace.preparingPlanId;
+          if (preferred) { paramsSetter.current({ plan: preferred }, { replace: true }); return; }
         }
         setPlan(previous => previous?.id === current?.id && previous && current && previous.version > current.version ? previous : current);
         captureEvent("planner_opened", { entryPoint: "navigation", isReturningUser: list.length > 0 });
@@ -187,6 +193,12 @@ export default function MealPlanner() {
     captureEvent("week_cycle_ready",{slotCount:job.total,completedCount:job.completed,durationMs:Math.max(0,Date.now()-Date.parse(plan.createdAt))});
     sessionStorage.setItem(key,"1");
   },[job,plan]);
+  useEffect(() => {
+    if (job?.status !== 'COMPLETED') return;
+    let active = true;
+    void getMealPlanWorkspace().then(saved => { if (active) setWorkspace(saved); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [job?.status, selectedId]);
   const generateMissing = () => {
     if (!plan || working.current) return;
     const previousFinished = job?.id === jobRequest.current.id && job.status !== "QUEUED" && job.status !== "RUNNING";
@@ -238,11 +250,14 @@ export default function MealPlanner() {
     <header className="mb-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="shrink-0 text-2xl font-bold tracking-tight sm:text-3xl">{t("Meal planner")}</h1>
-        {simple || !selectedId ? <div className="flex items-center gap-1">
-          {summaries.length > 0 && <button type="button" className="min-h-11 rounded-lg px-2 text-sm font-semibold hover:bg-primary/5"
-            disabled={busy} onClick={() => setHistoryOpen(true)}>{t("Saved meal plans")}</button>}
-          {simple && <button type="button" className={button} disabled={busy} onClick={() => navigatePlan({ new: "1" })}>{t("New plan")}</button>}
-        </div> : <div className="flex items-center gap-2">
+        {simple || !selectedId ? <PlannerMenu modal label={t('Plan options')} disabled={busy}>
+          {summaries.length > 0 && <button type="button" className={menuButton} onClick={() => setHistoryOpen(true)}>{t('Saved meal plans')}</button>}
+          {workspace?.preparingPlanId && workspace.preparingPlanId !== selectedId
+            ? <button type="button" className={menuButton} onClick={() => navigatePlan({ plan: workspace.preparingPlanId! })}>{t('Continue preparing meal plan')}</button>
+            : !workspace?.preparingPlanId && simple && <button type="button" className={menuButton} onClick={() => navigatePlan({ new: '1' })}>{t('New plan')}</button>}
+          {workspace?.activePlanId && workspace.activePlanId !== selectedId && <button type="button" className={menuButton}
+            onClick={() => navigatePlan({ plan: workspace.activePlanId! })}>{t('Active meal plan')}</button>}
+        </PlannerMenu> : <div className="flex items-center gap-2">
           {(plan || summaries.length > 0) && <button type="button" disabled={busy || revisionBusy.size > 0} onClick={() => setHistoryOpen(true)} className="min-h-11 whitespace-nowrap rounded-lg px-2 text-sm font-semibold">{range} ▾</button>}
           <PlannerMenu label={t("Plan options")} disabled={busy || revisionBusy.size > 0}>
             <button type="button" className={menuButton} onClick={() => navigatePlan({ new: "1" })}>{t("New plan")}</button>
@@ -263,7 +278,7 @@ export default function MealPlanner() {
           {!simple && selectedId && <> · {t(item.status === "ACCEPTED" ? "Accepted" : "Draft")}</>}
         </button>
       </li>)}</ul>
-      <button type="button" className={`${button} mt-4`} onClick={() => navigatePlan({ new: "1" })}>{t("New plan")}</button>
+      <button type="button" className={`${button} mt-4`} onClick={() => navigatePlan(workspace?.preparingPlanId ? { plan: workspace.preparingPlanId } : { new: "1" })}>{t(workspace?.preparingPlanId ? 'Continue preparing meal plan' : 'New plan')}</button>
     </PlannerDialog>
     {error && !editingSettings && <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}
       <button disabled={busy} className="ml-3 min-h-11 underline" onClick={() => selectedId ? void run(() => getMealPlan(selectedId)) : window.location.reload()}>{t("Refresh")}</button></div>}
@@ -282,6 +297,7 @@ export default function MealPlanner() {
         throw error;
       }
     })} /> : simple && plan ? <SimplePlanMeals key={plan.id} plan={plan} focusSlotId={focusSlotId} job={job}
+      archived={Boolean(workspace && plan.id !== workspace.activePlanId && plan.id !== workspace.preparingPlanId)}
       waitingForJob={jobLoadedFor !== plan.id} generationError={generationError} error={error}
       disabled={disabled || jobLoadedFor !== plan.id} busy={busy}
       onResume={generateMissing} onStop={cancelGeneration} onDraftChange={draftChanged} run={run} /> : plan ? <>
@@ -293,7 +309,7 @@ export default function MealPlanner() {
       <div>
         <PlannerWeek key={plan.id} planId={plan.id} slots={plan.plan.slots} visible focusSlotId={location.hash.startsWith('#meal-slot-')?location.hash.slice('#meal-slot-'.length):undefined} renderSlot={slot => <MealPlanSlotCard key={slot.id} slot={slot} busy={disabled} plan={plan} onApplied={applySaved} onDraftChange={draftChanged} onBusyChange={revisionBusyChanged}
           onGenerate={() => generateSlot(slot.id)} onChange={(action, servings) => void run(() => changePlanSlot(plan, slot.id, action, servings))} />} />
-        {planned > 0 && <button className={`${button} mt-6`} onClick={() => navigate(`/ShoppingList?plan=${encodeURIComponent(plan.id)}`)}>{t("Go to shopping")}</button>}
+        {planned > 0 && <PlanChecklistAction plan={plan} disabled={disabled} archived={Boolean(workspace?.activePlanId && workspace.activePlanId !== plan.id)} />}
       </div>
       </>}
       <PlannerDialog open={editingSettings} title={t("Planner settings")} onClose={() => setEditingSettings(false)}>

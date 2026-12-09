@@ -5,7 +5,7 @@ test('disabled promotions are hidden for a regular user while practical planning
   await mockShoppingListApi(page);
   await page.route('**/api/v2/offers/access', r => r.fulfill({ json: { available: false } }));
   await page.goto('/ShoppingList');
-  await expect(page.getByRole('heading', { name: 'Shopping List', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shopping list', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Load offers', exact: true })).toHaveCount(0);
   await page.goto('/MealPlanner?new=1');
   await expect(page.getByRole('heading', { name: 'Current promotions' })).toBeVisible();
@@ -32,7 +32,5 @@ test('admin can disable user access and retain the importer', async ({ page }) =
   await expect(page.getByRole('status')).toHaveText('Promotion access saved.');
   await expect(toggle).not.toBeChecked();
   await page.screenshot({ path: '/tmp/recipeai-admin-offers-access.png' });
-  await page.goto('/ShoppingList');
-  await page.getByRole('button', { name: 'Promotions', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Load offers', exact: true })).toBeEnabled();
+  await expect(page.getByRole('heading', { name: 'Offer imports and review', exact: true })).toBeVisible();
 });

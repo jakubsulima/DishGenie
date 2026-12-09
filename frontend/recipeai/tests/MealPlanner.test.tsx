@@ -1,13 +1,18 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider, MemoryRouter, Link } from "react-router-dom";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { LanguageProvider } from "../src/context/languageContext";
 import MealPlanner from "../src/pages/MealPlanner";
-import ShoppingVisitDock from "../src/components/ShoppingVisitDock";
+import ShoppingList from "../src/pages/ShoppingList";
+import * as checklist from "../src/lib/shoppingChecklist";
 import MealPlanForm from "../src/components/MealPlanForm";
 import * as api from "../src/lib/mealPlans";
 import { getOffers } from "../src/lib/planPricing";
 import type { MealPlan, PlanRecipe } from "../src/lib/mealPlans";
+
+vi.mock("../src/lib/shoppingChecklist", async original => ({
+  ...await original<typeof checklist>(), getMealPlanWorkspace: vi.fn(), createShoppingChecklist: vi.fn(), sendChecklistCommand: vi.fn(),
+}));
 
 // jsdom does not implement scrolling.
 HTMLElement.prototype.scrollIntoView ??= () => {};
@@ -35,12 +40,14 @@ const fixture = (): MealPlan => ({ id: "plan-1", version: 0, createdAt: "2026-10
   slots: ["LUNCH", "DINNER"].map((type, index) => ({ id: `slot-${index}`, date: "2026-10-29",
     mealType: type === "LUNCH" ? "LUNCH" : "DINNER", servings: 2, locked: false, skipped: false, recipe: null,
     generationId: null, generationStatus: null, generationStartedAt: null })), shopping: null } });
-const renderPlanner = (entry = "/MealPlanner?plan=plan-1") => render(<LanguageProvider initialLocale="en"><RouterProvider router={createMemoryRouter([{ path: "/MealPlanner", element: <MealPlanner /> }, { path: "/ShoppingList", element: <ShoppingVisitDock manual={<p>Manual extras</p>} /> }], { initialEntries: [entry] })} /></LanguageProvider>);
+const renderPlanner = (entry = "/MealPlanner?plan=plan-1") => render(<LanguageProvider initialLocale="en"><RouterProvider router={createMemoryRouter([{ path: "/MealPlanner", element: <MealPlanner /> }, { path: "/ShoppingList", element: <ShoppingList /> }], { initialEntries: [entry] })} /></LanguageProvider>);
 const planOptions = () => fireEvent.click(screen.getByLabelText("Plan options"));
 const mealOptions = (index = 0) => fireEvent.click(screen.getAllByRole("button", { name: "Meal options" })[index]);
 
 beforeEach(() => {
   vi.clearAllMocks(); localStorage.clear(); fridgeState.items = [];
+  vi.mocked(checklist.getMealPlanWorkspace).mockResolvedValue({ activePlanId: 'plan-1', preparingPlanId: null });
+  vi.mocked(checklist.createShoppingChecklist).mockImplementation(async plan => plan);
   vi.mocked(api.getPlanningOffers).mockImplementation(async plan => ({ version: plan.version, offers: [] }));
   vi.mocked(api.getShoppingPreferences).mockResolvedValue(null);
   vi.mocked(api.getWeekGeneration).mockResolvedValue(null);
@@ -259,38 +266,38 @@ describe("Meal planner", () => {
     expect(screen.getByRole("button", { name: "Allow replanning" })).toBeEnabled();
   });
 
-  test("a legacy shopping replacement link selects and focuses a meal on another day", async () => {
+  test("a legacy shopping link opens the saved checklist and returns to the meal plan", async () => {
     const accepted = fixture();
     accepted.plan.status = "ACCEPTED";
     accepted.plan.settings.dayCount = 2;
     accepted.plan.slots[0].recipe = recipe;
     accepted.plan.slots[1] = { ...accepted.plan.slots[1], date: "2026-10-30", recipe: { ...recipe, name: "Friday rice" } };
-    accepted.plan.shopping = { calculatedAt: "2026-10-29T10:00:00Z", checkedKeys: [],
+    accepted.plan.shopping = { frozen: true, calculatedAt: "2026-10-29T10:00:00Z", checkedKeys: [],
       items: [{ key: "rice-key", name: "rice", amount: 200, unit: "g", usedFromFridge: 0, slotIds: ["slot-1"], needsReview: false }] };
     vi.mocked(api.getMealPlan).mockResolvedValue(accepted);
-    const router = createMemoryRouter([{ path: "/MealPlanner", element: <MealPlanner /> }, { path: "/ShoppingList", element: <ShoppingVisitDock manual={<p>Manual extras</p>} /> }], { initialEntries: ["/MealPlanner?plan=plan-1&view=shopping"] });
+    const router = createMemoryRouter([{ path: "/MealPlanner", element: <MealPlanner /> }, { path: "/ShoppingList", element: <ShoppingList /> }], { initialEntries: ["/MealPlanner?plan=plan-1&view=shopping"] });
     render(<LanguageProvider initialLocale="en"><RouterProvider router={router} /></LanguageProvider>);
-    fireEvent.click(await screen.findByText("Product details"));
-    fireEvent.click(screen.getByText("Product unavailable or price different?"));
-    fireEvent.click(screen.getByRole("button", { name: "Open the meal to choose an alternative" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Friday rice" })).toHaveFocus());
-    expect(router.state.location.hash).toBe("#meal-slot-slot-1");
-    expect(within(screen.getByRole("navigation", { name: "Days of the plan" })).getByRole("button", { name: "Friday, October 30" })).toHaveAttribute("aria-current", "date");
-    expect(screen.getByRole("heading", { name: "Friday, October 30" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Rice bowl" })).not.toBeInTheDocument();
+    expect(await screen.findByRole('checkbox', { name: 'rice' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/ShoppingList');
+    expect(screen.queryByText('Product details')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'List options' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Back to meal plan' }));
+    await screen.findByRole('navigation', { name: 'Days of the plan' });
+    fireEvent.click(screen.getByRole('button', { name: 'Friday, October 30' }));
+    expect(await screen.findByRole('button', { name: 'Friday rice' })).toBeVisible();
   });
 
   test("accepted checklist is editable only on the shopping page and sends the current version", async () => {
     const accepted = fixture(); accepted.version = 7; accepted.plan.status = "ACCEPTED";
     accepted.plan.slots[0].recipe = recipe;
-    accepted.plan.shopping = { calculatedAt: "2026-10-29T10:00:00Z", checkedKeys: [],
+    accepted.plan.shopping = { frozen: true, calculatedAt: "2026-10-29T10:00:00Z", checkedKeys: [],
       items: [{ key: "rice-key", name: "rice", amount: 200, unit: "g", usedFromFridge: 400, slotIds: ["slot-0"], needsReview: false }] };
     vi.mocked(api.getMealPlan).mockResolvedValue(accepted);
-    vi.mocked(api.checkPlanShopping).mockResolvedValue({ ...accepted, version: 8 });
+    vi.mocked(checklist.sendChecklistCommand).mockResolvedValue({ ...accepted, version: 8 });
     renderPlanner();
-    fireEvent.click(await screen.findByRole("button", { name: "Go to shopping" }));
+    fireEvent.click(await screen.findByRole("link", { name: /Open shopping list/ }));
     fireEvent.click(await screen.findByRole("checkbox", { name: "rice" }));
-    expect(api.checkPlanShopping).toHaveBeenCalledWith(expect.objectContaining({ version: 7 }), "rice-key", true);
+    expect(checklist.sendChecklistCommand).toHaveBeenCalledWith('plan-1', expect.objectContaining({ version: 7, change: { action: 'CHECK', key: 'rice-key', checked: true } }));
     fireEvent.click(screen.getByRole("button",{name:"List options"}));
     expect(screen.getByRole("link", { name: "Back to meal plan" })).toHaveAttribute("href", "/MealPlanner?plan=plan-1");
   });
@@ -337,21 +344,18 @@ describe("Simplified planner navigation and safeguards", () => {
     expect(api.getMealPlan).not.toHaveBeenCalledWith("other-plan");
   });
 
-  test("shopping only accepts a partial plan after a conscious click, using its current version", async () => {
+  test("a partial plan cannot create a shopping list before meals are settled", async () => {
     const partial = fixture(); partial.version = 5; partial.plan.slots[0].recipe = recipe;
     vi.mocked(api.getMealPlan).mockResolvedValue(partial);
-    vi.mocked(api.acceptMealPlan).mockResolvedValue({ ...partial, version: 6, plan: { ...partial.plan, status: "ACCEPTED", shopping: { calculatedAt: new Date().toISOString(), checkedKeys: [], items: [] } } });
     renderPlanner();
-    fireEvent.click(await screen.findByRole("button", { name: "Go to shopping" }));
+    expect(await screen.findByRole('button', { name: 'Create shopping list' })).toBeDisabled();
+    expect(checklist.createShoppingChecklist).not.toHaveBeenCalled();
     expect(api.acceptMealPlan).not.toHaveBeenCalled();
-    expect(api.startWeekGeneration).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole("button", { name: "Accept plan and create shopping list" }));
-    await waitFor(() => expect(api.acceptMealPlan).toHaveBeenCalledWith(expect.objectContaining({ version: 5 })));
-    expect(await screen.findByRole("button", { name: "Recalculate from fridge" })).toBeVisible();
   });
 
   test("recipe drafts survive panel closure and cancelling navigation to shopping", async () => {
     const partial = fixture(); partial.plan.slots[0].recipe = recipe; partial.plan.slots[1].recipe = { ...recipe, name: "Soup" };
+    partial.plan.shopping = { frozen: true, calculatedAt: new Date().toISOString(), checkedKeys: [], items: [] };
     vi.mocked(api.getMealPlan).mockResolvedValue(partial);
     renderPlanner();
     await screen.findByRole("heading", { name: "Rice bowl", level: 4 });
@@ -361,7 +365,7 @@ describe("Simplified planner navigation and safeguards", () => {
     fireEvent.click(screen.getByRole("button", { name: "Soup" }));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    fireEvent.click(screen.getByRole("button", { name: "Go to shopping" }));
+    fireEvent.click(screen.getByRole("link", { name: /Open shopping list/ }));
     expect(confirm).toHaveBeenCalledWith("Discard unfinished changes?");
     confirm.mockRestore();
     mealOptions(); fireEvent.click(screen.getByRole("button", { name: "Edit recipe" }));

@@ -35,6 +35,9 @@ public class WeekCycleSupport {
     public View view(MealPlan p) { return new View(p.getId(),p.getVersion(),p.getCreatedAt(),read(p)); }
     public View save(MealPlan p, Document d) {
         if (p.getDocument()!=null && read(p).schemaVersion()>d.schemaVersion()) throw conflict("Update the planner before changing this week.");
+        if (p.getDocument()!=null && read(p).shopping()!=null && read(p).shopping().frozen()
+                && (d.shopping()==null || !d.shopping().frozen()))
+            d=d.withSlots(d.slots(),d.status(),read(p).shopping());
         if (d.schemaVersion() == SIMPLE_PLAN_SCHEMA && d.shopping() != null)
             d = d.withSlots(d.slots(), d.status(), shopping(p, d));
         p.setDocument(json.writeValueAsString(d)); return view(repository.saveAndFlush(p));
@@ -61,6 +64,7 @@ public class WeekCycleSupport {
                 new Cycle(c.exceptions(),c.priorityFridgeIds(),List.copyOf(batches),review));
     }
     public Shopping shopping(MealPlan p,Document d) {
+        if (d.shopping() != null && d.shopping().frozen()) return d.shopping();
         var calculated = aggregation.aggregate(d, cycle(d).inventoryReview()?List.of():fridge.findByUser_Id(p.getUser().getId()),d.settings().locale());
         return d.schemaVersion() == SIMPLE_PLAN_SCHEMA ? aggregation.retainChecks(calculated, d.shopping()) : calculated;
     }
