@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.*;
 
 class LidlLeafletImportServiceTest {
     private final JsonMapper json = JsonMapper.builder().build();
-    private final LidlLeafletImportService importer = new LidlLeafletImportService(json, true, "python3", "unused", "/tmp/unused");
+    private final LidlLeafletImportService importer = new LidlLeafletImportService(json, true, "python3", "/tmp/unused");
     @Test void realReviewedSourcePreservesExactBundlesSeparatePermissionsAndIngredientIdentities() throws Exception {
         var source = json.readTree(getClass().getResourceAsStream("/offers/lidl-full-leaflet-reviewed.json"));
         var batch = importer.parse(source, Instant.parse("2026-11-11T12:00:00Z"));
@@ -33,5 +33,27 @@ class LidlLeafletImportServiceTest {
         ((ObjectNode) source.path("summary")).put("reviewedCandidates", 312);
         assertThatThrownBy(() -> importer.parse(source, Instant.parse("2026-11-11T12:00:00Z")))
                 .isInstanceOf(IllegalStateException.class).hasMessage("LEAFLET_INCOMPLETE_REVIEW");
+    }
+    @Test void replacedLeafletUsesReviewedCurrentPricesAndDoesNotReintroduceRemovedCards() throws Exception {
+        var source = json.readTree(getClass().getResourceAsStream("/offers/lidl-full-leaflet-reviewed-v2.json"));
+        var batch = importer.parse(source, Instant.parse("2026-11-12T12:00:00Z"));
+        assertThat(batch.summary().pages()).isEqualTo(98);
+        assertThat(batch.summary().reviewedCandidates()).isEqualTo(310);
+        assertThat(batch.summary().products()).isEqualTo(48);
+        assertThat(batch.prices()).anySatisfy(p -> {
+            assertThat(p.ingredient().key()).isEqualTo("mandarin");
+            assertThat(p.variant()).isEqualTo("promotion");
+            assertThat(p.price()).isEqualByComparingTo("4.99");
+            assertThat(p.maximumAmount()).isEqualByComparingTo("3000");
+            assertThat(p.loyalty()).isTrue(); assertThat(p.coupon()).isTrue();
+        });
+        assertThat(batch.prices()).noneMatch(p -> p.ingredient().key().equals("mandarin") && p.price().compareTo(new java.math.BigDecimal("5.99")) == 0);
+        assertThat(batch.prices()).noneMatch(p -> "kaki".equals(p.ingredient().key()) && p.bundlePrice() != null);
+        assertThat(batch.prices()).anySatisfy(p -> {
+            assertThat(p.ingredient().key()).isEqualTo("milk");
+            assertThat(p.price()).isEqualByComparingTo("2.25");
+            assertThat(p.minimum()).isEqualTo(6); assertThat(p.multiple()).isEqualTo(6);
+            assertThat(p.to()).isEqualTo(java.time.LocalDate.of(2026,11,25));
+        });
     }
 }

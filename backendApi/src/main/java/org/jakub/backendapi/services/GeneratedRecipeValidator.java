@@ -69,6 +69,7 @@ public class GeneratedRecipeValidator {
 
         List<RecipeGenerationResponseDto.ConstraintCheckDto> checks = new ArrayList<>();
         for (JsonNode recipe : recipes) {
+            RecipeConsistency.requireConsistent(recipe, locale, HttpStatus.BAD_GATEWAY);
             List<String> warnings = new ArrayList<>();
             int servings = recipe.path("servings").asInt(0);
             if (servings < 1 || servings > 100 || servings != requestedServings) {

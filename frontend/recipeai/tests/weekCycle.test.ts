@@ -1,9 +1,42 @@
 import {beforeEach,describe,expect,test,vi} from 'vitest';
 import {apiClient} from '../src/lib/hooks';
-import {cycleMutation,durableIntent,replayPendingTrip,startCycle} from '../src/lib/weekCycle';
+import {cycleMutation,durableIntent,replayPendingTrip,startCycle,previewChange,cookBatch,eatPortions, type CookPreview} from '../src/lib/weekCycle';
+import {cancelWeekGeneration, type MealPlan} from '../src/lib/mealPlans';
 vi.mock('../src/lib/hooks',()=>({apiClient:vi.fn()}));
 beforeEach(()=>{localStorage.clear();vi.clearAllMocks();});
+const plan: MealPlan = {id:'plan',version:2,createdAt:'2026-11-12T10:00:00Z',plan:{schemaVersion:4,status:'DRAFT',settings:{requestId:'plan',startDate:'2026-11-12',dayCount:7,servings:2,mealTypes:['LUNCH'],stores:['LIDL'],budget:null,locale:'pl',maxMinutes:45},slots:[],shopping:null}};
+describe('weekly planner API contracts',()=>{
+  test.each([3,4])('stops generation using the API matching schema %i',async schemaVersion=>{
+    const current={...plan,plan:{...plan.plan,schemaVersion}};
+    await cancelWeekGeneration(current,'job');
+    expect(apiClient).toHaveBeenCalledWith(`v${schemaVersion}/meal-plans/plan/generations/job/cancel`,true,{});
+  });
+  test('automatic replacement allows enough time for AI and retries the same intent after a timeout',async()=>{
+    vi.mocked(apiClient).mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({id:'preview'});
+    await expect(previewChange(plan,{action:'RECIPE',slotId:'slot'})).rejects.toThrow('timeout');
+    const sent=vi.mocked(apiClient).mock.calls[0][2];
+    await previewChange(plan,{action:'RECIPE',slotId:'slot'});
+    expect(apiClient).toHaveBeenLastCalledWith('v4/meal-plans/plan/change-previews',true,sent,{timeoutMs:240_000});
+  });
+});
 describe('durable cycle intents',()=>{
+  test('cooking retries keep the original preview and stock choice after a lost response',async()=>{
+    const preview:CookPreview={batchId:'batch',version:2,inventoryFingerprint:'reviewed-stock',portions:4,changes:[],allocations:[],uncovered:{calculatedAt:'',items:[],checkedKeys:[]}};
+    vi.mocked(apiClient).mockRejectedValueOnce(new Error('response lost')).mockResolvedValueOnce({...plan,version:3});
+    await expect(cookBatch(plan,preview,true)).rejects.toThrow('response lost');
+    const sent=vi.mocked(apiClient).mock.calls[0][2];
+    await cookBatch({...plan,version:99},{...preview,version:99,portions:8,inventoryFingerprint:'different-stock'},false);
+    expect(apiClient).toHaveBeenLastCalledWith('v4/meal-plans/plan/batches/batch/cook',true,sent,{});
+    expect(sent).toMatchObject({version:2,portions:4,inventoryFingerprint:'reviewed-stock',updateInventory:true});
+  });
+  test('eating marks only the remaining portions and never records another cooking',async()=>{
+    const recipe={name:'Rice',description:'',timeToPrepare:'20 min',servings:2,ingredients:[],instructions:[]};
+    const slot={id:'slot',date:'2026-11-13',mealType:'LUNCH' as const,servings:2,recipe,locked:false,skipped:false,generationId:null,generationStatus:null,generationStartedAt:null};
+    const current:MealPlan={...plan,plan:{...plan.plan,slots:[slot],cycle:{exceptions:[],priorityFridgeIds:[],inventoryReview:false,batches:[{id:'batch',recipe,cookingDate:slot.date,portions:2,status:'COOKED',allocations:[{slotId:'slot',portions:2,eatenPortions:1,status:'PLANNED'}],inventoryOperationId:'existing-cook',inventoryReview:false,storage:null}]}}};
+    vi.mocked(apiClient).mockResolvedValueOnce({...current,version:3});
+    await eatPortions(current,slot);
+    expect(apiClient).toHaveBeenCalledExactlyOnceWith('v4/meal-plans/plan/allocations/slot/eat',true,expect.objectContaining({version:2,portions:1}),{});
+  });
   test('timeout and reload reuse the original ID and version until acknowledged',async()=>{
     vi.mocked(apiClient).mockRejectedValueOnce(new Error('response lost'));
     await expect(cycleMutation('cook:p:b','v4/cook',{version:3,portions:4})).rejects.toThrow();

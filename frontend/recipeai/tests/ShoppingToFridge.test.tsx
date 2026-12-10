@@ -1,150 +1,47 @@
-import { MemoryRouter } from "react-router-dom";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, test, vi } from "vitest";
-import { LanguageProvider } from "../src/context/languageContext";
-import ShoppingList from "../src/pages/ShoppingList";
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, expect, test, vi } from 'vitest';
+import ShoppingList from '../src/pages/ShoppingList';
+import { LanguageProvider } from '../src/context/languageContext';
+import { fetchShoppingList, syncShoppingList } from '../src/lib/shoppingList';
+import { applyFridgeOperation } from '../src/lib/fridgeOperations';
 
-const shoppingItems = [
-  {
-    id: "milk",
-    name: "Milk",
-    amount: 2,
-    unit: "pcs",
-    checked: true,
-    createdAt: "2026-09-02T08:00:00.000Z",
-  },
-  {
-    id: "bread",
-    name: "Bread",
-    amount: null,
-    unit: null,
-    checked: false,
-    createdAt: "2026-09-02T08:01:00.000Z",
-  },
-];
+vi.mock('../src/lib/shoppingChecklist', async original => ({ ...await original<typeof import('../src/lib/shoppingChecklist')>(),
+  getMealPlanWorkspace: vi.fn().mockResolvedValue({ activePlanId: null, preparingPlanId: null }) }));
+vi.mock('../src/lib/shoppingList', async original => ({ ...await original<typeof import('../src/lib/shoppingList')>(), fetchShoppingList: vi.fn(), syncShoppingList: vi.fn() }));
+vi.mock('../src/lib/fridgeOperations', () => ({ applyFridgeOperation: vi.fn() }));
+vi.mock('../src/context/context', () => ({ useUser: () => ({ user: { id: 7 } }) }));
 
-const { applyFridgeOperation, fetchShoppingList, readShoppingList, refreshFridgeItems, syncShoppingList, writeShoppingList } =
-  vi.hoisted(() => ({
-    applyFridgeOperation: vi.fn(),
-    fetchShoppingList: vi.fn(),
-    readShoppingList: vi.fn(),
-    refreshFridgeItems: vi.fn(),
-    syncShoppingList: vi.fn(),
-    writeShoppingList: vi.fn(),
-  }));
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(fetchShoppingList).mockResolvedValue([{ id: 'milk', name: 'Milk', amount: 1, unit: 'l', checked: false, createdAt: new Date().toISOString() }]);
+  vi.mocked(syncShoppingList).mockImplementation(async items => items);
+});
+function show() { return render(<LanguageProvider initialLocale="en"><MemoryRouter><ShoppingList /></MemoryRouter></LanguageProvider>); }
 
-vi.mock("../src/context/fridgeContext", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../src/context/fridgeContext")>();
-  return {
-    ...actual,
-    useFridge: () => ({ refreshFridgeItems }),
-  };
+test('checking and undoing a manual item never changes the fridge or starts a shopping session', async () => {
+  show();
+  const milk = await screen.findByRole('checkbox', { name: 'Milk' });
+  await waitFor(() => expect(milk).toBeEnabled());
+  fireEvent.click(milk);
+  await waitFor(() => expect(syncShoppingList).toHaveBeenCalledWith([expect.objectContaining({ id: 'milk', checked: true })]));
+  expect(screen.getByText('Checked items', { exact: false })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Finish shopping|Start shopping|Cancel shopping/ })).not.toBeInTheDocument();
+  expect(applyFridgeOperation).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Milk' })).not.toBeChecked());
 });
 
-vi.mock("../src/lib/fridgeOperations", () => ({
-  applyFridgeOperation,
-  createFridgeOperationId: () => "operation-1",
-}));
-
-vi.mock("../src/lib/shoppingList", () => ({
-  createShoppingListItemId: () => "new-item",
-  fetchShoppingList,
-  getShoppingListFingerprint: (items: unknown) => JSON.stringify(items),
-  readShoppingList,
-  syncShoppingList,
-  writeShoppingList,
-}));
-
-vi.mock("../src/lib/weekCycle", () => ({listTrips: vi.fn().mockResolvedValue([])}));
-
-describe("ShoppingList fridge import", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    readShoppingList.mockReturnValue(shoppingItems);
-    fetchShoppingList.mockResolvedValue(shoppingItems);
-    syncShoppingList.mockImplementation(async (items) => items);
-    refreshFridgeItems.mockResolvedValue(undefined);
-    applyFridgeOperation.mockResolvedValue({
-      operationId: "operation-1",
-      status: "APPLIED",
-      appliedChanges: [
-        {
-          type: "ADD",
-          clientChangeId: "milk",
-          fridgeItemId: 42,
-          status: "APPLIED",
-        },
-      ],
-      skippedChanges: [],
-      currentItems: [],
-    });
-  });
-
-  test("waits for confirmation and sends estimated shopping quantities", async () => {
-    render(
-      <LanguageProvider initialLocale="en">
-        <MemoryRouter><ShoppingList /></MemoryRouter>
-      </LanguageProvider>,
-    );
-
-    const finishButton = await screen.findByRole("button", { name: "Finish shopping" });
-    await waitFor(() => expect(fetchShoppingList).toHaveBeenCalledTimes(1));
-    expect(
-      screen.getByText(
-        "Check off products as you shop, then use Finish shopping to add them to your fridge.",
-      ),
-    ).toBeInTheDocument();
-    expect(applyFridgeOperation).not.toHaveBeenCalled();
-
-    fireEvent.click(finishButton);
-    expect(await screen.findByRole("heading", { name: "What to add to the fridge?" })).toBeInTheDocument();
-    expect(applyFridgeOperation).not.toHaveBeenCalled();
-    expect(screen.queryByRole("textbox", { name: "Item name" })).not.toBeInTheDocument();
-
-    const editButton = screen.getByRole("button", { name: "Edit Milk" });
-    expect(editButton).toHaveTextContent("Edit");
-    fireEvent.click(editButton);
-    expect(screen.getByRole("textbox", { name: "Item name" })).toHaveValue("Milk");
-    expect(screen.queryByRole("combobox", { name: "Quantity accuracy" })).not.toBeInTheDocument();
-    fireEvent.click(editButton);
-    expect(screen.queryByRole("textbox", { name: "Item name" })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Add selected to fridge" }));
-
-    await waitFor(() => expect(applyFridgeOperation).toHaveBeenCalledTimes(1));
-    expect(applyFridgeOperation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        operationId: "operation-1",
-        source: "SHOPPING_LIST",
-        changes: [
-          expect.objectContaining({
-            type: "ADD",
-            clientChangeId: "milk",
-            amount: 2,
-            unit: "pcs",
-            quantityAccuracy: "ESTIMATED",
-          }),
-        ],
-      }),
-    );
-    expect(screen.queryByText("Milk - 2 pcs")).not.toBeInTheDocument();
-    expect(screen.getByText("Bread")).toBeInTheDocument();
-    expect(refreshFridgeItems).toHaveBeenCalledTimes(1);
-  });
-
-  test("removes imported items while keeping unchecked items on the list", async () => {
-    render(
-      <LanguageProvider initialLocale="en">
-        <MemoryRouter><ShoppingList /></MemoryRouter>
-      </LanguageProvider>,
-    );
-
-    const finishButton = await screen.findByRole("button", { name: "Finish shopping" });
-    await waitFor(() => expect(fetchShoppingList).toHaveBeenCalledTimes(1));
-    fireEvent.click(finishButton);
-    fireEvent.click(await screen.findByRole("button", { name: "Add selected to fridge" }));
-
-    await waitFor(() => expect(screen.queryByText("Milk - 2 pcs")).not.toBeInTheDocument());
-    expect(screen.getByText("Bread")).toBeInTheDocument();
-  });
+test('manual corrections and removal save only the shopping list', async () => {
+  show();
+  await screen.findByRole('checkbox', { name: 'Milk' });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Milk' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Milk' }));
+  fireEvent.change(screen.getByLabelText('Amount (optional)'), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(syncShoppingList).toHaveBeenCalledWith([expect.objectContaining({ id: 'milk', amount: 2, checked: false })]));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Milk' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove product' }));
+  await waitFor(() => expect(syncShoppingList).toHaveBeenLastCalledWith([]));
+  expect(applyFridgeOperation).not.toHaveBeenCalled();
 });

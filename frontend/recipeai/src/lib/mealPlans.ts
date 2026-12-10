@@ -1,3 +1,4 @@
+import type { RecipeContent } from './recipe';
 import { durableIntent, clearIntent, cycleMutation, type Cycle } from "./weekCycle";
 import axios from "axios";
 import { apiClient, ensureCsrfToken } from "./hooks";
@@ -7,6 +8,7 @@ export type MealType = "BREAKFAST" | "LUNCH" | "DINNER";
 export type PlanStore = "LIDL" | "BIEDRONKA";
 export interface PlanSettings {
   requestId: string;
+  savedMeals?: { date: string; mealType: MealType; recipeId: number; servings: number }[];
   cyclePreferences?: boolean;
   startDate: string;
   dayCount: number;
@@ -23,15 +25,7 @@ export interface PlanSettings {
   weekExceptions?: import("./weekCycle").WeekException[];
   priorityFridgeIds?: number[];
 }
-export interface PlanRecipe {
-  locale?: "pl" | "en";
-  name: string;
-  description: string;
-  timeToPrepare: string;
-  servings: number;
-  ingredients: { name: string; amount: number; unit: string }[];
-  instructions: string[];
-}
+export interface PlanRecipe extends RecipeContent { description: string; servings: number }
 export interface PlanSlot {
   id: string;
   date: string;
@@ -44,12 +38,15 @@ export interface PlanSlot {
   generationStatus: "RUNNING" | "COMPLETED" | "FAILED" | null;
   generationStartedAt: string | null;
 }
+export interface MealUse { slotId: string; date: string; mealType: MealType; recipeName: string; amount: number | null; unit: string; ingredientNames: string[] }
+export interface PackageHint { productName: string; store: PlanStore; packageAmount: number; unit: string; packages: number; leftoverAmount: number; conditions: string; validTo: string; sourceUrl: string }
 export interface PlanShopping {
+  frozen?: boolean;
   basketOption?: string | null; quote?: import("./planPricing").PlanQuote | null;
   calculatedAt: string;
   checkedKeys: string[];
   items: { key: string; name: string; amount: number | null; unit: string;
-    usedFromFridge: number; slotIds: string[]; needsReview: boolean }[];
+    usedFromFridge: number; slotIds: string[]; needsReview: boolean; manual?: boolean; meals?: MealUse[]; packageHint?: PackageHint | null }[];
 }
 export interface MealPlan {
   id: string;
@@ -60,6 +57,7 @@ export interface MealPlan {
 }
 export interface PlanSummary {
   id: string;
+  schemaVersion?: number;
   version: number;
   startDate: string;
   dayCount: number;
@@ -117,6 +115,16 @@ export const localDateInput = (days = 0) => {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 };
 
+export function formatPlanDateRange(plan: MealPlan, locale: string) {
+  const start = plan.plan.settings.startDate;
+  if (!start) return '';
+  const end = new Date(`${start}T12:00:00`);
+  end.setDate(end.getDate() + plan.plan.settings.dayCount - 1);
+  const format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
+  const firstDay = format.format(new Date(`${start}T12:00:00`));
+  return plan.plan.settings.dayCount === 1 ? firstDay : `${firstDay} – ${format.format(end)}`;
+}
+
 export interface GenerationProgress { id: string; planId: string; status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED"; completed: number; total: number; error: string | null }
 export const startWeekGeneration = (plan: MealPlan, requestId: string) =>
   plan.plan.schemaVersion>=4 ? cycleMutation<GenerationProgress>(`resume:${plan.id}`,`${planBase(plan)}/${plan.id}/generations`,{version:plan.version}) : apiClient<GenerationProgress>(`${planBase(plan)}/${plan.id}/generations`, true, { version: plan.version, requestId });
@@ -125,14 +133,14 @@ export const replanFromOffers = (plan: MealPlan, requestId: string) =>
 export const getPlanningOffers = (plan: Pick<MealPlan, "id" | "version">) =>
   apiClient<{ version: number; offers: import("./planPricing").CatalogOffer[] }>(`${base}/${plan.id}/planning-offers`, false, null, { timeoutMs: 60_000 });
 export const getWeekGeneration = (id: string) => apiClient<GenerationProgress | null>(`${base}/${id}/generations/latest`);
-export const cancelWeekGeneration = (id: string, jobId: string) => apiClient<GenerationProgress>(`${base}/${id}/generations/${jobId}/cancel`, true, {});
+export const cancelWeekGeneration = (plan: MealPlan, jobId: string) => apiClient<GenerationProgress>(`${planBase(plan)}/${plan.id}/generations/${jobId}/cancel`, true, {});
 export const getShoppingPreferences = async () => {
   const saved=await apiClient<{settings:PlanSettings|null;cyclePreferences:boolean}>("v4/shopping-preferences");
   return saved.settings?{...saved.settings,cyclePreferences:saved.cyclePreferences}:null;
 };
-export interface RevisionPreview { id: string; planVersion: number; slotId: string; before: PlanRecipe; after: PlanRecipe; shoppingBefore: PlanShopping; shoppingAfter: PlanShopping; expiresAt: string; quoteBefore?: import("./planPricing").PlanQuote; quoteAfter?: import("./planPricing").PlanQuote; inventoryFingerprint?: string; unusedProducts?: string[]; affectedSlots?: string[] }
-export type RevisionIntent = "MANUAL" | "SUBSTITUTE" | "DEAL" | "FASTER" | "SIMPLIFY" | "TRANSLATE_PL";
-interface RevisionInput { requestId: string; intent: RevisionIntent; recipe?: PlanRecipe; comment?: string; ingredient?: string; replacement?: string; offerId?: string; maxMinutes?: number }
+export interface RevisionPreview { servingsBefore?: number; servingsAfter?: number; id: string; planVersion: number; slotId: string; before: PlanRecipe; after: PlanRecipe; shoppingBefore: PlanShopping; shoppingAfter: PlanShopping; expiresAt: string; quoteBefore?: import("./planPricing").PlanQuote; quoteAfter?: import("./planPricing").PlanQuote; inventoryFingerprint?: string; unusedProducts?: string[]; affectedSlots?: string[] }
+export type RevisionIntent = "MANUAL" | "SUBSTITUTE" | "DEAL" | "FASTER" | "SIMPLIFY" | "TRANSLATE_PL" | "SWAP";
+interface RevisionInput { servings?: number; requestId: string; intent: RevisionIntent; recipe?: PlanRecipe; comment?: string; ingredient?: string; replacement?: string; offerId?: string; maxMinutes?: number }
 export const previewRevision = async (plan: MealPlan, slotId: string, input: RevisionInput) => {
   await ensureCsrfToken();
   const scope = `revision:${plan.id}:${slotId}`;

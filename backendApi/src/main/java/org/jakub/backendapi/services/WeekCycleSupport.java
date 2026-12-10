@@ -2,6 +2,7 @@ package org.jakub.backendapi.services;
 
 import org.jakub.backendapi.dto.*;
 import org.jakub.backendapi.dto.MealPlanDto.*;
+import static org.jakub.backendapi.dto.MealPlanDto.SIMPLE_PLAN_SCHEMA;
 import org.jakub.backendapi.dto.WeekCycleDto.*;
 import org.jakub.backendapi.entities.*;
 import org.jakub.backendapi.repositories.*;
@@ -34,6 +35,11 @@ public class WeekCycleSupport {
     public View view(MealPlan p) { return new View(p.getId(),p.getVersion(),p.getCreatedAt(),read(p)); }
     public View save(MealPlan p, Document d) {
         if (p.getDocument()!=null && read(p).schemaVersion()>d.schemaVersion()) throw conflict("Update the planner before changing this week.");
+        if (p.getDocument()!=null && read(p).shopping()!=null && read(p).shopping().frozen()
+                && (d.shopping()==null || !d.shopping().frozen()))
+            d=d.withSlots(d.slots(),d.status(),read(p).shopping());
+        if (d.schemaVersion() == SIMPLE_PLAN_SCHEMA && d.shopping() != null)
+            d = d.withSlots(d.slots(), d.status(), shopping(p, d));
         p.setDocument(json.writeValueAsString(d)); return view(repository.saveAndFlush(p));
     }
     public void version(long current,long expected) { if(current!=expected) throw conflict("Changed elsewhere. Reload and preview again."); }
@@ -53,10 +59,14 @@ public class WeekCycleSupport {
     public Batch forSlot(Document d,UUID id) { return batches(d).stream().filter(b->b.allocations().stream().anyMatch(a->a.slotId().equals(id)&&!a.status().equals("SKIPPED")))
             .findFirst().orElseThrow(()->error("Cooking unavailable",HttpStatus.NOT_FOUND)); }
     public Document withBatches(Document d,List<Slot> slots,List<Batch> batches,boolean review) {
-        var c=cycle(d); return new Document(4,d.settings(),d.status(),slots,null,new Cycle(c.exceptions(),c.priorityFridgeIds(),List.copyOf(batches),review));
+        var c=cycle(d); return new Document(Math.max(4,d.schemaVersion()),d.settings(),d.status(),slots,
+                d.schemaVersion() == SIMPLE_PLAN_SCHEMA ? d.shopping() : null,
+                new Cycle(c.exceptions(),c.priorityFridgeIds(),List.copyOf(batches),review));
     }
     public Shopping shopping(MealPlan p,Document d) {
-        return aggregation.aggregate(d, cycle(d).inventoryReview()?List.of():fridge.findByUser_Id(p.getUser().getId()),d.settings().locale());
+        if (d.shopping() != null && d.shopping().frozen()) return d.shopping();
+        var calculated = aggregation.aggregate(d, cycle(d).inventoryReview()?List.of():fridge.findByUser_Id(p.getUser().getId()),d.settings().locale());
+        return d.schemaVersion() == SIMPLE_PLAN_SCHEMA ? aggregation.retainChecks(calculated, d.shopping()) : calculated;
     }
     public String fingerprint(Long userId) {
         var stock=fridge.findByUser_Id(userId).stream().sorted(Comparator.comparing(FridgeIngredient::getId)).map(i->

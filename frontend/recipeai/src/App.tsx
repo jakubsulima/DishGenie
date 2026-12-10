@@ -1,11 +1,14 @@
 import {
   createBrowserRouter,
-  createRoutesFromElements,
+  Routes,
+  useLocation,
+  useNavigate,
+  type Location,
   Navigate,
   Route,
   RouterProvider,
 } from "react-router-dom";
-import { Suspense, lazy, type ReactElement } from "react";
+import { Suspense, lazy, useEffect, type ReactElement } from "react";
 import "./App.css";
 import Layout from "./pages/Layout";
 const HomePage = lazy(() => import("./pages/HomePage"));
@@ -59,14 +62,33 @@ import { GuestRoute, ProtectedRoute } from "./components/RouteGuards";
 import ErrorPage from "./pages/ErrorPage";
 import { RouteShell } from "./components/RouteShell";
 import AnalyticsIdentitySync from "./components/AnalyticsIdentitySync";
+import PlannerDialog from "./components/PlannerDialog";
+import { useLanguage } from "./context/languageContext";
+import { applySeo, getSeoConfig } from "./lib/seo";
 
 const withSuspense = (element: ReactElement) => (
   <Suspense fallback={<RouteShell />}>{element}</Suspense>
 );
 
-function App() {
-  const router = createBrowserRouter(
-    createRoutesFromElements(
+function RecipeRouteDialog({ featured = false }: { featured?: boolean }) {
+  const navigate = useNavigate();
+  const { t, locale } = useLanguage();
+  const location = useLocation();
+  const backgroundPath = (location.state as { backgroundLocation?: Location } | null)?.backgroundLocation?.pathname ?? '/';
+  useEffect(() => {
+    if (featured) applySeo(getSeoConfig(location.pathname, locale));
+    return () => applySeo(getSeoConfig(backgroundPath, locale));
+  }, [backgroundPath, featured, locale, location.pathname]);
+  return <PlannerDialog open recipeScreen trackHistory={false} title={t('Recipe details')} onClose={() => { void navigate(-1); }}>
+    {withSuspense(featured ? <FeaturedRecipePage /> : <RecipePage />)}
+  </PlannerDialog>;
+}
+
+function ApplicationRoutes() {
+  const location = useLocation();
+  const background = (location.state as { backgroundLocation?: Location } | null)?.backgroundLocation;
+  return <>
+    <Routes location={background ?? location}>
       <Route path="/" element={<Layout />} errorElement={<ErrorPage />}>
         <Route index element={withSuspense(<HomePage />)} />
         <Route path="/Recipes" element={withSuspense(<UserRecipes />)} />
@@ -156,9 +178,18 @@ function App() {
           }
         />
       </Route>,
-    ),
-  );
+    </Routes>
+    {background && <Routes>
+      <Route path="/Recipe" element={<ProtectedRoute><RecipeRouteDialog /></ProtectedRoute>} />
+      <Route path="/Recipe/:id" element={<RecipeRouteDialog />} />
+      <Route path="/featured-recipes/:slug" element={<RecipeRouteDialog featured />} />
+    </Routes>}
+  </>;
+}
 
+const router = createBrowserRouter([{ path: '*', element: <ApplicationRoutes />, errorElement: <ErrorPage /> }]);
+
+function App() {
   return (
     <AuthProvider>
       <OffersAccessProvider>

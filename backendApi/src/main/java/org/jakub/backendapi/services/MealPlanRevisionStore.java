@@ -40,8 +40,9 @@ public class MealPlanRevisionStore {
         if (plan.getVersion() != input.version()) throw error(HttpStatus.CONFLICT);
         var slot = plans.get(email, planId).plan().slots().stream().filter(s -> s.id().equals(slotId)).findFirst().orElseThrow(() -> error(HttpStatus.NOT_FOUND));
         var doc=plans.get(email,planId).plan();
+        plans.assertSimpleGenerationIdle(planId,doc);
         if(doc.schemaVersion()>=4 && !cycleSupport.forSlot(doc,slotId).status().equals("PLANNED")) throw error(HttpStatus.CONFLICT);
-        if (slot.recipe() == null || slot.locked() || slot.skipped()) throw error(HttpStatus.CONFLICT);
+        if (slot.recipe() == null || slot.locked() && doc.schemaVersion()!=org.jakub.backendapi.dto.MealPlanDto.SIMPLE_PLAN_SCHEMA || slot.skipped()) throw error(HttpStatus.CONFLICT);
         var entity = new MealPlanRevision(); entity.setId(input.requestId()); entity.setPlan(plan); entity.setCreatedAt(Instant.now()); entity.setStatus("PREPARING");
         Data data = new Data(slotId, input, null, null); entity.setDocument(json.writeValueAsString(data)); revisions.saveAndFlush(entity);
         return new Reservation(data, true);
@@ -70,18 +71,20 @@ public class MealPlanRevisionStore {
         validation.validate(email, preview.after(), plan.plan().settings().maxMinutes(), preview.after().getLocale().name());
         var result = plan.plan().schemaVersion()>=4
             ? cycle.apply(email,planId,new WeekCycleService.Apply(input.version(),RecipeGenerationQuotaService.key("v4-revision:"+planId+":"+input.previewId()),input.previewId()))
-            : plans.revise(email, planId, slotId, input.version(), preview.after());
+            : plans.revise(email, planId, slotId, input.version(), preview.after(), preview.servingsAfter());
         entity.setDocument(json.writeValueAsString(new Data(d.slotId(), d.request(), preview, result.version()))); entity.setStatus("APPLIED");
         return result;
     }
+    public record UndoRecipe(RecipeDto recipe, Integer servings) {}
     @Transactional(readOnly = true)
-    public RecipeDto undoRecipe(String email, UUID planId, UUID slotId, UUID revisionId) {
+    public UndoRecipe undoRecipe(String email, UUID planId, UUID slotId, UUID revisionId) {
         var plan = plans.get(email, planId);
         var entity = revisions.findById(revisionId).orElseThrow(() -> error(HttpStatus.NOT_FOUND)); Data d = read(entity);
         if (!entity.getPlan().getId().equals(planId) || !d.slotId().equals(slotId) || d.appliedVersion() == null) throw error(HttpStatus.NOT_FOUND);
         var current = plan.plan().slots().stream().filter(s -> s.id().equals(slotId)).findFirst().orElseThrow();
         if (!Objects.equals(current.recipe(), d.preview().after())) throw error(HttpStatus.CONFLICT);
-        return d.preview().before();
+        if (d.preview().servingsAfter()!=null && current.servings()!=d.preview().servingsAfter()) throw error(HttpStatus.CONFLICT);
+        return new UndoRecipe(d.preview().before(),d.preview().servingsBefore());
     }
     @Transactional(readOnly = true)
     public Map<String, UUID> latest(String email, UUID planId, UUID slotId) {

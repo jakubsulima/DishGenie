@@ -39,8 +39,8 @@ class BrowserPlannerSmokeIT {
             var user = new User(); user.setEmail("browser-planner-" + locale + "@example.com"); user.setPassword(passwords.encode("Browser-test-only-123!")); user.setRole(Role.USER); user = users.saveAndFlush(user);
             var stock = new FridgeIngredient(null, "ryż", null, 400d, Unit.GRAMS, user); stock.setQuantityAccuracy(QuantityAccuracy.EXACT); fridge.saveAndFlush(stock);
         }
-        for (int width : List.of(360,390,1440)) {
-            var user = new User(); user.setEmail("browser-cycle-"+width+"@example.com"); user.setPassword(passwords.encode("Browser-test-only-123!")); user.setRole(Role.USER); user = users.saveAndFlush(user);
+        for (int width : List.of(360,390,1440)) for (String scenario : width == 1440 ? List.of("cycle") : List.of("cycle", "five-day")) {
+            var user = new User(); user.setEmail("browser-"+scenario+"-"+width+"@example.com"); user.setPassword(passwords.encode("Browser-test-only-123!")); user.setRole(Role.USER); user = users.saveAndFlush(user);
             var stock = new FridgeIngredient(null,"ryż",null,200d,Unit.GRAMS,user);stock.setQuantityAccuracy(QuantityAccuracy.EXACT);fridge.saveAndFlush(stock);
             var item = new ShoppingListItem();item.setUser(user);item.setName("Detergent testowy — długa nazwa dodatkowego produktu do zachowania podczas zmiany jadłospisu");item.setClientItemId(UUID.randomUUID().toString());item.setCreatedAt(Instant.now());manual.saveAndFlush(item);
         }

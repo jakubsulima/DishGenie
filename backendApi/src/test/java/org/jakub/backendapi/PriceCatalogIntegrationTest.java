@@ -9,9 +9,11 @@ import org.jakub.backendapi.services.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.*;
 import tools.jackson.databind.node.ObjectNode;
+import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
@@ -28,6 +30,7 @@ class PriceCatalogIntegrationTest {
     @Autowired MealPlanService plans;
     @Autowired MealPlanPricingService pricing;
     @Autowired UserRepository users;
+    @Autowired IngredientRepository ingredients;
     @Autowired ObjectMapper json;
     @Autowired org.jakub.backendapi.controllers.OfferCatalogController controller;
     @MockitoBean LidlReviewCaptureService source;
@@ -67,6 +70,25 @@ class PriceCatalogIntegrationTest {
         var result = catalog.refresh(true);
         assertThat(result.candidates()).isEqualTo(49); assertThat(result.status()).isEqualTo("LIVE_PARTIAL");
         verify(source).fetchPricePage(48);
+    }
+    @Test void catalogIncludesProductsBeyondTheFirstHundredRankedOffers() {
+        var admin = new User();
+        admin.setEmail(UUID.randomUUID() + "@example.com");
+        admin.setRole(Role.ADMIN);
+        users.saveAndFlush(admin);
+        var ingredient = ingredients.findByNameIgnoreCase("ryż").orElseGet(
+                () -> ingredients.saveAndFlush(new Ingredient(null, "ryż", List.of())));
+        var today = LocalDate.now(ZoneId.of("Europe/Warsaw"));
+        for (int number = 1; number <= 101; number++) {
+            offers.publish(UUID.randomUUID(), new StoreOfferDto.Publish(0, Store.BIEDRONKA, ingredient.getId(),
+                    "Ryż testowy " + number, BigDecimal.valueOf(500), "g", BigDecimal.valueOf(number),
+                    1, 1, null, false, today, today, "https://www.biedronka.pl/", "Dane testowe",
+                    Instant.now(), true, true, true));
+        }
+
+        var result = controller.catalog(new TestingAuthenticationToken(admin.getEmail(), ""), Set.of(Store.BIEDRONKA), today);
+        assertThat(result.offers()).hasSize(101);
+        assertThat(result.offers().get(100).details().productName()).isEqualTo("Ryż testowy 101");
     }
     @Test void missingOrRepeatedLastPageCannotRetireThePreviousCatalog() {
         catalog.refresh(true); long before = offerRepository.findAll().stream().filter(StoreOffer::isActive).count(); runs.deleteAll();

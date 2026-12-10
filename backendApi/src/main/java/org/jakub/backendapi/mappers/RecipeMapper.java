@@ -19,6 +19,7 @@ public interface RecipeMapper {
     @Mapping(target = "nutrition.carbs", source = "nutritionCarbs")
     @Mapping(target = "nutrition.fats", source = "nutritionFats")
     @Mapping(target = "canManage", ignore = true)
+    @Mapping(target = "consistencyIssues", ignore = true)
     RecipeDto toRecipeDto(Recipe recipe);
 
     @Mapping(target = "recipeDto", source = "recipe")
@@ -37,6 +38,7 @@ public interface RecipeMapper {
 
     @AfterMapping
     default void removeEmptyNutrition(@MappingTarget RecipeDto recipeDto) {
+        org.jakub.backendapi.services.RecipeConsistency.annotate(recipeDto);
         RecipeNutritionDto nutrition = recipeDto.getNutrition();
         if (nutrition != null && !nutrition.hasAnyValue()) {
             recipeDto.setNutrition(null);

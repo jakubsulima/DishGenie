@@ -23,9 +23,10 @@ public class ShoppingTripService {
     private final IngredientNormalizationService names;
     private final MealPlanPricingService pricing;
     private final StoreOfferService offers;
+    private final MealPlanService plans;
     public ShoppingTripService(WeekCycleSupport s,ShoppingTripRepository trips,ShoppingListItemRepository manual,
-            FridgeInventoryOperationService inventory,UnitConversionService units,IngredientNormalizationService names,MealPlanPricingService pricing,StoreOfferService offers) {
-        this.pricing=pricing;this.offers=offers;this.s=s;this.trips=trips;this.manual=manual;this.inventory=inventory;this.units=units;this.names=names;
+            FridgeInventoryOperationService inventory,UnitConversionService units,IngredientNormalizationService names,MealPlanPricingService pricing,StoreOfferService offers,MealPlanService plans) {
+        this.pricing=pricing;this.offers=offers;this.s=s;this.trips=trips;this.manual=manual;this.inventory=inventory;this.units=units;this.names=names;this.plans=plans;
     }
     public record ManualItem(Long id,String name,Double amount,String unit) {}
     @Transactional(readOnly=true)
@@ -47,7 +48,11 @@ public class ShoppingTripService {
         var owner=s.owner(email);return s.once(owner,in.requestId(),"prepare:"+planId,in,TripView.class,()->{
             MealPlan plan=planId==null?null:s.owned(email,planId);
             Document d=plan==null?null:s.read(plan);
-            if(plan!=null) {s.version(plan.getVersion(),in.version());s.idle(d);}
+            if(plan!=null) {
+                s.version(plan.getVersion(),in.version());
+                s.idle(d);
+                plans.assertWeekGenerationIdle(planId);
+            }
             var existing=trips.findByUserEmailOrderByCreatedAtDesc(email).stream().filter(t->Objects.equals(t.getPlanId(),planId)&&Set.of("DRAFT","IN_PROGRESS").contains(t.getStatus())).findFirst();
             var trip=existing.orElseGet(()->{var t=new ShoppingTrip();t.setId(UUID.randomUUID());t.setUser(owner);t.setPlanId(planId);t.setStatus("DRAFT");t.setCreatedAt(Instant.now());return t;});
             var old=existing.map(this::read).orElse(new TripDocument(List.of(),null,null));
@@ -88,7 +93,7 @@ public class ShoppingTripService {
             return save(trip,new TripDocument(rows,null,null));
         });
     }
-    private String identity(String name,String unit,String locale) {var n=names.resolve(name,locale);return (n.isResolved()?"id:"+n.ingredient().getId():"name:"+names.canonicalName(name))+"|"+unit;}
+    private String identity(String name,String unit,String locale) {var n=names.resolve(name,locale);return IngredientEquivalents.identity(name,n,names.canonicalName(name))+"|"+unit;}
     private TripLine line(UUID id,String source,Long manualId,String name,Double amount,String unit) {
         return new TripLine(id,source,manualId,null,name,amount,0,amount,unit,amount==null,List.of(),"NEEDED",null,null,false,null,null,amount,"OTHER");
     }
@@ -99,6 +104,31 @@ public class ShoppingTripService {
             if(d.lines().stream().noneMatch(l->l.id().equals(lineId))) throw error("Visit row unavailable",HttpStatus.NOT_FOUND);
             var rows=d.lines().stream().map(l->l.id().equals(lineId)?new TripLine(l.id(),l.source(),l.manualItemId(),l.requirementKey(),l.name(),l.needed(),l.fromHome(),l.toBuy(),l.unit(),l.needsReview(),l.slotIds(),in.state(),
                 l.purchasedAmount(),l.purchasedUnit(),l.importToFridge(),l.importStatus(),l.actualPrice(),l.suggestedAmount(),l.department(),l.store(),l.packages()):l).toList();t.setStatus("IN_PROGRESS");return save(t,new TripDocument(rows,d.inventoryOperationId(),null));
+        });
+    }
+    @Transactional
+    public TripView reviewStock(String email,UUID id,UUID lineId,StockReview in) {
+        var owner=s.owner(email);return s.once(owner,in.requestId(),"trip-stock:"+id+":"+lineId,in,TripView.class,()->{
+            var t=owned(email,id);open(t,in.version());var d=read(t);
+            var line=d.lines().stream().filter(l->l.id().equals(lineId)).findFirst().orElseThrow(()->error("Visit row unavailable",HttpStatus.NOT_FOUND));
+            if(!line.source().equals("PLAN"))throw error("Only plan stock can be reviewed",HttpStatus.BAD_REQUEST);
+            if(!Set.of("HOME","BUY","CHECK").contains(in.decision()))throw error("Invalid stock decision",HttpStatus.BAD_REQUEST);
+            String unit=line.unit();
+            if(in.decision().equals("BUY")) {
+                if(in.amount()==null||!Double.isFinite(in.amount())||in.amount()<=0||units.normalize(in.unit()).isEmpty())throw error("Enter a known positive amount and unit",HttpStatus.BAD_REQUEST);
+                if(unit!=null&&!unit.isBlank()&&!units.normalize(unit).equals(units.normalize(in.unit())))throw error("Keep the original ingredient unit",HttpStatus.BAD_REQUEST);
+                unit=in.unit();
+            }
+            boolean check=in.decision().equals("CHECK");
+            Double amount = switch (in.decision()) {
+                case "HOME" -> 0d;
+                case "CHECK" -> line.toBuy();
+                default -> in.amount();
+            };
+            var reviewed=new TripLine(line.id(),line.source(),line.manualItemId(),line.requirementKey(),line.name(),line.needed(),line.fromHome(),amount,unit,check,line.slotIds(),"NEEDED",
+                line.purchasedAmount(),line.purchasedUnit(),line.importToFridge(),line.importStatus(),line.actualPrice(),amount,line.department(),line.store(),null);
+            var rows=d.lines().stream().map(l->l.id().equals(lineId)?reviewed:l).toList();
+            t.setStatus("IN_PROGRESS");return save(t,new TripDocument(rows,d.inventoryOperationId(),null));
         });
     }
     @Transactional

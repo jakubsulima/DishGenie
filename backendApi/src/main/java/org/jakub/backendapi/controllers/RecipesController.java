@@ -297,11 +297,11 @@ public class RecipesController {
             userService.reserveRecipeGeneration(userEmail);
         }
 
-        try {
+        try (var budget=org.jakub.backendapi.services.AiRequestBudget.local()) {
             tools.jackson.databind.JsonNode root = null;
             List<RecipeGenerationResponseDto.ConstraintCheckDto> checks = List.of();
             RuntimeException lastValidationError = null;
-            for (int attempt = 0; attempt < 3; attempt++) {
+            for (int attempt = 0; attempt < 2; attempt++) {
                 String generated = geminiService.generateRecipes(recipeRequest, preferences);
                 try {
                     root = new tools.jackson.databind.ObjectMapper().readTree(generated);
@@ -331,6 +331,8 @@ public class RecipesController {
                 if (recipe.isObject()) {
                     ((tools.jackson.databind.node.ObjectNode) recipe).put(
                             "locale", "pl".equalsIgnoreCase(recipeRequest.locale()) ? "pl" : "en");
+                    ((tools.jackson.databind.node.ObjectNode) recipe).set("consistencyIssues",
+                            new tools.jackson.databind.ObjectMapper().valueToTree(org.jakub.backendapi.services.RecipeConsistency.inspect(recipe,recipeRequest.locale())));
                 }
                 results.add(new RecipeGenerationResponseDto.GeneratedRecipeResultDto(
                         recipe,

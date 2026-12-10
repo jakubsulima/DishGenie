@@ -15,6 +15,12 @@ import java.util.List;
 import java.util.Optional;
 
 public interface RecipeRepository extends JpaRepository<Recipe, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Recipe r WHERE r.id = :id")
+    Optional<Recipe> findForUpdate(@Param("id") Long id);
+
+    @Query("SELECT r.id FROM Recipe r WHERE r.user.email = :email AND LOWER(r.name) LIKE LOWER(CONCAT('%', :search, '%'))")
+    Page<Long> searchOwnRecipeIds(@Param("email") String email, @Param("search") String search, Pageable pageable);
 
     @Query("SELECT r.id FROM Recipe r WHERE r.locale = :locale AND (r.visibility = :visibility OR r.user.email = :email) ORDER BY r.updatedAt DESC, r.id DESC")
     List<Long> findPlanningCandidates(@Param("email") String email, @Param("locale") ContentLocale locale,

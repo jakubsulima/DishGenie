@@ -11,8 +11,10 @@ test("public recipe detail page renders ingredients, steps, and nutrition", asyn
     page.getByRole("heading", { name: "Tomato Basil Pasta" }),
   ).toBeVisible();
   await expect(page.getByText("A bright pantry pasta")).toBeVisible();
-  await expect(page.getByText("3 ingredients")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ingredients" })).toBeVisible();
   await expect(page.getByText("Boil the pasta until al dente.")).toBeVisible();
+  await expect(page.getByText("520 kcal")).not.toBeVisible();
+  await page.getByText("Nutrition (estimated)", { exact: true }).click();
   await expect(page.getByText("520 kcal")).toBeVisible();
 });
 
@@ -22,6 +24,7 @@ test("guest is prompted to log in before generating a shopping list from a publi
   await mockGuestApi(page);
   await page.goto("/Recipe/101");
 
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page
     .getByRole("button", { name: "Log In to Generate Shopping List" })
     .click();
@@ -32,10 +35,18 @@ test("guest is prompted to log in before generating a shopping list from a publi
   ).toBeVisible();
 });
 
-test("authenticated user can generate a shopping list from a recipe", async ({
+test("recipe ingredients open the manual list even with a current meal plan", async ({
   page,
 }) => {
   await mockAuthenticatedRecipesApi(page);
+  const today = new Date().toLocaleDateString("en-CA");
+  await page.route("**/v3/meal-plans", route => route.fulfill({ json: [{
+    id: "current-plan", schemaVersion: 5, startDate: today, dayCount: 7,
+    status: "DRAFT", plannedSlots: 7, totalSlots: 7, version: 1,
+  }] }));
+  await page.route("**/v4/shopping-trips", route => route.fulfill({ json: [] }));
+  await page.route("**/v4/meal-plans/workspace", route => route.fulfill({ json: { activePlanId: 'current-plan', preparingPlanId: null } }));
+  await page.route("**/v3/meal-plans/current-plan", route => route.fulfill({ json: { id: 'current-plan', plan: { shopping: null } } }));
   await page.goto("/Recipe/101");
 
   const previewRequest = page.waitForRequest(
@@ -43,6 +54,7 @@ test("authenticated user can generate a shopping list from a recipe", async ({
       request.method() === "POST" &&
       request.url().endsWith("/api/v2/shopping-list/preview-from-recipe"),
   );
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Generate Shopping List" }).click();
   expect((await previewRequest).postDataJSON()).toEqual({
     recipeId: 101,
@@ -50,11 +62,14 @@ test("authenticated user can generate a shopping list from a recipe", async ({
     excludeStaples: false,
   });
 
-  await expect(page).toHaveURL(/\/ShoppingList$/);
+  await expect(page).toHaveURL(/\/ShoppingList\?manual=1$/);
   await expect(
     page.getByRole("heading", { name: "Shopping List" }),
   ).toBeVisible();
-  await expect(page.getByText("Pasta - 180 g")).toBeVisible();
+  const pasta = page.getByRole("listitem").filter({
+    has: page.getByRole("checkbox", { name: "Pasta", exact: true }),
+  });
+  await expect(pasta.getByText("360 g", { exact: true })).toBeVisible();
 });
 
 test("authenticated user can mark a recipe cooked and update matching fridge items", async ({
@@ -68,6 +83,7 @@ test("authenticated user can mark a recipe cooked and update matching fridge ite
       request.method() === "POST" &&
       request.url().endsWith("/api/v2/fridge/operations"),
   );
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: /Cooked/i }).click();
 
   expect((await operationRequest).postDataJSON()).toMatchObject({

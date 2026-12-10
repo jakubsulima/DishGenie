@@ -1,14 +1,25 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider, MemoryRouter, Link } from "react-router-dom";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { LanguageProvider } from "../src/context/languageContext";
 import MealPlanner from "../src/pages/MealPlanner";
+import ShoppingList from "../src/pages/ShoppingList";
+import * as checklist from "../src/lib/shoppingChecklist";
 import MealPlanForm from "../src/components/MealPlanForm";
 import * as api from "../src/lib/mealPlans";
+import { getOffers } from "../src/lib/planPricing";
 import type { MealPlan, PlanRecipe } from "../src/lib/mealPlans";
 
-vi.mock("../src/context/fridgeContext", async original => ({...await original<typeof import("../src/context/fridgeContext")>(), useFridge: () => ({fridgeItems: [], updateFridgeItem: vi.fn(), removeFridgeItem: vi.fn(), refreshFridgeItems: vi.fn()})}));
-vi.mock("../src/lib/weekCycle", async original => ({...await original<typeof import("../src/lib/weekCycle")>(), readyPortions: vi.fn().mockResolvedValue([])}));
+vi.mock("../src/lib/shoppingChecklist", async original => ({
+  ...await original<typeof checklist>(), getMealPlanWorkspace: vi.fn(), createShoppingChecklist: vi.fn(), sendChecklistCommand: vi.fn(),
+}));
+
+// jsdom does not implement scrolling.
+HTMLElement.prototype.scrollIntoView ??= () => {};
+
+const fridgeState = vi.hoisted(() => ({ items: [] as import('../src/context/fridgeContext').FridgeIngredient[], update: vi.fn(), remove: vi.fn() }));
+vi.mock("../src/context/fridgeContext", async original => ({...await original<typeof import("../src/context/fridgeContext")>(), useFridge: () => ({fridgeItems: fridgeState.items, updateFridgeItem: fridgeState.update, removeFridgeItem: fridgeState.remove, refreshFridgeItems: vi.fn()})}));
+vi.mock("../src/lib/weekCycle", async original => ({...await original<typeof import("../src/lib/weekCycle")>(), readyPortions: vi.fn().mockResolvedValue([]), listTrips: vi.fn().mockResolvedValue([])}));
 vi.mock("../src/lib/mealPlans", async importOriginal => ({
   ...await importOriginal<typeof api>(),
   listMealPlans: vi.fn(), getMealPlan: vi.fn(),
@@ -29,12 +40,14 @@ const fixture = (): MealPlan => ({ id: "plan-1", version: 0, createdAt: "2026-10
   slots: ["LUNCH", "DINNER"].map((type, index) => ({ id: `slot-${index}`, date: "2026-10-29",
     mealType: type === "LUNCH" ? "LUNCH" : "DINNER", servings: 2, locked: false, skipped: false, recipe: null,
     generationId: null, generationStatus: null, generationStartedAt: null })), shopping: null } });
-const renderPlanner = (entry = "/MealPlanner?plan=plan-1") => render(<LanguageProvider initialLocale="en"><RouterProvider router={createMemoryRouter([{ path: "/MealPlanner", element: <MealPlanner /> }], { initialEntries: [entry] })} /></LanguageProvider>);
+const renderPlanner = (entry = "/MealPlanner?plan=plan-1") => render(<LanguageProvider initialLocale="en"><RouterProvider router={createMemoryRouter([{ path: "/MealPlanner", element: <MealPlanner /> }, { path: "/ShoppingList", element: <ShoppingList /> }], { initialEntries: [entry] })} /></LanguageProvider>);
 const planOptions = () => fireEvent.click(screen.getByLabelText("Plan options"));
-const mealOptions = (index = 0) => fireEvent.click(screen.getAllByLabelText("Meal options")[index]);
+const mealOptions = (index = 0) => fireEvent.click(screen.getAllByRole("button", { name: "Meal options" })[index]);
 
 beforeEach(() => {
-  vi.clearAllMocks(); localStorage.clear();
+  vi.clearAllMocks(); localStorage.clear(); fridgeState.items = [];
+  vi.mocked(checklist.getMealPlanWorkspace).mockResolvedValue({ activePlanId: 'plan-1', preparingPlanId: null });
+  vi.mocked(checklist.createShoppingChecklist).mockImplementation(async plan => plan);
   vi.mocked(api.getPlanningOffers).mockImplementation(async plan => ({ version: plan.version, offers: [] }));
   vi.mocked(api.getShoppingPreferences).mockResolvedValue(null);
   vi.mocked(api.getWeekGeneration).mockResolvedValue(null);
@@ -45,20 +58,20 @@ beforeEach(() => {
 describe("Meal planner", () => {
   test("uses Polish recipe content even when the interface is in English", async () => {
     const onCreate = vi.fn();
-    render(<LanguageProvider initialLocale="en"><MealPlanForm busy={false} onCreate={onCreate} /></LanguageProvider>);
+    render(<MemoryRouter><LanguageProvider initialLocale="en"><MealPlanForm busy={false} onCreate={onCreate} /></LanguageProvider></MemoryRouter>);
     const create = screen.getByRole("button", { name: "Plan the week" });
     await waitFor(() => expect(create).toBeEnabled()); fireEvent.click(create);
     expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ locale: "pl" }));
   });
   test("old forced promotion preferences do not override the practical default", async()=>{
     vi.mocked(api.getShoppingPreferences).mockResolvedValue({...fixture().plan.settings, planningMode:"PROMOTIONS_FIRST",cyclePreferences:false});
-    const onCreate=vi.fn();render(<LanguageProvider initialLocale="en"><MealPlanForm busy={false} onCreate={onCreate}/></LanguageProvider>);
+    const onCreate=vi.fn();render(<MemoryRouter><LanguageProvider initialLocale="en"><MealPlanForm busy={false} onCreate={onCreate}/></LanguageProvider></MemoryRouter>);
     await waitFor(()=>expect(screen.getByRole("button",{name:"Plan the week"})).toBeEnabled());fireEvent.click(screen.getByRole("button",{name:"Plan the week"}));
     expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({planningMode:"PRACTICAL"}));
   });
   test("creates a Polish week without a budget and defaults to one store", async () => {
     const onCreate = vi.fn();
-    render(<LanguageProvider initialLocale="pl"><MealPlanForm busy={false} onCreate={onCreate} /></LanguageProvider>);
+    render(<MemoryRouter><LanguageProvider initialLocale="pl"><MealPlanForm busy={false} onCreate={onCreate} /></LanguageProvider></MemoryRouter>);
     await waitFor(() => expect(screen.getByRole("button", { name: "Zaplanuj tydzień" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Zaplanuj tydzień" }));
     expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ budget: null, budgetMode: "NONE", stores: ["LIDL"],
@@ -66,10 +79,12 @@ describe("Meal planner", () => {
   });
   test("saves an optional amount and explicit permission to split shopping", async () => {
     const onCreate = vi.fn();
-    render(<LanguageProvider initialLocale="pl"><MealPlanForm busy={false} onCreate={onCreate} /></LanguageProvider>);
+    render(<MemoryRouter><LanguageProvider initialLocale="pl"><MealPlanForm busy={false} onCreate={onCreate} /></LanguageProvider></MemoryRouter>);
     await waitFor(() => expect(screen.getByRole("button", { name: "Zaplanuj tydzień" })).toBeEnabled());
     fireEvent.click(screen.getByText("Dostosuj"));
+    fireEvent.click(screen.getByText("Zakupy", { selector: "summary" }));
     fireEvent.change(screen.getByLabelText("Orientacyjna kwota (PLN, opcjonalnie)"), { target: { value: "250.50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Porównywanie sklepów i podział zakupów" }));
     fireEvent.click(screen.getByLabelText("Biedronka"));
     fireEvent.click(screen.getByLabelText("Zgadzam się na zakupy w dwóch sklepach"));
     fireEvent.click(screen.getByRole("button", { name: "Zaplanuj tydzień" }));
@@ -80,14 +95,15 @@ describe("Meal planner", () => {
     renderPlanner(); fireEvent.click(await screen.findByRole("button", { name: /Plan the week|Complete the week/ }));
     await waitFor(() => expect(api.startWeekGeneration).toHaveBeenCalledOnce());
     expect(api.generatePlanSlot).not.toHaveBeenCalled();
-    expect(await screen.findByText("Planning meals: 0/2")).toBeVisible();
-    expect(screen.getByRole("button", { name: /Plan the week|Complete the week/ })).toBeDisabled();
+    expect(await screen.findByText("Starting your meal plan…")).toBeVisible();
+    expect(screen.getByRole("progressbar", { name: "Meal planning progress" })).toHaveAttribute("value", "0");
+    expect(screen.queryByRole("button", { name: /Plan the week|Complete the week/ })).not.toBeInTheDocument();
   });
   test("returning to a running week restores progress and prevents concurrent edits", async () => {
     vi.mocked(api.getWeekGeneration).mockResolvedValue({ id: "job", planId: "plan-1", status: "RUNNING", completed: 1, total: 2, error: null });
     renderPlanner();
     expect(await screen.findByText("Planning meals: 1/2")).toBeVisible();
-    expect(screen.getByRole("button", { name: /Plan the week|Complete the week/ })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Plan the week|Complete the week/ })).not.toBeInTheDocument();
     mealOptions();
     expect(screen.getByRole("button", { name: "Skip meal" })).toBeDisabled();
   });
@@ -97,7 +113,8 @@ describe("Meal planner", () => {
     vi.mocked(api.getWeekGeneration).mockResolvedValue({ id: "job", planId: "plan-1", status: "FAILED", completed: 1, total: 2, error: "GENERATION_STOPPED" });
     renderPlanner();
     expect(await screen.findByRole("heading", { name: "Rice bowl", level: 4 })).toBeVisible();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Saved meals are safe");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Meal planning paused");
+    expect(screen.getByRole("heading", { name: "Rice bowl", level: 4 })).toBeVisible();
     expect(screen.getByRole("button", { name: /Plan the week|Complete the week/ })).toBeEnabled();
   });
 
@@ -169,9 +186,10 @@ describe("Meal planner", () => {
     settings.shopping = { shoppingDate: api.localDateInput(), maxStores: 1, loyaltyStores: ["LIDL"],
       selectedOffers: ["coupon-offer"], confirmedCouponOffers: ["coupon-offer"], allowRepeats: false };
     const onCreate = vi.fn();
-    render(<LanguageProvider initialLocale="en"><MealPlanForm initialSettings={settings} busy={false} onCreate={onCreate} /></LanguageProvider>);
+    render(<MemoryRouter><LanguageProvider initialLocale="en"><MealPlanForm initialSettings={settings} busy={false} onCreate={onCreate} /></LanguageProvider></MemoryRouter>);
     await waitFor(() => expect(screen.getByRole("button", { name: "Save planner settings" })).toBeEnabled());
     fireEvent.click(screen.getByText("Customize"));
+    fireEvent.click(screen.getByText("Shopping", { selector: "summary" }));
     fireEvent.click(screen.getByLabelText("Lidl Plus"));
     fireEvent.submit(screen.getByRole("button", { name: "Save planner settings" }).closest("form")!);
     expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ shopping: expect.objectContaining({
@@ -184,9 +202,10 @@ describe("Meal planner", () => {
     settings.shopping = { shoppingDate: api.localDateInput(), maxStores: 1, loyaltyStores: ["LIDL"],
       selectedOffers: ["coupon-offer"], confirmedCouponOffers: ["coupon-offer"], allowRepeats: false };
     const onCreate = vi.fn();
-    render(<LanguageProvider initialLocale="en"><MealPlanForm initialSettings={settings} busy={false} onCreate={onCreate} /></LanguageProvider>);
+    render(<MemoryRouter><LanguageProvider initialLocale="en"><MealPlanForm initialSettings={settings} busy={false} onCreate={onCreate} /></LanguageProvider></MemoryRouter>);
     await waitFor(() => expect(screen.getByRole("button", { name: "Save planner settings" })).toBeEnabled());
     fireEvent.click(screen.getByText("Customize"));
+    fireEvent.click(screen.getByText("Shopping", { selector: "summary" }));
     fireEvent.click(screen.getByLabelText("Moja Biedronka"));
     fireEvent.submit(screen.getByRole("button", { name: "Save planner settings" }).closest("form")!);
     expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ shopping: expect.objectContaining({
@@ -195,7 +214,7 @@ describe("Meal planner", () => {
   });
 
   test("practical plans allow shopping beyond the promotions window", async () => {
-    render(<LanguageProvider initialLocale="en"><MealPlanForm busy={false} onCreate={vi.fn()} /></LanguageProvider>);
+    render(<MemoryRouter><LanguageProvider initialLocale="en"><MealPlanForm busy={false} onCreate={vi.fn()} /></LanguageProvider></MemoryRouter>);
     await waitFor(() => expect(screen.getByRole("button", { name: "Plan the week" })).toBeEnabled());
     const later = new Date(); later.setDate(later.getDate() + 14);
     const start = new Date(later.getTime() - later.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
@@ -210,10 +229,11 @@ describe("Meal planner", () => {
     settings.shopping = { shoppingDate: settings.startDate, maxStores: 1, loyaltyStores: [],
       selectedOffers: [], confirmedCouponOffers: [], allowRepeats: false };
     const onCreate = vi.fn();
-    render(<LanguageProvider initialLocale="en"><MealPlanForm initialSettings={settings} busy={false} onCreate={onCreate} /></LanguageProvider>);
+    render(<MemoryRouter><LanguageProvider initialLocale="en"><MealPlanForm initialSettings={settings} busy={false} onCreate={onCreate} /></LanguageProvider></MemoryRouter>);
     const save = screen.getByRole("button", { name: "Save planner settings" });
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(screen.getByText("Customize"));
+    fireEvent.click(screen.getByText("Shopping", { selector: "summary" }));
     fireEvent.change(screen.getByLabelText("Budget for this plan (PLN)"), { target: { value: "100" } });
     expect(save.closest("form")!.checkValidity()).toBe(true);
     fireEvent.click(save);
@@ -225,7 +245,7 @@ describe("Meal planner", () => {
     const settings = fixture().plan.settings;
     settings.startDate = api.localDateInput(-1);
     const onCreate = vi.fn();
-    render(<LanguageProvider initialLocale="en"><MealPlanForm initialSettings={settings} busy={false} onCreate={onCreate} /></LanguageProvider>);
+    render(<MemoryRouter><LanguageProvider initialLocale="en"><MealPlanForm initialSettings={settings} busy={false} onCreate={onCreate} /></LanguageProvider></MemoryRouter>);
     const save = screen.getByRole("button", { name: "Save planner settings" });
     await waitFor(() => expect(save).toBeEnabled());
     expect(save.closest("form")!.checkValidity()).toBe(true);
@@ -238,24 +258,48 @@ describe("Meal planner", () => {
     const locked = fixture(); locked.plan.slots[0].recipe = recipe; locked.plan.slots[0].locked = true;
     vi.mocked(api.getMealPlan).mockResolvedValue(locked);
     renderPlanner();
-    expect(await screen.findByRole("button", { name: "Swap" })).toBeDisabled();
+    await screen.findByRole("button", { name: "Rice bowl" });
     mealOptions();
+    expect(screen.getByRole("button", { name: "Swap" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Servings and planning" }));
     expect(screen.getByRole("button", { name: "Increase servings" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Allow replanning" })).toBeEnabled();
   });
 
-  test("accepted plan displays an independent checklist and sends the current version", async () => {
+  test("a legacy shopping link opens the saved checklist and returns to the meal plan", async () => {
+    const accepted = fixture();
+    accepted.plan.status = "ACCEPTED";
+    accepted.plan.settings.dayCount = 2;
+    accepted.plan.slots[0].recipe = recipe;
+    accepted.plan.slots[1] = { ...accepted.plan.slots[1], date: "2026-10-30", recipe: { ...recipe, name: "Friday rice" } };
+    accepted.plan.shopping = { frozen: true, calculatedAt: "2026-10-29T10:00:00Z", checkedKeys: [],
+      items: [{ key: "rice-key", name: "rice", amount: 200, unit: "g", usedFromFridge: 0, slotIds: ["slot-1"], needsReview: false }] };
+    vi.mocked(api.getMealPlan).mockResolvedValue(accepted);
+    const router = createMemoryRouter([{ path: "/MealPlanner", element: <MealPlanner /> }, { path: "/ShoppingList", element: <ShoppingList /> }], { initialEntries: ["/MealPlanner?plan=plan-1&view=shopping"] });
+    render(<LanguageProvider initialLocale="en"><RouterProvider router={router} /></LanguageProvider>);
+    expect(await screen.findByRole('checkbox', { name: 'rice' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/ShoppingList');
+    expect(screen.queryByText('Product details')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'List options' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Back to meal plan' }));
+    await screen.findByRole('navigation', { name: 'Days of the plan' });
+    fireEvent.click(screen.getByRole('button', { name: 'Friday, October 30' }));
+    expect(await screen.findByRole('button', { name: 'Friday rice' })).toBeVisible();
+  });
+
+  test("accepted checklist is editable only on the shopping page and sends the current version", async () => {
     const accepted = fixture(); accepted.version = 7; accepted.plan.status = "ACCEPTED";
     accepted.plan.slots[0].recipe = recipe;
-    accepted.plan.shopping = { calculatedAt: "2026-10-29T10:00:00Z", checkedKeys: [],
+    accepted.plan.shopping = { frozen: true, calculatedAt: "2026-10-29T10:00:00Z", checkedKeys: [],
       items: [{ key: "rice-key", name: "rice", amount: 200, unit: "g", usedFromFridge: 400, slotIds: ["slot-0"], needsReview: false }] };
     vi.mocked(api.getMealPlan).mockResolvedValue(accepted);
-    vi.mocked(api.checkPlanShopping).mockResolvedValue({ ...accepted, version: 8 });
+    vi.mocked(checklist.sendChecklistCommand).mockResolvedValue({ ...accepted, version: 8 });
     renderPlanner();
-    fireEvent.click(await screen.findByRole("button", { name: "Shopping" }));
+    fireEvent.click(await screen.findByRole("link", { name: /Open shopping list/ }));
     fireEvent.click(await screen.findByRole("checkbox", { name: "rice" }));
-    expect(api.checkPlanShopping).toHaveBeenCalledWith(expect.objectContaining({ version: 7 }), "rice-key", true);
-    expect(screen.getByText(/Your manual shopping list is unchanged/)).toBeVisible();
+    expect(checklist.sendChecklistCommand).toHaveBeenCalledWith('plan-1', expect.objectContaining({ version: 7, change: { action: 'CHECK', key: 'rice-key', checked: true } }));
+    fireEvent.click(screen.getByRole("button",{name:"List options"}));
+    expect(screen.getByRole("link", { name: "Back to meal plan" })).toHaveAttribute("href", "/MealPlanner?plan=plan-1");
   });
 });
 
@@ -274,12 +318,22 @@ describe("Simplified planner navigation and safeguards", () => {
   test("ordinary entry opens a saved week but the explicit new-plan path stays separate", async () => {
     vi.mocked(api.listMealPlans).mockResolvedValue([summary("plan-1", api.localDateInput())]);
     const first = renderPlanner("/MealPlanner");
+    await screen.findByRole("navigation", { name: "Days of the plan" });
     expect(await screen.findByRole("button", { name: "Plan the week" })).toBeVisible();
     await waitFor(() => expect(api.getMealPlan).toHaveBeenCalledWith("plan-1"));
     first.unmount(); vi.mocked(api.getMealPlan).mockClear();
     renderPlanner("/MealPlanner?new=1");
-    expect(await screen.findByRole("button", { name: "Plan the week" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Current promotions" })).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Plan without promotions" })).toBeEnabled());
     expect(api.getMealPlan).not.toHaveBeenCalled();
+  });
+
+  test("reports a failed Lidl import when starting a new plan", async () => {
+    vi.mocked(getOffers).mockResolvedValueOnce({ offers: [], sourceStatus: "LIVE_LEAFLET_FETCH_FAILED" });
+    renderPlanner("/MealPlanner?new=1");
+    expect(await screen.findByText("Offers unavailable. You can still plan your week.")).toBeVisible();
+    expect(screen.queryByText("No current verified offers. You can still plan your week.")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Plan without promotions" })).toBeEnabled());
   });
 
   test("an explicit plan link wins even when the new flag or another current plan exists", async () => {
@@ -290,34 +344,32 @@ describe("Simplified planner navigation and safeguards", () => {
     expect(api.getMealPlan).not.toHaveBeenCalledWith("other-plan");
   });
 
-  test("shopping only accepts a partial plan after a conscious click, using its current version", async () => {
+  test("a partial plan cannot create a shopping list before meals are settled", async () => {
     const partial = fixture(); partial.version = 5; partial.plan.slots[0].recipe = recipe;
     vi.mocked(api.getMealPlan).mockResolvedValue(partial);
-    vi.mocked(api.acceptMealPlan).mockResolvedValue({ ...partial, version: 6, plan: { ...partial.plan, status: "ACCEPTED", shopping: { calculatedAt: new Date().toISOString(), checkedKeys: [], items: [] } } });
     renderPlanner();
-    fireEvent.click(await screen.findByRole("button", { name: "Go to shopping" }));
+    expect(await screen.findByRole('button', { name: 'Create shopping list' })).toBeDisabled();
+    expect(checklist.createShoppingChecklist).not.toHaveBeenCalled();
     expect(api.acceptMealPlan).not.toHaveBeenCalled();
-    expect(api.startWeekGeneration).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Accept plan and create shopping list" }));
-    await waitFor(() => expect(api.acceptMealPlan).toHaveBeenCalledWith(expect.objectContaining({ version: 5 })));
-    expect(await screen.findByRole("button", { name: "Recalculate from fridge" })).toBeVisible();
   });
 
-  test("recipe drafts survive panel closure, another card and the shopping view", async () => {
+  test("recipe drafts survive cancelling closure and navigation to shopping", async () => {
     const partial = fixture(); partial.plan.slots[0].recipe = recipe; partial.plan.slots[1].recipe = { ...recipe, name: "Soup" };
+    partial.plan.shopping = { frozen: true, calculatedAt: new Date().toISOString(), checkedKeys: [], items: [] };
     vi.mocked(api.getMealPlan).mockResolvedValue(partial);
     renderPlanner();
     await screen.findByRole("heading", { name: "Rice bowl", level: 4 });
     mealOptions(); fireEvent.click(screen.getByRole("button", { name: "Edit recipe" }));
     fireEvent.change(screen.getByLabelText("Recipe name"), { target: { value: "Unfinished correction" } });
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    fireEvent.click(screen.getByRole("button", { name: "Soup" }));
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    fireEvent.click(screen.getByRole("button", { name: "Shopping" }));
-    fireEvent.click(screen.getByRole("button", { name: "Week" }));
-    mealOptions(); fireEvent.click(screen.getByRole("button", { name: "Edit recipe" }));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const editor = screen.getByRole('dialog', { name: 'Edit recipe' });
+    fireEvent.click(within(editor).getByRole("button", { name: "Close" }));
+    expect(confirm).toHaveBeenCalledWith("Discard unfinished changes?");
+    expect(editor).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: /Open shopping list/ }));
     expect(screen.getByLabelText("Recipe name")).toHaveValue("Unfinished correction");
     expect(api.applyRevision).not.toHaveBeenCalled();
+    confirm.mockRestore();
   });
 
   test("a conflict loads the latest version and keeps the saved recipe", async () => {
@@ -354,7 +406,8 @@ test("an entirely skipped week stays empty and can restore a meal from its menu"
   vi.mocked(api.getMealPlan).mockResolvedValue(empty);
   vi.mocked(api.changePlanSlot).mockResolvedValue(restored);
   renderPlanner();
-  expect(await screen.findByRole("button", { name: "Plan the week" })).toBeDisabled();
+  await screen.findAllByRole("button", { name: "Meal options" });
+  expect(screen.queryByRole("button", { name: "Plan the week" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Go to shopping" })).not.toBeInTheDocument();
   mealOptions(); fireEvent.click(screen.getByRole("button", { name: "Restore meal" }));
   expect(api.changePlanSlot).toHaveBeenCalledWith(expect.objectContaining({ version: 0 }), "slot-0", "RESTORE", undefined);
@@ -373,6 +426,7 @@ test("settings keep their draft and show save errors inside the panel", async ()
   planOptions(); fireEvent.click(screen.getByRole("button", { name: "Planner settings" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Save planner settings" })).toBeEnabled());
   fireEvent.click(screen.getByText("Customize"));
+  fireEvent.click(screen.getByText("Shopping", { selector: "summary" }));
   fireEvent.change(screen.getByLabelText("Budget for this plan (PLN)"), { target: { value: "125" } });
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   planOptions(); fireEvent.click(screen.getByRole("button", { name: "Planner settings" }));
@@ -382,4 +436,134 @@ test("settings keep their draft and show save errors inside the panel", async ()
   const panel = screen.getByRole("dialog", { name: "Planner settings" });
   await waitFor(() => expect(panel.querySelector('[role="alert"]')).toHaveTextContent("Your saved meals are safe"));
   expect(screen.getByLabelText("Budget for this plan (PLN)")).toHaveValue(125);
+});
+
+const renderForm = (props: Partial<React.ComponentProps<typeof MealPlanForm>> = {}) => {
+ const onCreate = vi.fn();
+ render(<MemoryRouter><LanguageProvider initialLocale="en"><MealPlanForm busy={false} onCreate={onCreate} {...props}/></LanguageProvider></MemoryRouter>);
+ return onCreate;
+};
+const waitForForm = () => waitFor(() => expect(screen.getByRole('button',{name:/Plan the week|Save planner settings/})).toBeEnabled());
+
+test('new plan keeps cooking time visible and optional drafts intact above its final action', async () => {
+ const create=renderForm(); await waitForForm();
+ const customize=screen.getByText('Customize');
+ expect(screen.getByRole('button',{name:'Plan the week'}).compareDocumentPosition(customize)&Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+ fireEvent.click(customize);
+ const cooking=screen.getByText('Cooking',{selector:'summary'});
+ const shopping=screen.getByText('Shopping',{selector:'summary'});
+ expect(screen.getByLabelText('Maximum minutes per meal')).toBeVisible();
+ expect(screen.getByLabelText('Budget for this plan (PLN)')).not.toBeVisible();
+ fireEvent.click(cooking);
+ fireEvent.change(screen.getByLabelText('Maximum minutes per meal'),{target:{value:'25'}});
+ fireEvent.click(shopping);
+ fireEvent.change(screen.getByLabelText('Budget for this plan (PLN)'),{target:{value:'150'}});
+ fireEvent.click(cooking);
+ expect(screen.getByLabelText('Maximum minutes per meal')).toBeVisible();
+ expect(screen.getByLabelText('Budget for this plan (PLN)')).toBeVisible();
+ fireEvent.click(customize); fireEvent.click(customize); fireEvent.click(cooking);
+ expect(screen.getByLabelText('Maximum minutes per meal')).toHaveValue(25);
+ expect(screen.getByLabelText('Budget for this plan (PLN)')).toHaveValue(150);
+ fireEvent.click(screen.getByRole('button',{name:'Plan the week'}));
+ expect(create).toHaveBeenCalledWith(expect.objectContaining({maxMinutes:25,budget:150}));
+});
+
+test('validation reveals only the optional section containing the invalid field', async () => {
+ renderForm(); await waitForForm();
+ const budget=screen.getByLabelText('Budget for this plan (PLN)');
+ expect(budget).not.toBeVisible();
+ fireEvent.invalid(budget);
+ expect(budget).toBeVisible();
+ expect(screen.getByRole('region', {name:'Cooking', hidden:true})).not.toBeVisible();
+ expect(screen.getByText('Choose a day to adjust its meals.')).not.toBeVisible();
+});
+
+test('obsolete offers-ready storage cannot set the mode, start date or shopping date', async () => {
+ localStorage.setItem('recipeai-offers-ready',api.localDateInput(5));
+ const create=renderForm(); await waitForForm(); fireEvent.click(screen.getByRole('button',{name:'Plan the week'}));
+ expect(create).toHaveBeenCalledWith(expect.objectContaining({planningMode:'PRACTICAL',startDate:api.localDateInput(),shopping:expect.objectContaining({shoppingDate:api.localDateInput()})}));
+ expect(getOffers).not.toHaveBeenCalled();
+});
+
+test.each(['PRACTICAL','PROMOTIONS_FIRST'] as const)('conscious %s preferences keep stores and the explicit next-week start', async planningMode => {
+ const settings={...fixture().plan.settings,cyclePreferences:true,planningMode,shopping:{shoppingDate:api.localDateInput(-5),maxStores:2,loyaltyStores:['LIDL'] as const,selectedOffers:[],confirmedCouponOffers:[],allowRepeats:true}};
+ vi.mocked(api.getShoppingPreferences).mockResolvedValue({...settings,shopping:{...settings.shopping,loyaltyStores:['LIDL']}});
+ localStorage.setItem('recipeai-offers-ready',api.localDateInput(2));
+ const create=renderForm({startDateHint:api.localDateInput(7)}); await waitForForm();
+ fireEvent.click(screen.getByRole('button',{name:'Plan the week'}));
+ expect(create).toHaveBeenCalledWith(expect.objectContaining({planningMode,startDate:api.localDateInput(7),stores:['LIDL','BIEDRONKA'],shopping:expect.objectContaining({maxStores:2,allowRepeats:true,shoppingDate:api.localDateInput()})}));
+});
+
+test('a durable form intent restores all week-specific inputs before account preferences', async () => {
+ const settings={...fixture().plan.settings,startDate:api.localDateInput(4),planningMode:'PROMOTIONS_FIRST',priorityFridgeIds:[12],weekExceptions:[{date:api.localDateInput(4),mealType:'LUNCH',skipped:true,maxMinutes:null}],shopping:{shoppingDate:api.localDateInput(3),maxStores:2,loyaltyStores:['LIDL'],selectedOffers:['offer'],confirmedCouponOffers:['offer'],allowRepeats:true}};
+ localStorage.setItem('recipeai-cycle-intent:form:current',JSON.stringify({requestId:'durable',body:settings}));
+ const create=renderForm({startDateHint:api.localDateInput(7)}); await waitForForm();
+ fireEvent.click(screen.getByRole('button',{name:'Plan the week'}));
+ expect(api.getShoppingPreferences).not.toHaveBeenCalled();
+ expect(create).toHaveBeenCalledWith(expect.objectContaining({...settings,requestId:'durable'}));
+});
+
+test('editing a plan takes priority over any pending form and old promotion defaults', async () => {
+ localStorage.setItem('recipeai-cycle-intent:form:current',JSON.stringify({body:{...fixture().plan.settings,planningMode:'PROMOTIONS_FIRST'}}));
+ const settings={...fixture().plan.settings,planningMode:'PRACTICAL' as const,startDate:api.localDateInput(2),shopping:{shoppingDate:api.localDateInput(1),maxStores:2,loyaltyStores:[],selectedOffers:[],confirmedCouponOffers:[],allowRepeats:true}};
+ const create=renderForm({initialSettings:settings}); await waitForForm();
+ fireEvent.click(screen.getByRole('button',{name:'Save planner settings'}));
+ expect(create).toHaveBeenCalledWith(expect.objectContaining(settings));
+});
+
+test('priority fridge choices submit unknown quantities without editing or deleting stocks', async () => {
+ fridgeState.items=[{id:12,name:'Milk',unit:'ml',amount:0,quantityAccuracy:'UNKNOWN',expirationDate:null}];
+ const create=renderForm(); await waitForForm(); fireEvent.click(screen.getByText('Customize'));
+ fireEvent.click(screen.getByText('Fridge supplies'));
+ fireEvent.click(screen.getByRole('checkbox',{name:/Milk.*Check at home/}));
+ expect(screen.queryByLabelText('Amount Milk')).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'No longer available'})).not.toBeInTheDocument();
+ expect(screen.getByRole('link',{name:'Edit fridge supplies'})).toHaveAttribute('href','/Fridge');
+ fireEvent.click(screen.getByRole('button',{name:'Plan the week'}));
+ expect(create).toHaveBeenCalledWith(expect.objectContaining({priorityFridgeIds:[12]}));
+ expect(fridgeState.update).not.toHaveBeenCalled(); expect(fridgeState.remove).not.toHaveBeenCalled();
+});
+
+test('no store cannot be submitted, including a direct submit event', async () => {
+ const create=renderForm(); await waitForForm(); fireEvent.click(screen.getByText('Customize'));
+ fireEvent.click(screen.getByText('Shopping',{selector:'summary'}));
+ fireEvent.click(screen.getByRole('button',{name:'Compare stores and split shopping'}));
+ fireEvent.click(screen.getByRole('checkbox',{name:'Lidl'}));
+ const button=screen.getByRole('button',{name:'Plan the week'}); expect(button).toBeDisabled();
+ fireEvent.submit(button.closest('form')!); expect(create).not.toHaveBeenCalled();
+});
+
+test('collapsing manual offer selection keeps selections and coupons but changing mode clears them', async () => {
+ const settings={...fixture().plan.settings,planningMode:'PROMOTIONS_FIRST' as const,startDate:api.localDateInput(),shopping:{shoppingDate:api.localDateInput(),maxStores:1,loyaltyStores:['LIDL' as const],selectedOffers:['offer'],confirmedCouponOffers:['offer'],allowRepeats:false}};
+ const create=renderForm({initialSettings:settings}); await waitForForm(); fireEvent.click(screen.getByText('Customize'));
+ fireEvent.click(screen.getByText('Offers for this week (optional)')); fireEvent.click(screen.getByText('Offers for this week (optional)'));
+ fireEvent.click(screen.getByRole('button',{name:'Save planner settings'}));
+ expect(create).toHaveBeenLastCalledWith(expect.objectContaining({shopping:expect.objectContaining({selectedOffers:['offer'],confirmedCouponOffers:['offer']})}));
+ fireEvent.change(screen.getByLabelText('Planning style'),{target:{value:'PRACTICAL'}});
+ expect(screen.queryByText('Offers for this week (optional)')).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Save planner settings'}));
+ expect(create).toHaveBeenLastCalledWith(expect.objectContaining({shopping:expect.objectContaining({selectedOffers:[],confirmedCouponOffers:[]})}));
+});
+
+test('leaving the new plan respects the unsaved-change guard', async () => {
+ vi.spyOn(window,'confirm').mockReturnValue(false);
+ const router=createMemoryRouter([{path:'/MealPlanner',element:<><Link to="/Fridge">Open fridge</Link><MealPlanner/></>},{path:'/Fridge',element:<p>Fridge route</p>}],{initialEntries:['/MealPlanner?new=1']});
+ render(<LanguageProvider initialLocale="en"><RouterProvider router={router}/></LanguageProvider>);
+ await waitFor(() => expect(screen.getByRole('button',{name:'Plan without promotions'})).toBeEnabled());
+ fireEvent.click(screen.getByText('Plan settings',{selector:'summary',exact:false}));
+ fireEvent.change(screen.getByLabelText('People'),{target:{value:'3'}});
+ fireEvent.click(screen.getByRole('link',{name:'Open fridge'}));
+ await waitFor(()=>expect(window.confirm).toHaveBeenCalled());
+ expect(router.state.location.pathname).toBe('/MealPlanner'); expect(screen.getByLabelText('People')).toHaveValue(3);
+});
+
+test('historical shopping links redirect to the standalone page and preserve plan and visit', async()=>{
+ const router=createMemoryRouter([{path:'/MealPlanner',element:<MealPlanner/>},{path:'/ShoppingList',element:<p>Standalone shopping</p>}],{initialEntries:['/MealPlanner?plan=plan-1&view=shopping&trip=visit-1']});
+ render(<LanguageProvider initialLocale="en"><RouterProvider router={router}/></LanguageProvider>);
+ await screen.findByText('Standalone shopping');
+ expect(router.state.location.pathname).toBe('/ShoppingList');
+ expect(new URLSearchParams(router.state.location.search).get('plan')).toBe('plan-1');
+ expect(new URLSearchParams(router.state.location.search).get('trip')).toBe('visit-1');
+ expect(new URLSearchParams(router.state.location.search).has('view')).toBe(false);
+ expect(api.acceptMealPlan).not.toHaveBeenCalled();
 });

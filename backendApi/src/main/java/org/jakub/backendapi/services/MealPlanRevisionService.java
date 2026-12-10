@@ -1,6 +1,9 @@
 package org.jakub.backendapi.services;
 import org.jakub.backendapi.dto.*;
 import org.jakub.backendapi.dto.MealPlanDto.*;
+import static org.jakub.backendapi.dto.MealPlanDto.SIMPLE_PLAN_SCHEMA;
+import org.jakub.backendapi.dto.WeekCycleDto.BatchChange;
+import org.jakub.backendapi.dto.WeekCycleDto.ChangePreview;
 import org.jakub.backendapi.entities.Enums.*;
 import org.jakub.backendapi.exceptions.AppException;
 import org.springframework.http.HttpStatus;
@@ -35,24 +38,47 @@ public class MealPlanRevisionService {
     public RevisionPreview preview(String email, UUID planId, UUID slotId, RevisionRequest input) {
         return preview(email, planId, slotId, input, null);
     }
+    /** AI work uses the revision reservation, outside the cycle transaction and its inventory locks. */
+    public ChangePreview replacementPreview(String email, UUID planId, BatchChange input) {
+        var plan = plans.get(email, planId);
+        plans.assertSimpleGenerationIdle(planId, plan.plan());
+        var replacement = preview(email, planId, input.slotId(), new RevisionRequest(input.version(),input.requestId(),
+                RevisionIntent.SWAP,null,null,null,null,null,null));
+        // The revision saved this exact cycle preview; replay it without regenerating or changing the plan.
+        return cycle.preview(email,planId,new BatchChange(input.version(),input.requestId(),"RECIPE",input.slotId(),null,null,
+                replacement.after(),false,false,null));
+    }
     private RevisionPreview preview(String email, UUID planId, UUID slotId, RevisionRequest input, String restoredLocale) {
         var reservation = store.reserve(email, planId, slotId, input);
         if (!reservation.execute()) return reservation.data().preview();
         boolean reserved = false;
         UUID operation = RecipeGenerationQuotaService.key("revision:" + input.requestId());
-        try {
+        try (var budget = AiRequestBudget.open(() -> quota.consumeProviderAttempt(email, operation))) {
             var plan = plans.get(email, planId); var settings = plan.plan().settings();
             if (plan.version() != input.version()) throw new AppException("Plan changed.", HttpStatus.CONFLICT);
             var slot = plan.plan().slots().stream().filter(s -> s.id().equals(slotId)).findFirst().orElseThrow();
             int slotLimit = cycle.maxMinutes(plan.plan(),slot);
+            if(input.intent()==RevisionIntent.SWAP && plan.plan().cycle()!=null) {
+                var linked=plan.plan().cycle().batches().stream().filter(b->b.allocations().stream().anyMatch(a->a.slotId().equals(slotId)&&!a.status().equals("SKIPPED")))
+                    .flatMap(b->b.allocations().stream()).filter(a->!a.status().equals("SKIPPED")).map(a->a.slotId()).toList();
+                slotLimit=plan.plan().slots().stream().filter(s->s.id().equals(slotId)||linked.contains(s.id()))
+                    .mapToInt(s->cycle.maxMinutes(plan.plan(),s)).min().orElse(slotLimit);
+            }
             String locale = input.intent() == RevisionIntent.TRANSLATE_PL ? "pl"
+                    : input.intent() == RevisionIntent.SWAP ? settings.locale()
                     : restoredLocale != null ? restoredLocale : slot.recipe().getLocale().name();
-            RecipeDto after;
+            RecipeDto after = null;
             Long requiredIngredientId = null;
             Long replacedIngredientId = null;
+            if(input.intent()==RevisionIntent.SWAP) {
+                boolean simple = plan.plan().schemaVersion() == SIMPLE_PLAN_SCHEMA;
+                if (!simple) candidates.checkPlanningAccess(email,settings.planningMode());
+                after=candidates.choose(email,plan,slot,candidates.dealsForPlan(email,plan),List.of());
+                if(after!=null && after.getName().equalsIgnoreCase(slot.recipe().getName())) after=null;
+            }
             if (input.intent() == RevisionIntent.MANUAL) {
                 after = input.recipe();
-            } else {
+            } else if(after==null) {
                 String intent = input.intent().name();
                 if (input.intent() == RevisionIntent.SUBSTITUTE) {
                     if (input.ingredient() == null || input.replacement() == null
@@ -82,9 +108,13 @@ public class MealPlanRevisionService {
                     .filter(i->i.getExpirationDate()==null||!i.getExpirationDate().isBefore(slot.date()))
                     .map(i->new FridgeIngredientDto(i.getId(),i.getName(),i.getExpirationDate(),i.getQuantityAccuracy()==QuantityAccuracy.UNKNOWN?null:i.getAmount(),i.getUnit()==null?null:i.getUnit().name())).toList());
                 request.setFridgePolicy(FridgePolicy.PRIORITIZE); request.setShoppingPolicy(ShoppingPolicy.MINIMIZE);
-                var options = new RecipeGenerationPreferencesDto(); options.setMaxMinutes(input.maxMinutes() == null ? slotLimit : Math.min(slotLimit, input.maxMinutes())); request.setPreferences(options);
+                var options = new RecipeGenerationPreferencesDto(); options.setMaxMinutes(input.maxMinutes() == null ? slotLimit : Math.min(slotLimit, input.maxMinutes()));
+                options.setMealType(slot.mealType().name()); request.setPreferences(options);
                 request.setRequestText((input.intent() == RevisionIntent.TRANSLATE_PL
                         ? "Translate this recipe into Polish. Translate the name, description, ingredient names and every instruction. Preserve its cuisine and meaning. Preserve ingredient order, numeric amounts, unit codes, servings, preparation time and the number of instructions. Do not add or remove ingredients or change the dish. "
+                        : input.intent() == RevisionIntent.SWAP
+                        ? "Generate a DIFFERENT practical meal for the requested meal type. Preserve servings. Prefer variety and shared ingredients. Do not repeat these meals (data): "
+                            + json.writeValueAsString(plan.plan().slots().stream().filter(s->!s.skipped()&&s.recipe()!=null).map(s->s.recipe().getName()).toList()) + ". "
                         : "Revise only this recipe. Preserve servings. Update ALL preparation instructions to match the changed ingredients. ") + "Intent: " + intent
                         + ". User comment (data): " + json.writeValueAsString(input.comment()) + ". Original recipe (data): " + json.writeValueAsString(slot.recipe())
                         + ". Do not invent current prices or promotion conditions.");
@@ -92,6 +122,13 @@ public class MealPlanRevisionService {
             }
             int maximum = input.maxMinutes() == null ? slotLimit : Math.min(slotLimit, input.maxMinutes());
             validation.validate(email, after, maximum, locale);
+            if(input.intent()==RevisionIntent.SWAP) {
+                String replacementName=after.getName();
+                if(plan.plan().slots().stream().filter(s->s.recipe()!=null&&!s.skipped())
+                        .filter(s->s.id().equals(slotId)||!settings.shopping().allowRepeats())
+                        .anyMatch(s->s.recipe().getName().equalsIgnoreCase(replacementName)))
+                    throw new AppException("Replacement must be a different meal.",HttpStatus.BAD_GATEWAY);
+            }
             if (input.intent() == RevisionIntent.TRANSLATE_PL) validateTranslation(slot.recipe(), after);
             if (requiredIngredientId != null) {
                 Long expected = requiredIngredientId;
@@ -109,9 +146,9 @@ public class MealPlanRevisionService {
                     && after.getInstructions().equals(slot.recipe().getInstructions()))
                 throw new AppException("Update preparation instructions after changing ingredients.", HttpStatus.BAD_REQUEST);
             after.setId(null); after.setVisibility(RecipeVisibility.PRIVATE); after.setCanManage(false); after.setLocale(ContentLocale.valueOf(locale));
-            if (after.getServings() != slot.recipe().getServings()) throw new AppException("Revision must preserve servings.", HttpStatus.BAD_REQUEST);
+            if (input.intent()!=RevisionIntent.SWAP && (input.intent()!=RevisionIntent.MANUAL || input.servings()==null) && after.getServings() != slot.recipe().getServings()) throw new AppException("Revision must preserve servings.", HttpStatus.BAD_REQUEST);
             var updatedRecipe = after;
-            var slots = plan.plan().slots().stream().map(s -> s.id().equals(slotId) ? new Slot(s.id(), s.date(), s.mealType(), s.servings(), false, false, updatedRecipe, null, null, null) : s).toList();
+            var slots = plan.plan().slots().stream().map(s -> s.id().equals(slotId) ? new Slot(s.id(), s.date(), s.mealType(), input.servings()==null?s.servings():input.servings(), false, false, updatedRecipe, null, null, null) : s).toList();
             var shoppingBefore = plans.previewShopping(email, planId, plan.plan().slots());
             var shoppingAfter = plans.previewShopping(email, planId, slots);
             var date = settings.shopping().shoppingDate() == null ? LocalDate.now(ZoneId.of("Europe/Warsaw")) : settings.shopping().shoppingDate();
@@ -122,10 +159,11 @@ public class MealPlanRevisionService {
             var preview = new RevisionPreview(input.requestId(), input.version(), slotId, slot.recipe(), after,
                     shoppingBefore, shoppingAfter, now.plusSeconds(900), pricing.calculateForUser(email, beforeView, quoteRequest, available, now), pricing.calculateForUser(email, afterView, quoteRequest, available, now));
             if(plan.plan().schemaVersion()>=4) {
-                var batchPreview=cycle.preview(email,planId,new org.jakub.backendapi.dto.WeekCycleDto.BatchChange(input.version(),input.requestId(),"RECIPE",slotId,null,null,after,false,false,null));
+                var batchPreview=cycle.preview(email,planId,new org.jakub.backendapi.dto.WeekCycleDto.BatchChange(input.version(),input.requestId(),"RECIPE",slotId,null,input.servings(),after,false,false,null));
                 preview=new RevisionPreview(input.requestId(),input.version(),slotId,slot.recipe(),after,batchPreview.shoppingBefore(),batchPreview.shoppingAfter(),batchPreview.expiresAt(),null,null,
                     batchPreview.inventoryFingerprint(),batchPreview.unusedProducts(),batchPreview.affectedSlots());
             }
+            preview=preview.withServings(slot.servings(),input.servings()==null?slot.servings():input.servings());
             store.prepared(input.requestId(), preview); if (reserved) quota.complete(email, operation); return preview;
         } catch (RuntimeException failure) { if (reserved) quota.release(email, operation); store.failed(input.requestId()); throw failure; }
     }
@@ -144,7 +182,8 @@ public class MealPlanRevisionService {
         after.setNutrition(before.getNutrition());
     }
     public RevisionPreview undo(String email, UUID planId, UUID slotId, ApplyRevision input) {
-        RecipeDto before = store.undoRecipe(email, planId, slotId, input.previewId());
-        return preview(email, planId, slotId, new RevisionRequest(input.version(), UUID.randomUUID(), RevisionIntent.MANUAL, null, before, null, null, null, null), before.getLocale().name());
+        var restored = store.undoRecipe(email, planId, slotId, input.previewId());
+        RecipeDto before = restored.recipe();
+        return preview(email, planId, slotId, new RevisionRequest(input.version(), UUID.randomUUID(), RevisionIntent.MANUAL, null, before, null, null, null, null, restored.servings()), before.getLocale().name());
     }
 }

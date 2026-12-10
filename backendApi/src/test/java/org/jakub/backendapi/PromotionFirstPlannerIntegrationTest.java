@@ -23,6 +23,8 @@ import static org.mockito.Mockito.*;
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:promotion-first-it", "security.jwt.token.secret-key=promotion-first-integration-test-secret-32-characters",
         "posthog.enabled=false", "spring.jpa.show-sql=false", "app.planner.jobs-enabled=false"})
 class PromotionFirstPlannerIntegrationTest {
+    @Autowired WeekCycleService cycle;
+    @Autowired org.jakub.backendapi.controllers.OfferCatalogController catalogController;
     @Autowired MealPlanService plans;
     @Autowired MealPlanGenerationService generation;
     @Autowired MealPlanCandidateService candidates;
@@ -80,7 +82,7 @@ class PromotionFirstPlannerIntegrationTest {
         assertThatThrownBy(() -> generation.generate(email, plan.id(), slot.id(), new Generate(plan.version(), UUID.randomUUID())))
                 .isInstanceOf(AppException.class).hasMessageContaining("enough confirmed prices");
         assertThat(plans.get(email, plan.id()).plan().slots().get(0).recipe()).isNull();
-        verify(gemini, times(3)).generateRecipes(any(RecipeGenerationRequestDto.class), any());
+        verify(gemini, times(2)).generateRecipes(any(RecipeGenerationRequestDto.class), any());
     }
     @Test void halfCoverageAloneDoesNotAllowAiToIgnoreTheSecondChosenPromotion() {
         publish("ryż", "500", "g", "3.99", false, null);
@@ -132,6 +134,64 @@ class PromotionFirstPlannerIntegrationTest {
         assertThat(result.plan().slots().get(1).recipe().getName()).isEqualTo("Ryż z okazji");
         assertThat(result.plan().settings().planningMode()).isEqualTo(PlanningMode.PROMOTIONS_FIRST);
     }
+    @Test void publicRecommendationsUseVerifiedReductionsWithoutInventingDiscounts() {
+        var regular = publish("ryż", "500", "g", "1.00", false, null);
+        var reduction = publish("marchew", "1000", "g", "2.00", false, "4.00");
+        var coupon = publish("brokuł", "500", "g", "1.00", true, "5.00");
+        var auth = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(email, null, List.of());
+        var result = catalogController.catalog(auth, Set.of(Store.LIDL), LocalDate.now());
+        assertThat(result.offers()).extracting(Offer::id).containsExactly(coupon.id(), reduction.id(), regular.id());
+        assertThat(result.offers().get(2).details().regularPrice()).isNull();
+    }
+    @Test void selectedPromotionsAreDistributedAndCombinedWithCurrentFridgeWithoutConsumingStock() {
+        var carrot = publish("marchew", "1000", "g", "2.00", false, "4.00");
+        var broccoli = publish("brokuł", "500", "g", "1.00", false, "5.00");
+        publish("pomidor", "500", "g", "0.50", false, "10.00");
+        var stock = new FridgeIngredient(null, "ryż", null, 200d, Unit.GRAMS, users.findByEmail(email).orElseThrow());
+        stock.setQuantityAccuracy(QuantityAccuracy.EXACT); stock = fridge.saveAndFlush(stock);
+        var s = settings(2);
+        var selected = Set.of(carrot.id(), broccoli.id());
+        var input = new Create(s.requestId(),s.startDate(),s.dayCount(),s.servings(),s.mealTypes(),s.stores(),null,s.locale(),s.maxMinutes(),s.planningMode(),s.budgetMode(),
+                new ShoppingOptions(LocalDate.now(),1,Set.of(),Set.of(),selected,false));
+        var plan = cycle.create(email,new WeekCycleDto.Start(input,List.of(),Set.of())).view();
+        var first = plan.plan().slots().get(0);
+        var required = candidates.requiredDeals(plan,first,candidates.deals(email,input));
+        assertThat(required).hasSize(1);
+        String firstProduct=required.get(0).details().productName();
+        String secondProduct=firstProduct.equals("marchew")?"brokuł":"marchew";
+        when(gemini.generateRecipes(any(RecipeGenerationRequestDto.class),any())).thenReturn(
+                json.writeValueAsString(recipe("Pierwszy posiłek",firstProduct,"ryż")),
+                json.writeValueAsString(recipe("Drugi posiłek",secondProduct,"ryż")));
+        plan = generation.generate(email,plan.id(),first.id(),new Generate(plan.version(),UUID.randomUUID()));
+        var second=plan.plan().slots().get(1);
+        assertThat(candidates.requiredDeals(plan,second,candidates.deals(email,input))).extracting(o->o.details().productName()).containsExactly(secondProduct);
+        plan = generation.generate(email,plan.id(),second.id(),new Generate(plan.version(),UUID.randomUUID()));
+        assertThat(plan.plan().slots()).allMatch(slot->slot.recipe()!=null);
+        var requests=org.mockito.ArgumentCaptor.forClass(RecipeGenerationRequestDto.class);
+        verify(gemini,times(2)).generateRecipes(requests.capture(),any());
+        assertThat(requests.getAllValues()).allSatisfy(r->{
+            assertThat(r.getFridgePolicy()).isEqualTo(FridgePolicy.PRIORITIZE);
+            assertThat(r.getRequestText()).contains("EVERY selected canonical ingredient assigned to this meal").doesNotContain("pomidor");
+            assertThat(r.getFridgeItems()).anyMatch(i->i.getName().equals("ryż")&&i.getAmount()!=null&&i.getAmount()>0);
+        });
+        assertThat(cycle.previewShopping(email,plan.id()).items().stream().filter(i->i.name().equals("ryż")).findFirst().orElseThrow().usedFromFridge()).isEqualTo(200d);
+        assertThat(fridge.findById(stock.getId()).orElseThrow().getAmount()).isEqualTo(200d);
+    }
+
+    @Test void simplifiedPlanStillGeneratesWhenASelectedOfferIsNoLongerAvailable() {
+        var defaults = settings(1);
+        var input = new Create(defaults.requestId(), defaults.startDate(), defaults.dayCount(), defaults.servings(),
+                defaults.mealTypes(), defaults.stores(), null, defaults.locale(), defaults.maxMinutes(),
+                defaults.planningMode(), defaults.budgetMode(),
+                new ShoppingOptions(LocalDate.now(), 1, Set.of(), Set.of(), Set.of(UUID.randomUUID()), false));
+        when(gemini.generateRecipes(any(RecipeGenerationRequestDto.class), any()))
+                .thenReturn(json.writeValueAsString(recipe("Ryż na obiad", "ryż")));
+        var plan = cycle.createSimple(email, input).view();
+        var saved = generation.generate(email, plan.id(), plan.plan().slots().get(0).id(), new Generate(plan.version(), UUID.randomUUID()));
+        assertThat(saved.plan().slots().get(0).recipe().getName()).isEqualTo("Ryż na obiad");
+        assertThat(cycle.previewShopping(email, plan.id()).items()).anyMatch(item -> item.name().equals("ryż"));
+    }
+
     private Create settings(int days) {
         return new Create(UUID.randomUUID(), LocalDate.now(), days, 2, Set.of(MealType.DINNER), Set.of(Store.LIDL), null, "pl", 45,
                 PlanningMode.PROMOTIONS_FIRST, BudgetMode.NONE, new ShoppingOptions(LocalDate.now(), 1, Set.of(), Set.of(), Set.of(), false));

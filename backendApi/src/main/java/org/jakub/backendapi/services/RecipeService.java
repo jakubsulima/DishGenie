@@ -38,6 +38,10 @@ import java.util.stream.Collectors;
 
 @Service
 public class RecipeService {
+    @Transactional
+    public Page<RecipeDto> searchOwnRecipes(String email, String search, Pageable pageable) {
+        return mapRecipeIdPage(recipeRepository.searchOwnRecipeIds(email, search, pageable), pageable);
+    }
     private static final Pattern NUMERIC_IDENTIFIER_PATTERN = Pattern.compile("^\\d+$");
 
     private final RecipeRepository recipeRepository;
@@ -136,6 +140,7 @@ public class RecipeService {
 
     @Transactional
     public Recipe saveRecipe(RecipeDto recipeDto, String login) {
+        RecipeConsistency.requireConsistent(recipeDto, HttpStatus.BAD_REQUEST);
         User user = userRepository.findByEmailForUpdate(login)
                 .orElseThrow(() -> new AppException("User not found", HttpStatus.NOT_FOUND));
 
@@ -231,8 +236,9 @@ public class RecipeService {
         return recipeResponseDto;
     }
 
+    @Transactional
     public RecipeDto updateRecipe(Long id, RecipeDto recipeDto, String login) {
-        Recipe recipe = recipeRepository.findById(id)
+        Recipe recipe = (recipeDto.getUpdatedAt() == null ? recipeRepository.findById(id) : recipeRepository.findForUpdate(id))
                 .orElseThrow(() -> new AppException("Recipe not found", HttpStatus.NOT_FOUND));
         if (!Objects.equals(recipe.getUser().getEmail(), login)) {
             User user = userRepository.findByEmail(login)
@@ -242,10 +248,22 @@ public class RecipeService {
             }
         }
 
-        return getRecipeDto(recipeDto, recipe);
+        if (recipeDto.getUpdatedAt() != null && !recipeDto.getUpdatedAt().equals(recipe.getUpdatedAt())) {
+            throw new AppException("This recipe changed. Your draft is kept. Reload the saved recipe before retrying.", HttpStatus.CONFLICT);
+        }
+        recipeRepository.findByNameAndUserAndLocale(recipeDto.getName(), recipe.getUser(), recipeDto.getLocale())
+                .filter(existing -> !Objects.equals(existing.getId(), id))
+                .ifPresent(existing -> { throw new AppException("This recipe is already saved in your collection.", HttpStatus.CONFLICT); });
+        RecipeConsistency.invalidateStaleNutrition(recipeMapper.toRecipeDto(recipe), recipeDto);
+        RecipeDto updated = getRecipeDto(recipeDto, recipe);
+        recipeRepository.flush();
+        updated.setUpdatedAt(recipe.getUpdatedAt());
+        updated.setCanManage(true);
+        return updated;
     }
 
     private RecipeDto getRecipeDto(RecipeDto recipeDto, Recipe recipe) {
+        RecipeConsistency.requireConsistent(recipeDto, HttpStatus.BAD_REQUEST);
         if (recipeDto.getIngredients() == null || recipeDto.getIngredients().isEmpty()) {
             throw new AppException("Recipe must have at least one ingredient", HttpStatus.BAD_REQUEST);
         }
@@ -262,8 +280,9 @@ public class RecipeService {
 
         List<RecipeIngredient> updatedIngredients = getRecipeIngredients(recipeDto, recipe);
 
-        recipeIngredientRepository.deleteAll(recipe.getRecipeIngredients());
-        recipe.setRecipeIngredients(updatedIngredients);
+        // Preserve Hibernate's managed orphan-removal collection while replacing its contents.
+        recipe.getRecipeIngredients().clear();
+        recipe.getRecipeIngredients().addAll(updatedIngredients);
         recipeIngredientRepository.saveAll(updatedIngredients);
 
         return recipeMapper.toRecipeDto(recipeRepository.save(recipe));
@@ -284,6 +303,7 @@ public class RecipeService {
         recipe.setNutritionFats(recipeDto.getNutrition().getFats());
     }
 
+    @Transactional
     public RecipeDto adminUpdateRecipe(Long id, RecipeDto recipeDto) {
         Recipe recipe = recipeRepository.findById(id)
                 .orElseThrow(() -> new AppException("Recipe not found", HttpStatus.NOT_FOUND));

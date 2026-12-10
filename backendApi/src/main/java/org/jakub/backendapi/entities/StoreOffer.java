@@ -18,6 +18,12 @@ public class StoreOffer {
     @Column(nullable = false, columnDefinition = "TEXT") private String document;
     @Column(nullable = false, length = 32) private String sourceType = "MANUAL";
     @Column(length = 100) private String ingredientKey;
+    @Column(length = 64) private String sourceRevision;
+    @Column(length = 64) private String sourceCardKey;
+    public String getSourceRevision() { return sourceRevision; }
+    public void setSourceRevision(String value) { sourceRevision = value; }
+    public String getSourceCardKey() { return sourceCardKey; }
+    public void setSourceCardKey(String value) { sourceCardKey = value; }
     public String getSourceType() { return sourceType; }
     public void setSourceType(String value) { sourceType = value; }
     public String getIngredientKey() { return ingredientKey; }

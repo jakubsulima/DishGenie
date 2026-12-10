@@ -29,9 +29,13 @@ services:
       JWT_COOKIE_SAME_SITE: "${JWT_COOKIE_SAME_SITE:-Lax}"
       FREE_PLAN_RECIPE_LIMIT: "${FREE_PLAN_RECIPE_LIMIT:-75}"
       LIDL_PRICE_IMPORT_ENABLED: "${LIDL_PRICE_IMPORT_ENABLED:-true}"
+      LIDL_LEAFLET_MODE: "${LIDL_LEAFLET_MODE:-LEGACY}"
+      LIDL_LEAFLET_OCR_MAX_PAGES: "${LIDL_LEAFLET_OCR_MAX_PAGES:-32}"
       POSTHOG_ENABLED: "${POSTHOG_ENABLED:-false}"
       POSTHOG_HOST: "${POSTHOG_HOST:-https://eu.i.posthog.com}"
       POSTHOG_PROJECT_KEY: "${POSTHOG_PROJECT_KEY:-}"
+    volumes:
+      - lidl_leaflet_cache:/var/lib/dishgenie/leaflets
     depends_on:
       db:
         condition: service_healthy
@@ -94,6 +98,7 @@ services:
   
 volumes:
   postgres_data_final:
+  lidl_leaflet_cache:
 
 networks:
   dokploy-network:

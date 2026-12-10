@@ -2,6 +2,7 @@ package org.jakub.backendapi.services;
 import org.jakub.backendapi.dto.*;
 import org.jakub.backendapi.dto.MealPlanDto.*;
 import org.jakub.backendapi.dto.StoreOfferDto.*;
+import static org.jakub.backendapi.dto.MealPlanDto.SIMPLE_PLAN_SCHEMA;
 import org.jakub.backendapi.entities.Enums.*;
 import org.jakub.backendapi.repositories.*;
 import org.jakub.backendapi.mappers.RecipeMapper;
@@ -40,7 +41,17 @@ public class MealPlanCandidateService {
                 .filter(o -> !Boolean.TRUE.equals(o.details().couponRequired()) || settings.shopping().confirmedCouponOffers().contains(o.id()))
                 .filter(o -> validation.allowedIngredient(email, o.details().productName(), settings.locale()))
                 .toList();
-        return rank(eligible, settings.shopping().selectedOffers());
+        return rank(eligible, settings.shopping().selectedOffers()).stream().limit(100).toList();
+    }
+    public List<Offer> dealsForPlan(String email, View plan) {
+        var settings = plan.plan().settings();
+        if (plan.plan().schemaVersion() != SIMPLE_PLAN_SCHEMA) return deals(email, settings);
+        if (settings.planningMode() == PlanningMode.PRACTICAL) return List.of();
+        var today = LocalDate.now(ZoneId.of("Europe/Warsaw"));
+        return deals(email, settings).stream().filter(offer -> !offer.details().validTo().isBefore(today)).toList();
+    }
+    public List<Offer> catalogOffers(String email, List<Offer> available) {
+        return rank(available.stream().filter(o -> validation.allowedIngredient(email, o.details().productName(), "pl")).toList(), Set.of());
     }
     public void requireOffers(String email) { offers.requireAvailableTo(email); }
     public void checkPlanningAccess(String email, PlanningMode mode) {
@@ -48,11 +59,9 @@ public class MealPlanCandidateService {
     }
     /** A store-declared reference price can rank a reduction; it never becomes a current shopping price. */
     public List<Offer> rank(List<Offer> available, Set<UUID> selected) {
-        var sorted = available.stream().sorted(Comparator.comparing((Offer o) -> !selected.contains(o.id()))
+        return available.stream().sorted(Comparator.comparing((Offer o) -> !selected.contains(o.id()))
                 .thenComparing(this::saving, Comparator.reverseOrder())
                 .thenComparing(this::unitPrice).thenComparing(Offer::id)).toList();
-        // Keep the regular-price alternative as well: a coupon limit may cover only part of the basket.
-        return sorted.stream().limit(100).toList();
     }
     private String identity(Offer offer) { return offer.ingredientKey() == null ? "id:" + offer.details().ingredientId() : offer.ingredientKey(); }
     private BigDecimal unitPrice(Offer offer) {
@@ -80,7 +89,18 @@ public class MealPlanCandidateService {
                     s.recipe().getIngredients().stream().map(i -> PriceIngredientKeys.recipeKey(i.getName())).filter(Objects::nonNull).forEach(usedKeys::add); });
         var selected = available.stream().filter(o -> plan.plan().settings().shopping().selectedOffers().contains(o.id())
                 && !used.contains(o.details().ingredientId()) && (o.ingredientKey() == null || !usedKeys.contains(o.ingredientKey()))).toList();
-        if (plan.plan().schemaVersion() >= 4 || plan.plan().settings().planningMode() != PlanningMode.PROMOTIONS_FIRST) return selected;
+        if (plan.plan().schemaVersion() >= 4 && plan.plan().settings().planningMode() == PlanningMode.PROMOTIONS_FIRST) {
+            Set<String> seen = new HashSet<>();
+            var unused = selected.stream().filter(o -> seen.add(identity(o))).toList();
+            // Distribute the user's choices across remaining cookings, including shared two-day batches.
+            long cookings = plan.plan().slots().stream().filter(s -> !s.skipped() && !s.locked() && (s.recipe() == null || s.id().equals(target.id())))
+                    .map(s -> plan.plan().cycle() == null ? s.id() : plan.plan().cycle().batches().stream()
+                            .filter(b -> b.allocations().stream().anyMatch(a -> a.slotId().equals(s.id())))
+                            .map(b -> b.id()).findFirst().orElse(s.id())).distinct().count();
+            long perCooking = Math.max(1, (unused.size() + Math.max(1, cookings) - 1) / Math.max(1, cookings));
+            return unused.stream().limit(perCooking).toList();
+        }
+        if (plan.plan().settings().planningMode() != PlanningMode.PROMOTIONS_FIRST) return selected;
         // Prefer new ingredients across the week without exhausting the catalog or inventing offers.
         Set<String> seen = new HashSet<>();
         return java.util.stream.Stream.concat(selected.stream(), available.stream().sorted(Comparator.comparing((Offer o) -> used.contains(o.details().ingredientId())

@@ -11,17 +11,28 @@ import java.util.*;
 @RestController
 @RequestMapping("/v4")
 public class WeekCycleController {
+    private final MealPlanRevisionService revisions;
     private final WeekCycleService cycle; private final MealPlanJobService jobs; private final ShoppingTripService trips; private final MealPlanService plans; private final PreparedPortionService portions; private final ShoppingPreferencesService preferences;
-    public WeekCycleController(WeekCycleService cycle,MealPlanJobService jobs,ShoppingTripService trips,MealPlanService plans,PreparedPortionService portions,ShoppingPreferencesService preferences){this.preferences=preferences;this.portions=portions;this.cycle=cycle;this.jobs=jobs;this.trips=trips;this.plans=plans;}
+    public WeekCycleController(WeekCycleService cycle,MealPlanJobService jobs,ShoppingTripService trips,MealPlanService plans,PreparedPortionService portions,ShoppingPreferencesService preferences,MealPlanRevisionService revisions){this.revisions=revisions;this.preferences=preferences;this.portions=portions;this.cycle=cycle;this.jobs=jobs;this.trips=trips;this.plans=plans;}
     private String email(Authentication a){return a.getPrincipal() instanceof UserDto u?u.getEmail():a.getName();}
     @PostMapping("/meal-plans/start") public Started start(Authentication a,@Valid @RequestBody Start input) {
-        var created=cycle.create(email(a),input);
-        try {jobs.start(email(a),created.view().id(),new Generate(created.view().version(),created.generationId()));}
-        catch(org.jakub.backendapi.exceptions.AppException failure) {return new Started(plans.get(email(a),created.view().id()),null);}
-        return new Started(plans.get(email(a),created.view().id()),created.generationId());
+        return startGeneration(email(a), cycle.create(email(a),input));
+    }
+    @PostMapping("/meal-plans/start-simple") public Started startSimple(Authentication a, @Valid @RequestBody Create input) {
+        return startGeneration(email(a), cycle.createSimple(email(a), input));
+    }
+    private Started startGeneration(String email, Started created) {
+        try {jobs.start(email,created.view().id(),new Generate(created.view().version(),created.generationId()));}
+        catch(org.jakub.backendapi.exceptions.AppException failure) {return new Started(plans.get(email,created.view().id()),null);}
+        return new Started(plans.get(email,created.view().id()),created.generationId());
+    }
+    @PostMapping("/meal-plans/{id}/simple-meal") public View editSimple(Authentication a, @PathVariable UUID id, @Valid @RequestBody BatchChange input) {
+        return cycle.editSimple(email(a), id, input);
     }
     @GetMapping("/meal-plans/{id}/shopping-preview") public Shopping shopping(Authentication a,@PathVariable UUID id){return cycle.previewShopping(email(a),id);}
-    @PostMapping("/meal-plans/{id}/change-previews") public ChangePreview preview(Authentication a,@PathVariable UUID id,@Valid @RequestBody BatchChange in){return cycle.preview(email(a),id,in);}
+    @PostMapping("/meal-plans/{id}/change-previews") public ChangePreview preview(Authentication a,@PathVariable UUID id,@Valid @RequestBody BatchChange in){
+        return in.action().equals("RECIPE")&&in.recipe()==null ? revisions.replacementPreview(email(a),id,in) : cycle.preview(email(a),id,in);
+    }
     @PostMapping("/meal-plans/{id}/apply-change") public View apply(Authentication a,@PathVariable UUID id,@Valid @RequestBody WeekCycleService.Apply in){return cycle.apply(email(a),id,in);}
     @GetMapping("/meal-plans/{id}/today") public Today today(Authentication a,@PathVariable UUID id,@RequestParam LocalDate date){return cycle.today(email(a),id,date);}
     @GetMapping("/meal-plans/{id}/batches/{batchId}/preview") public CookPreview cookPreview(Authentication a,@PathVariable UUID id,@PathVariable UUID batchId,@RequestParam(required=false) Integer portions){return cycle.cookingPreview(email(a),id,batchId,portions);}
@@ -35,6 +46,7 @@ public class WeekCycleController {
     @GetMapping("/shopping-trips/{id}") public TripView get(Authentication a,@PathVariable UUID id){return trips.get(email(a),id);}
     @PostMapping("/shopping-trips/{id}/lines") public TripView add(Authentication a,@PathVariable UUID id,@Valid @RequestBody AddLine in){return trips.addLine(email(a),id,in);}
     @PostMapping("/shopping-trips/{id}/lines/{lineId}") public TripView line(Authentication a,@PathVariable UUID id,@PathVariable UUID lineId,@Valid @RequestBody LineChange in){return trips.changeLine(email(a),id,lineId,in);}
+    @PostMapping("/shopping-trips/{id}/lines/{lineId}/stock") public TripView stock(Authentication a,@PathVariable UUID id,@PathVariable UUID lineId,@Valid @RequestBody StockReview in){return trips.reviewStock(email(a),id,lineId,in);}
     @PostMapping("/shopping-trips/{id}/confirm") public TripView confirm(Authentication a,@PathVariable UUID id,@Valid @RequestBody Confirm in){return trips.confirm(email(a),id,in);}
     @PostMapping("/shopping-trips/{id}/retry-import") public TripView retryImport(Authentication a,@PathVariable UUID id,@Valid @RequestBody Confirm in){return trips.retryImport(email(a),id,in);}
     @PostMapping("/shopping-trips/{id}/undo-import") public TripView undoImport(Authentication a,@PathVariable UUID id,@Valid @RequestBody Command in){return trips.undoImport(email(a),id,in);}

@@ -1,8 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { LanguageProvider } from "../src/context/languageContext";
 import MealPlanRevision from "../src/components/MealPlanRevision";
 import * as api from "../src/lib/mealPlans";
+const offersAccess = vi.hoisted(() => ({available:true}));
+vi.mock("../src/context/offersAccessContext",()=>({useOffersAccess:()=>offersAccess.available}));
 vi.mock("../src/lib/mealPlans", () => ({ latestPlanRevision: vi.fn().mockResolvedValue({}), previewRevision: vi.fn(), applyRevision: vi.fn(), undoRevision: vi.fn() }));
 vi.mock("../src/lib/planPricing", () => ({ getOffers: vi.fn().mockResolvedValue({ offers: [] }) }));
 const recipe: api.PlanRecipe = { name: "Ryż", description: "", timeToPrepare: "20 min", servings: 2, ingredients: [{ name: "ryż", amount: 100, unit: "g" }], instructions: ["Ugotuj ryż."] };
@@ -10,7 +12,7 @@ const slot: api.PlanSlot = { id: "slot", date: "2026-11-03", mealType: "DINNER",
 const plan: api.MealPlan = { id: "plan", version: 5, createdAt: "2026-11-03T10:00:00Z", plan: { schemaVersion: 2, status: "DRAFT", slots: [slot], shopping: null, settings: { requestId: "plan", startDate: slot.date, dayCount: 1, servings: 2, mealTypes: ["DINNER"], stores: ["LIDL"], budget: null, locale: "pl", maxMinutes: 45 } } };
 const shopping: api.PlanShopping = { calculatedAt: plan.createdAt, checkedKeys: [], items: [{ key: "rice", name: "ryż", amount: 100, unit: "g", usedFromFridge: 0, slotIds: [slot.id], needsReview: false }] };
 const preview: api.RevisionPreview = { id: "preview", planVersion: 5, slotId: "slot", before: recipe, after: { ...recipe, name: "Mniej ryżu" }, shoppingBefore: shopping, shoppingAfter: { ...shopping, items: [{ ...shopping.items[0], amount: 50 }] }, expiresAt: new Date(Date.now() + 900000).toISOString() };
-beforeEach(() => { vi.clearAllMocks(); vi.spyOn(window, "confirm").mockReturnValue(true); });
+beforeEach(() => { offersAccess.available=true; vi.clearAllMocks(); vi.spyOn(window, "confirm").mockReturnValue(true); });
 test("an English recipe can be translated into Polish with a preview before applying", async () => {
   const english = { ...recipe, name: "Sichuan rice", description: "Rice with seasoning.", locale: "en" as const };
   const englishSlot = { ...slot, recipe: english };
@@ -144,4 +146,76 @@ test("undo can be previewed and applied after the parent renders the revised mea
   expect(applyUndo).toBeEnabled();
   fireEvent.click(applyUndo);
   await waitFor(() => expect(api.applyRevision).toHaveBeenLastCalledWith(revisedPlan, slot.id, "undo"));
+});
+
+
+test.each(['SUBSTITUTE','DEAL','FASTER','SIMPLIFY','TRANSLATE_PL'] as const)('one editor retains a manual draft while previewing %s with AI', async intent => {
+ vi.mocked(api.previewRevision).mockResolvedValue(preview);
+ render(<LanguageProvider initialLocale="en"><MealPlanRevision autoStart plan={{...plan,plan:{...plan.plan,schemaVersion:4}}} slot={slot} disabled={false} onApplied={vi.fn()}/></LanguageProvider>);
+ expect(screen.getByLabelText('Change type')).toHaveValue('MANUAL');
+ fireEvent.change(screen.getByLabelText('Recipe name'),{target:{value:'My draft'}});
+ fireEvent.change(screen.getByLabelText('Change type'),{target:{value:intent}});
+ expect(screen.getByText(/allowance/)).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Preview change'}));
+ await screen.findByRole('button',{name:'Apply this change'});
+ expect(api.previewRevision).toHaveBeenCalledWith(expect.objectContaining({plan:expect.objectContaining({schemaVersion:4})}),'slot',expect.objectContaining({intent}));
+ expect(api.applyRevision).not.toHaveBeenCalled();
+ fireEvent.change(screen.getByLabelText('Change type'),{target:{value:'MANUAL'}});
+ expect(screen.getByLabelText('Recipe name')).toHaveValue('My draft');
+ expect(screen.queryByRole('button',{name:'Apply this change'})).not.toBeInTheDocument();
+});
+
+
+test('disabling promotions during an offer revision keeps the manual draft and rejects a late preview', async () => {
+ let finish!:(value:api.RevisionPreview)=>void;
+ vi.mocked(api.previewRevision).mockReturnValue(new Promise(resolve=>{finish=resolve;}));
+ const editor=<LanguageProvider initialLocale="en"><MealPlanRevision autoStart plan={plan} slot={slot} disabled={false} onApplied={vi.fn()}/></LanguageProvider>;
+ const view=render(editor);
+ fireEvent.change(screen.getByLabelText('Recipe name'),{target:{value:'Keep this draft'}});
+ fireEvent.change(screen.getByLabelText('Change type'),{target:{value:'DEAL'}});
+ fireEvent.click(screen.getByRole('button',{name:'Preview change'}));
+ offersAccess.available=false;
+ view.rerender(<LanguageProvider initialLocale="en"><MealPlanRevision autoStart plan={plan} slot={slot} disabled={false} onApplied={vi.fn()}/></LanguageProvider>);
+ await waitFor(()=>expect(screen.getByLabelText('Change type')).toHaveValue('MANUAL'));
+ await act(async()=>finish(preview));
+ expect(screen.getByLabelText('Recipe name')).toHaveValue('Keep this draft');
+ expect(screen.queryByLabelText('Available offer')).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Apply this change'})).not.toBeInTheDocument();
+});
+
+
+test('AI previews identify linked meal dates and portions before applying', async () => {
+ const other={...slot,id:'other',date:'2026-11-04',servings:3};
+ const current={...plan,plan:{...plan.plan,schemaVersion:4,slots:[slot,other]}};
+ vi.mocked(api.previewRevision).mockResolvedValue({...preview,affectedSlots:['slot','other']});
+ render(<LanguageProvider initialLocale="en"><MealPlanRevision autoStart plan={current} slot={slot} disabled={false} onApplied={vi.fn()}/></LanguageProvider>);
+ fireEvent.change(screen.getByLabelText('Change type'),{target:{value:'SIMPLIFY'}});
+ fireEvent.click(screen.getByRole('button',{name:'Preview change'}));
+ const affected=await screen.findByRole('list',{name:'Affected meals'});
+ expect([...affected.querySelectorAll('time')].map(time=>time.dateTime)).toEqual([slot.date,other.date]);
+ expect(within(affected).getAllByRole('listitem')).toHaveLength(2);
+ expect(affected).toHaveTextContent('3 servings');
+ expect(api.applyRevision).not.toHaveBeenCalled();
+});
+
+test('a committed AI change reopens in manual mode and substitutions use the saved ingredients', async () => {
+ const current={...plan,plan:{...plan.plan,schemaVersion:4}};
+ const changedRecipe={...recipe,ingredients:[{name:'beans',amount:100,unit:'g'}],instructions:['Cook beans.']};
+ const changedSlot={...slot,recipe:changedRecipe};
+ const changed={...current,version:6,plan:{...current.plan,slots:[changedSlot]}};
+ vi.mocked(api.previewRevision).mockResolvedValue({...preview,after:changedRecipe});
+ vi.mocked(api.applyRevision).mockResolvedValue(changed);
+ const show=(p:api.MealPlan,s:api.PlanSlot)=><LanguageProvider initialLocale="en"><MealPlanRevision autoStart plan={p} slot={s} disabled={false} onApplied={vi.fn()}/></LanguageProvider>;
+ const view=render(show(current,slot));
+ fireEvent.change(screen.getByLabelText('Change type'),{target:{value:'SIMPLIFY'}});
+ fireEvent.click(screen.getByRole('button',{name:'Preview change'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Apply this change'}));
+ await waitFor(()=>expect(api.applyRevision).toHaveBeenCalledOnce());
+ view.rerender(show(changed,changedSlot));
+ expect(screen.getByLabelText('Change type')).toHaveValue('MANUAL');
+ fireEvent.change(screen.getByLabelText('Change type'),{target:{value:'SUBSTITUTE'}});
+ expect(screen.getByLabelText('Ingredient')).toHaveValue('beans');
+ fireEvent.change(screen.getByLabelText('Replacement'),{target:{value:'lentils'}});
+ fireEvent.click(screen.getByRole('button',{name:'Preview change'}));
+ await waitFor(()=>expect(api.previewRevision).toHaveBeenLastCalledWith(changed,'slot',expect.objectContaining({intent:'SUBSTITUTE',ingredient:'beans',replacement:'lentils'})));
 });

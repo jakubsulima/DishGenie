@@ -5,6 +5,8 @@ import RecipePage from "../src/pages/RecipePage";
 import { apiClient, deleteClient, generateRecipe } from "../src/lib/hooks";
 import { useFridge } from "../src/context/fridgeContext";
 import { useUser } from "../src/context/context";
+import { getMealPlan, type MealPlan } from '../src/lib/mealPlans';
+import { addChecklistExtras, getMealPlanWorkspace } from '../src/lib/shoppingChecklist';
 import {
   addShoppingItems,
   generateShoppingListFromRecipe,
@@ -41,7 +43,12 @@ vi.mock("../src/context/context", () => ({
 vi.mock("../src/lib/shoppingList", () => ({
   addShoppingItems: vi.fn(() => []),
   generateShoppingListFromRecipe: vi.fn(),
+  fetchShoppingList: vi.fn().mockResolvedValue([]),
+  writeShoppingList: vi.fn(),
+  syncShoppingList: vi.fn().mockResolvedValue([]),
 }));
+vi.mock('../src/lib/shoppingChecklist', () => ({ getMealPlanWorkspace: vi.fn().mockResolvedValue({activePlanId: null, preparingPlanId: null}), addChecklistExtras: vi.fn() }));
+vi.mock('../src/lib/mealPlans', async original => ({...await original<typeof import('../src/lib/mealPlans')>(),getMealPlan:vi.fn()}));
 
 vi.mock("../src/lib/fridgeOperations", () => ({
   applyFridgeOperation,
@@ -118,6 +125,21 @@ describe("RecipePage", () => {
       .mockReset()
       .mockReturnValueOnce("cook-operation")
       .mockReturnValueOnce("undo-operation");
+  });
+
+  test("planner uses its saved snapshot and portions without catalog requests or standalone mutations", async () => {
+    const snapshot = { title: "Saved plan meal", name: "Saved plan meal", servings: 2,
+      ingredients: [{ name: "rice", amount: 150, unit: "g" }], instructions: ["Cook the saved ingredients."], timeToPrepare: "20 min" };
+    render(<MemoryRouter initialEntries={["/Recipe/101"]}><Routes>
+      <Route path="/Recipe/:id" element={<RecipePage planner={{ recipe: snapshot, portions: 4 }} />} />
+    </Routes></MemoryRouter>);
+    expect(await screen.findByRole("heading", { name: "Saved plan meal" })).toBeVisible();
+    expect(screen.getByText("300 g")).toBeVisible();
+    expect(screen.getByText("4 servings")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Cooked|Shopping List|Save Recipe|Publish|Delete/ })).not.toBeInTheDocument();
+    expect(apiClient).not.toHaveBeenCalled();
+    expect(generateRecipe).not.toHaveBeenCalled();
+    expect(applyFridgeOperation).not.toHaveBeenCalled();
   });
 
   test("renders an existing recipe from route state", async () => {
@@ -319,6 +341,24 @@ describe("RecipePage", () => {
     });
 
     expect(await screen.findByText("Shopping List Page")).toBeInTheDocument();
+  });
+
+  test('explicit recipe additions go to the active saved checklist as manual extras', async () => {
+    const plan: MealPlan = { id: 'active', version: 8, createdAt: new Date().toISOString(), plan: {
+      schemaVersion: 5, status: 'DRAFT', slots: [], settings: { requestId: 'active', startDate: '2026-12-08', dayCount: 1,
+        servings: 2, mealTypes: ['LUNCH'], stores: ['LIDL'], budget: null, locale: 'pl', maxMinutes: 45 },
+      shopping: { frozen: true, calculatedAt: new Date().toISOString(), checkedKeys: [], items: [] },
+    } };
+    vi.mocked(getMealPlanWorkspace).mockResolvedValueOnce({ activePlanId: plan.id, preparingPlanId: null });
+    vi.mocked(getMealPlan).mockResolvedValue(plan);
+    vi.mocked(addChecklistExtras).mockResolvedValue(plan);
+    vi.mocked(generateShoppingListFromRecipe).mockResolvedValue([{ name: 'Flour', amount: 200, unit: 'g' }]);
+    renderRecipePage({ pathname: '/Recipe', state: { existingRecipe: { name: 'Omelette', title: 'Omelette',
+      ingredients: [{name:'Flour',amount:200,unit:'g'}], instructions:['Cook gently'], timeToPrepare:'8 min' } } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate Shopping List' }));
+    await waitFor(() => expect(addChecklistExtras).toHaveBeenCalledWith(plan, [{name:'Flour',amount:200,unit:'g'}], expect.any(String)));
+    expect(addShoppingItems).not.toHaveBeenCalled();
+    expect(await screen.findByText('Shopping List Page')).toBeInTheDocument();
   });
 
   test("marks a recipe cooked, consumes matching fridge amounts, and can undo", async () => {

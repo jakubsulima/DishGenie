@@ -126,23 +126,27 @@ public class GeminiService {
         List<FridgeIngredientDto> coverageFridgeItems = fridgeItems == null
                 ? List.of()
                 : fridgeItems.stream().map(name -> new FridgeIngredientDto(null, name, null, null, null)).toList();
+        try (var budget=AiRequestBudget.local()) {
         return generateValidatedRecipeResponse(
                 serverPrompt,
                 recipeCount,
                 coverageFridgeItems,
                 requestedLocale
         );
+        }
     }
 
     public String generateRecipes(RecipeGenerationRequestDto request, UserPreferencesDto hardConstraints) {
         int recipeCount = normalizeRecipeCount(request.count());
         String serverPrompt = buildStructuredRecipeGenerationPrompt(request, hardConstraints, recipeCount);
+        try (var budget=AiRequestBudget.local()) {
         return generateValidatedRecipeResponse(
                 serverPrompt,
                 recipeCount,
                 request.fridgeItems(),
                 request.locale()
         );
+        }
     }
 
     String buildStructuredRecipeGenerationPrompt(
@@ -498,7 +502,7 @@ public class GeminiService {
             boolean canFallback = modelIndex == 0 && modelIndex + 1 < modelsToTry.size();
 
             try {
-                return invokeGeminiWithModel(payload, modelToUse);
+                return invokeGeminiWithModel(payload, modelToUse, AiRequestBudget.active() && canFallback ? 1 : MAX_RETRY_ATTEMPTS);
             } catch (RestClientResponseException e) {
                 if (canFallback && shouldFallbackToAlternativeModel(e)) {
                     log.warn(
@@ -527,7 +531,7 @@ public class GeminiService {
         throw new AppException(operationLabel + ": all configured AI models failed.", HttpStatus.BAD_GATEWAY);
     }
 
-    private JsonNode invokeGeminiWithModel(Map<String, Object> payload, String modelToUse) {
+    private JsonNode invokeGeminiWithModel(Map<String, Object> payload, String modelToUse, int maximumAttempts) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("x-goog-api-key", geminiApiKey);
@@ -539,21 +543,22 @@ public class GeminiService {
                 .toUriString();
 
         long backoffMillis = 300L;
-        for (int attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt++) {
+        for (int attempt = 1; attempt <= maximumAttempts; attempt++) {
+            AiRequestBudget.beforeRequest();
             try {
                 ResponseEntity<JsonNode> response = restTemplate.exchange(endpoint, HttpMethod.POST, request, JsonNode.class);
                 return response.getBody();
             } catch (RestClientResponseException e) {
                 int statusCode = e.getStatusCode().value();
                 boolean retryableStatus = e.getStatusCode().is5xxServerError() || statusCode == 429;
-                if (retryableStatus && attempt < MAX_RETRY_ATTEMPTS) {
+                if (retryableStatus && attempt < maximumAttempts) {
                     sleepWithBackoff(backoffMillis);
                     backoffMillis *= 2;
                     continue;
                 }
                 throw e;
             } catch (RestClientException e) {
-                if (attempt == MAX_RETRY_ATTEMPTS) {
+                if (attempt == maximumAttempts) {
                     throw e;
                 }
                 sleepWithBackoff(backoffMillis);

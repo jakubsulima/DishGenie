@@ -1,5 +1,5 @@
 # Stage 1: Build the application with Gradle
-FROM eclipse-temurin:17-jdk-noble AS builder
+FROM eclipse-temurin:17.0.21.1_2-jdk-noble@sha256:1f007816337aa8825999d48a14f2891baee0a52fafe572c17d0b88ddb4163158 AS builder
 
 WORKDIR /app
 ENV GRADLE_USER_HOME=/home/gradle/.gradle
@@ -25,21 +25,24 @@ RUN --mount=type=cache,target=/home/gradle/.gradle \
     ./gradlew bootJar --no-daemon -x test -Dorg.gradle.vfs.watch=false --stacktrace --info
 
 # Stage 2: Create the final runtime image
-FROM eclipse-temurin:17-jre-noble
+FROM eclipse-temurin:17.0.21.1_2-jre-noble@sha256:115348f555cbf3025f5e4815e942538d642038a74976b6236cd6130f3b039004
 WORKDIR /app
 
 COPY src/main/resources/offers/requirements.txt /tmp/leaflet-requirements.txt
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends python3 python3-venv && \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends python3 python3-venv tesseract-ocr tesseract-ocr-pol && \
     python3 -m venv /opt/leaflet && /opt/leaflet/bin/pip install --no-cache-dir -r /tmp/leaflet-requirements.txt && \
     /opt/leaflet/bin/python -c "import pdfplumber" && \
     rm -rf /var/lib/apt/lists/* && \
-    groupadd --system appgroup && useradd --system --gid appgroup --create-home appuser
+    groupadd --system appgroup && useradd --system --gid appgroup --create-home appuser && \
+    install -d -o appuser -g appgroup /var/lib/dishgenie/leaflets
 
 # Copy the built JAR from the builder stage
 COPY --from=builder --chown=appuser:appgroup /app/build/libs/*.jar app.jar
 
 USER appuser
-ENV LIDL_LEAFLET_PYTHON=/opt/leaflet/bin/python
+ENV LIDL_LEAFLET_PYTHON=/opt/leaflet/bin/python LIDL_LEAFLET_WORK_DIR=/var/lib/dishgenie/leaflets
+COPY config/offers/ocr-header.png /tmp/ocr-header.png
+RUN tesseract /tmp/ocr-header.png stdout -l pol --psm 6 | grep -Fq '7.12 do 13.12'
 
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
