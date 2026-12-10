@@ -124,15 +124,18 @@ def classify(name):
     value = name.lower()
     if re.search(r"\b(?:karma|kota|psa|kosmetyk|szampon|serum|krem do|płyn do|pościel|skarpet|świeca|dekorac|środek do|kąpielow|twarzy|ciała|prania|perfum|dezodorant|parkside|akumulator|wiertark)", value):
         return "NON_FOOD"
+    if re.search(r"\btwaróg\s+sernikowy\b", value):
+        return "DAIRY_EGGS"
     patterns = [
         ("COOKING", r"przypraw|oliwa|olej|ocet|sos\b|majonez|musztard|koncentrat|passat|przecier"),
         ("SWEETS_SNACKS", r"czekolad|cukierk|ciast[ak]|piernik|pralin|krówk|chips|żelk|chałw|delicje|kalendarz adwentowy|lody|rogal|pącz|drożdżów|babka |sernik|tort\b"),
-        ("READY_MEALS", r"dania gotowe|zupa|antipasti|pełnowartościowy posiłek|pizza|panini|zapiekank"),
+        ("READY_MEALS", r"dania gotowe|zupa|antipasti|pełnowartościowy posiłek|pizza|panini|zapiekank|bigos"),
         ("PLANT_DRINKS", r"napój (?:migdałowy|owsiany|sojowy|ryżowy)"),
         ("DAIRY_EGGS", r"\bser minisalami\b"),
-        ("MEAT_FISH", r"kurczak|schab|wołow|wieprz|indyk|indycz|kaczk|gęs|mięso|mielon|kiełbas|szynk|wędlin|parów|bekon|boczek|salami|burger|łoso|pstrąg|karp\b|dorsz|śled|makrel|tuńczyk|krewet|halibut|morszczuk|mintaj|zębacz|perliczk|królik|polędwica sopocka|wędzonka"),
-        ("DAIRY_EGGS", r"mleko|masło|\bser\b|serek|skyr|twar|jogurt|kefir|śmietan|mozzarella|brie\b|camembert|mascarpone|jaja|jajka|gouda"),
-        ("VEGETABLES", r"warzyw|pomidor|ogór|kapust|dyni|cukini|papryk|marchew|ziemniak|cebul|czosnek|broku|kalafior|sałat|szpinak|burak|pieczar|rzodkiew|seler|imbir"),
+        ("MEAT_FISH", r"kurczak|schab|wołow|wieprz|indyk|indycz|kaczk|gęs|mięso|mielon|kiełbas|szynk|wędlin|parów|bekon|boczek|salami|kindziuk|kabanos|burger|łoso|pstrąg|karp\b|dorsz|śled|makrel|tuńczyk|krewet|halibut|morszczuk|mintaj|zębacz|perliczk|królik|polędwic|karków|wędzonka"),
+        ("DAIRY_EGGS", r"mleko|masło|\bser\b|serek|skyr|twar|jogurt|kefir|śmietan|mozzarella|burrata|brie\b|camembert|mascarpone|jaja|jajka|gouda|fantasia w stylu greckim"),
+        ("VEGETABLES", r"warzyw|pomidor|ogór|kapust|dyni|cukini|papryk|marchew|ziemniak|cebul|czosnek|broku|bruksel|kalafior|sałat|szpinak|burak|pieczar|rzodkiew|seler|imbir|ćwikła|chrzan|barszcz czerwony familijny"),
+        ("DRY_GOODS", r"grzyby suszone"),
         ("FRUIT_NUTS", r"banan|jabł|śliw|nektaryn|mandaryn|pomarań|pomelo|awokad|kiwi|kaki|granat|mango|winogron|cytryn|grusz|borów|truskaw|malin|orzech|migdał|rodzyn|daktyl|morel|żurawin|bakali|pistacj"),
         ("DRY_GOODS", r"ryż|makaron|kasz|mąk|płatki|otręby|groch|fasol|ciecierzyc|soczewic|cukier\b|sól\b|skrobi|budyń|proszek do pieczenia"),
         ("BAKERY", r"chleb|bułk|bagiet|pinsa|spody do pizzy|tortill"),
@@ -221,7 +224,77 @@ def repair_font_maps(pdf):
                 mapping.setdefault(cid, value)
 
 
-def extract_fields(name, text_lines, header, metadata):
+def offer_dates(text, anchor):
+    starts, ends = set(), set()
+    for marker, day, month in OFFER_DATE.findall(text):
+        parsed = date_near(day, month, anchor)
+        if parsed is None:
+            continue
+        if marker.lower() != "do":
+            starts.add(parsed)
+        if marker.lower() != "od":
+            ends.add(parsed)
+    return starts, ends
+
+
+def has_weekday_conflict(text, anchor):
+    for weekday, day, month in DATED_WEEKDAY.findall(text):
+        parsed = date_near(day, month, anchor)
+        expected = next(value for prefix, value in WEEKDAYS_POLISH.items() if weekday.lower().startswith(prefix))
+        if parsed and date.fromisoformat(parsed).weekday() != expected:
+            return True
+    return False
+
+
+def repair_font_maps(pdf):
+    """Restore missing Unicode entries from the same embedded font and glyph mapping."""
+    from pdfminer.pdftypes import PDFObjRef, resolve1
+    from pdfminer.psparser import literal_name
+
+    fonts = defaultdict(list)
+    seen = set()
+    for page in pdf.pages:
+        for ref in resolve1(page.page_obj.resources.get("Font", {})).values():
+            if not isinstance(ref, PDFObjRef) or ref.objid in seen:
+                continue
+            seen.add(ref.objid)
+            spec = resolve1(ref)
+            if (literal_name(spec.get("Subtype")) != "Type0"
+                    or literal_name(spec.get("Encoding")) != "Identity-H"
+                    or "LidlFont" not in literal_name(spec.get("BaseFont"))
+                    or "ToUnicode" not in spec):
+                continue
+            descendant = resolve1(resolve1(spec["DescendantFonts"])[0])
+            if literal_name(descendant.get("Subtype")) != "CIDFontType2":
+                continue
+            program = resolve1(descendant.get("FontDescriptor", {})).get("FontFile2")
+            glyph_map = descendant.get("CIDToGIDMap")
+            if not isinstance(program, PDFObjRef):
+                continue
+            if isinstance(glyph_map, PDFObjRef):
+                encoding = glyph_map.objid
+            elif glyph_map is None or literal_name(glyph_map) == "Identity":
+                encoding = None
+            else:
+                continue
+            unicode_map = pdf.rsrcmgr.get_font(ref.objid, spec).unicode_map
+            if unicode_map is not None:
+                fonts[program.objid, encoding].append(unicode_map.cid2unichr)
+
+    for siblings in fonts.values():
+        if len(siblings) < 2:
+            continue
+        characters = defaultdict(set)
+        for mapping in siblings:
+            for cid, value in mapping.items():
+                characters[cid].add(value)
+        agreed = {cid: next(iter(values)) for cid, values in characters.items() if len(values) == 1}
+        for mapping in siblings:
+            for cid, value in agreed.items():
+                mapping.setdefault(cid, value)
+
+
+def extract_fields(name, text_lines, header, metadata, partial_banner=False):
     text = "\n".join(text_lines)
     lower = text.lower()
     reasons = []
@@ -260,6 +333,14 @@ def extract_fields(name, text_lines, header, metadata):
     anchor = date.fromisoformat(metadata["offerStartDate"])
     card_start, card_end = offer_dates(text, anchor)
     header_start, header_end = offer_dates(header, anchor)
+    # A local banner can be split by the card crop: its first line sits above the
+    # title/price and its second line is inside it. Only join complementary pieces
+    # from that spatially assigned banner, never the publication's metadata dates.
+    if partial_banner:
+        if not card_start and len(card_end) == len(header_start) == 1 and (not header_end or header_end == card_end):
+            card_start = header_start
+        elif not card_end and len(card_start) == len(header_end) == 1 and (not header_start or header_start == card_start):
+            card_end = header_end
     matches_header = (len(header_start) == len(header_end) == 1
                       and ((card_start == header_start and not card_end) or (card_end == header_end and not card_start)))
     has_card_dates = bool(card_start or card_end) and not matches_header
@@ -337,6 +418,8 @@ def extract_page(page, metadata, enhanced=False):
              if w["x0"] >= 0 and w["top"] >= 0 and w["x1"] <= page.width + .1 and w["bottom"] <= page.height + .1]
     names = name_blocks(words)
     prices = [w for w in words if "LidlFontPrice" in w["fontname"] and w["size"] >= 20 and MONEY.fullmatch(w["text"])]
+    campaign_prices = [w for w in words if "LidlFontPrice" in w["fontname"] and w["size"] >= 20
+                       and re.fullmatch(r"[−-]?\d{1,3}%\*?", w["text"])] if enhanced else []
     header = "\n".join(line_text(row) for row in lines([w for w in words if w["top"] < 62 and w["size"] <= 22]))
     anchor = date.fromisoformat(metadata["offerStartDate"])
     schedule_words = [w for w in words if "LidlFontPrice" not in w["fontname"] and w["size"] <= 22]
@@ -389,6 +472,9 @@ def extract_page(page, metadata, enhanced=False):
         name = names[index]
         left = min(name["bbox"][0], price["x0"])
         right_candidates = [p["x0"] - 6 for p in prices if p["x0"] > left + 85 and abs(p["top"] - price["top"]) < 55]
+        # Percentage-only campaigns also separate cards, even without a money anchor.
+        right_candidates += [p["x0"] - 6 for p in campaign_prices if p["x0"] > left + 85
+                             and abs(p["top"] - price["top"]) < 55]
         right_candidates += [n["bbox"][0] - 6 for other_index, n in enumerate(names) if other_index != index
                              and n["bbox"][0] > left + 85 and abs(n["bbox"][1] - name["bbox"][1]) < 40]
         right = min(right_candidates, default=page.width - 8)
@@ -400,7 +486,7 @@ def extract_page(page, metadata, enhanced=False):
         section = next(((bottom, text) for y, bottom, text in reversed(banners)
                         if bottom <= upper_edge and (one_page_window or previous_bottom < y)), None)
         banner_floor = max(section[0], previous_bottom) if section else previous_bottom
-        above = [w for w in words if left - 2 <= w["x0"] < right and banner_floor < w["top"] < upper_edge
+        above = [w for w in words if max(0, left - 12) <= w["x0"] < right and banner_floor < w["top"] < upper_edge
                  and w["size"] <= 22]
         banner = "\n".join(line_text(row) for row in lines(above))
         banner_starts, banner_ends = offer_dates(banner, anchor)
@@ -418,7 +504,9 @@ def extract_page(page, metadata, enhanced=False):
             footer = next((i for i, line in enumerate(text_lines)
                            if re.search(r"^\*?\s*(?:ustalona w oparciu o ceny|co to jest nutri-score\?)", line, re.I)), len(text_lines))
             text_lines = text_lines[:footer]
-        fields = extract_fields(name["name"], text_lines, banner if has_banner else header, metadata)
+        local_dates = bool(banner_starts or banner_ends)
+        fields = extract_fields(name["name"], text_lines, banner if local_dates else header, metadata,
+                                partial_banner=local_dates)
         if fields["validity"]["basis"] == "PAGE" and has_banner:
             fields["validity"]["basis"] = "BANNER"
         if fields["validity"]["basis"] == "PAGE" and (len(page_starts) > 1 or len(page_ends) > 1):
@@ -444,8 +532,10 @@ def extract_page(page, metadata, enhanced=False):
             fields["priceRole"] = "BUNDLE_REFERENCE"
         if enhanced:
             fields["nameBbox"] = [round(v, 2) for v in name["bbox"]]
-            fields["sectionText"] = banner if has_banner else ""
+            fields["sectionText"] = banner if local_dates else ""
             date_evidence = fields["conditionsText"] if fields["validity"]["basis"] == "CARD" else banner if has_banner else header
+            if local_dates:
+                date_evidence += "\n" + banner
             if has_weekday_conflict(date_evidence, anchor):
                 fields["reviewReasons"].append("DATE_WEEKDAY_CONFLICT")
             if price["top"] < name["bbox"][1] and margin >= 25 and reuse[index] == 1 and (
@@ -719,7 +809,7 @@ def confirm_weight(row):
     if not quantity or quantity["unit"] != "g":
         return
     text = normalize(row["conditionsText"]).lower()
-    declared = re.findall(r"(?:cena (?:za|poza promocją:)\s*|/)\s*(\d+(?:[,.]\d+)?)\s*(kg|g)\b", text)
+    declared = re.findall(r"(?:cena (?:za|poza promocją:|przed obniżką:)\s*|/)\s*(\d+(?:[,.]\d+)?)\s*(kg|g)\b", text)
     bases = {Decimal(value.replace(",", ".")) * (1000 if unit == "kg" else 1) for value, unit in declared}
     advertised = re.findall(r"cena za\s+(\d+(?:[,.]\d+)?)\s*(kg|g)\b", text)
     advertised_bases = {Decimal(value.replace(",", ".")) * (1000 if unit == "kg" else 1) for value, unit in advertised}

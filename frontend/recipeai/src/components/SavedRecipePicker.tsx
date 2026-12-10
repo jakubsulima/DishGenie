@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useLanguage } from '../context/languageContext';
 import { listPlannerRecipes } from '../lib/plannerRecipes';
-import { recipeQuantity, type LibraryRecipe } from '../lib/recipe';
+import type { LibraryRecipe } from '../lib/recipe';
 import PlannerDialog from './PlannerDialog';
-import RecipeWarnings from './RecipeWarnings';
+import RecipeReader from './RecipeReader';
 
-type Props = { onClose: () => void } & (
-  | { onChoose: (recipe: LibraryRecipe) => void; onChooseMany?: never; maxSelection?: never }
+type Props = { onClose: () => void; initialServings?: number } & (
+  | { onChoose: (recipe: LibraryRecipe, servings: number) => void; onChooseMany?: never; maxSelection?: never }
   | { onChooseMany: (recipes: LibraryRecipe[]) => void; maxSelection: number; onChoose?: never }
 );
 
 export default function SavedRecipePicker(props: Props) {
-  const { t, locale } = useLanguage();
+  const { t } = useLanguage();
   const multiple = props.onChooseMany !== undefined;
   const limit = props.maxSelection ?? 1;
   const [selected, setSelected] = useState<LibraryRecipe[]>([]);
@@ -39,13 +39,8 @@ export default function SavedRecipePicker(props: Props) {
   const full = selected.length >= limit;
   const action = 'min-h-12 rounded-lg bg-primary px-4 py-3 font-semibold text-white disabled:opacity-40';
 
-  const footer = preview ? multiple
-    ? <button type="button" className={action} disabled={full && !isSelected(preview)} onClick={() => toggle(preview)}>
-        {t(isSelected(preview) ? 'Deselect recipe' : 'Select recipe')}
-      </button>
-    : <button type="button" className={action} onClick={() => props.onChoose?.(preview)}>{t('Use this recipe')}</button>
-    : multiple && <button type="button" className={action} disabled={!selected.length || selected.length > limit}
-        onClick={() => props.onChooseMany?.(selected)}>{t('Add selected recipes ({count})', { count: selected.length })}</button>;
+  const footer = !preview && multiple && <button type="button" className={action} disabled={!selected.length || selected.length > limit}
+    onClick={() => props.onChooseMany?.(selected)}>{t('Add selected recipes ({count})', { count: selected.length })}</button>;
 
   return <PlannerDialog key={preview ? 'preview' : 'list'} open sheet={!preview} recipeScreen={Boolean(preview)}
     title={preview?.name ?? t(multiple ? 'Choose saved recipes' : 'Choose a saved recipe')}
@@ -53,15 +48,12 @@ export default function SavedRecipePicker(props: Props) {
     onClose={() => preview ? setPreview(null) : props.onClose()} footer={footer}>
     {preview ? <>
       {multiple && <p role="status" className="mb-3 text-sm font-semibold">{t('Selected: {count} of {limit}', { count: selected.length, limit })}</p>}
-      <p className="mb-3 text-sm">{preview.timeToPrepare} · {t('{count} servings', { count: preview.servings })}</p>
-      {preview.description && <p className="mb-4">{preview.description}</p>}
-      <RecipeWarnings recipe={preview} />
-      <h3 className="font-bold">{t('Ingredients')}</h3>
-      <ul className="mb-5 divide-y divide-primary/10">{preview.ingredients.map((item, index) => <li key={index} className="flex justify-between gap-4 py-2.5">
-        <span className="min-w-0 break-words">{item.name}</span><span className="shrink-0">{recipeQuantity(item.amount, item.unit, locale)}</span>
-      </li>)}</ul>
-      <h3 className="font-bold">{t('Instructions')}</h3>
-      <ol className="list-decimal space-y-3 pl-5 pt-2">{preview.instructions.map((step, index) => <li key={index}>{step}</li>)}</ol>
+      <RecipeReader key={preview.id} recipe={{ ...preview, id: String(preview.id), title: preview.name }}
+        initialServings={props.initialServings ?? preview.servings} guardNavigation={false}
+        primary={displayed => multiple
+          ? <button type="button" className={action} disabled={full && !isSelected(preview)} onClick={() => toggle(preview)}>
+              {t(isSelected(preview) ? 'Deselect recipe' : 'Select recipe')}</button>
+          : <button type="button" className={action} onClick={() => props.onChoose?.(preview, displayed.servings ?? preview.servings)}>{t('Use this recipe')}</button>} />
     </> : <>
       {multiple && <>
         <p role="status" className="font-semibold">{t('Selected: {count} of {limit}', { count: selected.length, limit })}</p>

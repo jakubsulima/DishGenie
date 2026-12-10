@@ -138,9 +138,9 @@ export const getShoppingPreferences = async () => {
   const saved=await apiClient<{settings:PlanSettings|null;cyclePreferences:boolean}>("v4/shopping-preferences");
   return saved.settings?{...saved.settings,cyclePreferences:saved.cyclePreferences}:null;
 };
-export interface RevisionPreview { id: string; planVersion: number; slotId: string; before: PlanRecipe; after: PlanRecipe; shoppingBefore: PlanShopping; shoppingAfter: PlanShopping; expiresAt: string; quoteBefore?: import("./planPricing").PlanQuote; quoteAfter?: import("./planPricing").PlanQuote; inventoryFingerprint?: string; unusedProducts?: string[]; affectedSlots?: string[] }
+export interface RevisionPreview { servingsBefore?: number; servingsAfter?: number; id: string; planVersion: number; slotId: string; before: PlanRecipe; after: PlanRecipe; shoppingBefore: PlanShopping; shoppingAfter: PlanShopping; expiresAt: string; quoteBefore?: import("./planPricing").PlanQuote; quoteAfter?: import("./planPricing").PlanQuote; inventoryFingerprint?: string; unusedProducts?: string[]; affectedSlots?: string[] }
 export type RevisionIntent = "MANUAL" | "SUBSTITUTE" | "DEAL" | "FASTER" | "SIMPLIFY" | "TRANSLATE_PL" | "SWAP";
-interface RevisionInput { requestId: string; intent: RevisionIntent; recipe?: PlanRecipe; comment?: string; ingredient?: string; replacement?: string; offerId?: string; maxMinutes?: number }
+interface RevisionInput { servings?: number; requestId: string; intent: RevisionIntent; recipe?: PlanRecipe; comment?: string; ingredient?: string; replacement?: string; offerId?: string; maxMinutes?: number }
 export const previewRevision = async (plan: MealPlan, slotId: string, input: RevisionInput) => {
   await ensureCsrfToken();
   const scope = `revision:${plan.id}:${slotId}`;

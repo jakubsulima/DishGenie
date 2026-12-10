@@ -32,7 +32,7 @@ for (const width of [320, 390, 1440]) test(`saved recipes can be selected togeth
   await picker.getByRole('button', { name: /Saved soup/ }).click();
   const preview = page.getByRole('dialog', { name: 'Saved soup', exact: true });
   await expect(preview.getByText('200 g', { exact: true })).toBeVisible();
-  await expect(preview.getByText('Cook Saved soup for 20 minutes.', { exact: true })).toBeVisible();
+  await expect(preview.getByRole('listitem').filter({ hasText: 'Cook Saved soup for 20 minutes.' })).toBeVisible();
   await expect(preview.getByRole('button', { name: 'Select recipe', exact: true })).toBeInViewport();
   if (width === 390) await page.screenshot({ path: testInfo.outputPath('recipe-preview.png') });
   await preview.getByRole('button', { name: 'Close', exact: true }).press('Escape');

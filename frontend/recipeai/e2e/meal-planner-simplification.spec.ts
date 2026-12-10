@@ -83,7 +83,9 @@ for (const width of [320, 390, 1440]) {
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("heading", { name, exact: true })).toBeVisible();
     await expect(dialog.getByRole("heading", { name: "Ingredients", exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "More", exact: true }).click();
     await expect(dialog.getByRole("button", { name: "Swap", exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "Close menu", exact: true }).click();
     await expect(dialog.getByRole("button", { name: "Generate Shopping List", exact: true })).toHaveCount(0);
     await dialog.getByRole("button", { name: "Close", exact: true }).press("Escape");
     await expect(first.getByRole("button", { name, exact: true })).toBeFocused();
@@ -94,20 +96,20 @@ for (const width of [320, 390, 1440]) {
     await dialog.getByRole("button", { name: "Close", exact: true }).focus();
     await dialog.getByRole("button", { name: "Close", exact: true }).press("Shift+Tab");
     expect(await page.evaluate(() => document.querySelector("dialog[open]")?.contains(document.activeElement))).toBe(true);
-    await dialog.getByRole("button", { name: "Close", exact: true }).click();
-    await respondToNavigationConfirmation(page, () => page.getByRole("link", { name: /Open shopping list/ }).click());
-    await expect(page).toHaveURL(/\/MealPlanner/);
-    await options.click(); await page.getByRole("button", { name: "Edit recipe", exact: true }).click();
+    await respondToNavigationConfirmation(page, () => dialog.getByRole("button", { name: "Close", exact: true }).click());
     await expect(dialog.getByLabel("Recipe name")).toHaveValue("Unfinished recipe draft");
+    await respondToNavigationConfirmation(page, () => dialog.getByRole("button", { name: "Close", exact: true }).press("Escape"));
+    await expect(dialog.getByLabel("Recipe name")).toHaveValue("Unfinished recipe draft");
+    await respondToNavigationConfirmation(page, () => dialog.getByRole("button", { name: "Close", exact: true }).click(), true);
+    await expect(dialog).not.toBeVisible();
+    await options.click(); await page.getByRole("button", { name: "Edit recipe", exact: true }).click();
+    await expect(dialog.getByLabel("Recipe name")).toHaveValue(name);
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
-    await page.getByRole("button", { name: "Plan options" }).click();
-    await respondToNavigationConfirmation(page, () => page.getByRole("button", { name: "New plan", exact: true }).click());
-    await expect(first.getByRole("button", { name, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Complete the week" }).click();
     await expect(page.getByRole("alert")).toContainText("Generation limit reached");
     await expect(first.getByRole("button", { name, exact: true })).toBeVisible();
-    await respondToNavigationConfirmation(page, () => page.getByRole("link", { name: /Open shopping list/ }).click(), true);
+    await page.getByRole("link", { name: /Open shopping list/ }).click();
     await expect(page).toHaveURL(/\/ShoppingList/);
     await expect(page.getByRole('checkbox', { name: 'Rice', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Start shopping|Finish shopping|Prices/ })).toHaveCount(0);

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useLanguage } from '../context/languageContext';
-import { diverseOfferGroups, offerCategories, offerCategory, offerGroups, offerSearchText, promotionOffers, type OfferCategory } from '../lib/offerSelection';
+import { distinctOfferVariants, diverseOfferGroups, offerCategories, offerCategory, offerGroups, offerSearchText, promotionOffers, type OfferCategory } from '../lib/offerSelection';
 import type { PlanStore } from '../lib/mealPlans';
 import type { CatalogOffer } from '../lib/planPricing';
 import OfferTerms from './OfferTerms';
@@ -60,11 +60,13 @@ export default function OfferPicker({ offers, stores, loyaltyStores, selected, c
       <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={() => { setCategory('ALL'); setSearch(''); }}>{t('Clear filters')}</button>
     </div>}
     {filtering && matching.length === 0 && <p className="text-sm text-primary/70">{t('No matching promotions. Try another category or name. Offers also depend on your shopping date and dietary preferences.')}</p>}
-    <ul className="grid min-w-0 items-start gap-2 sm:grid-cols-2">{visible.map(variants=><li key={variants[0].id} className={`min-w-0 space-y-1.5 rounded-xl border border-primary/15 ${compact ? 'bg-white/90 p-3' : 'p-2'}`}>
+    <ul className="grid min-w-0 items-start gap-2 sm:grid-cols-2">{visible.map(variants=>{
+      const choices = distinctOfferVariants(variants, selected);
+      return <li key={variants[0].id} className={`min-w-0 space-y-1.5 rounded-xl border border-primary/15 ${compact ? 'bg-white/90 p-3' : 'p-2'}`}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1">
         <strong className="min-w-0 break-words pt-0.5 text-sm leading-snug">{variants[0].details.productName}</strong>
         <PlannerDisclosure title={t('Promotion details')} iconOnly className="contents">
-          {variants.map(({id,details:d}) => <div key={id} className="space-y-1 text-sm">
+          {choices.map(({id,details:d}) => <div key={id} className="space-y-1 text-sm">
             {!d.weighted&&<p>{t('Minimum spend')}: {money(Math.ceil(d.minimumPackages/d.packageMultiple)*d.packageMultiple*(d.packagePrice??(d.bundlePrice! / d.bundleSize!)))}</p>}
             <p>{d.validFrom} – {d.validTo}</p>
             <OfferTerms details={d}/>
@@ -72,7 +74,7 @@ export default function OfferPicker({ offers, stores, loyaltyStores, selected, c
           </div>)}
         </PlannerDisclosure>
       </div>
-      {variants.map(offer=>{
+      {choices.map(offer=>{
         const d=offer.details;
         const coupon=d.couponRequired??d.loyaltyRequired;
         const usable=!d.loyaltyRequired||loyaltyStores.includes(d.store);
@@ -83,7 +85,7 @@ export default function OfferPicker({ offers, stores, loyaltyStores, selected, c
         return <div className="border-t border-primary/10 pt-1.5" key={offer.id}>
           <label className="flex min-h-11 items-start gap-2 text-sm font-semibold leading-5"><input className="mt-1" type="checkbox" aria-label={`${t('Use offer')}: ${d.productName} · ${priceLabel}`} checked={selected.includes(offer.id)} disabled={!usable||selected.length>=30&&!selected.includes(offer.id)} onChange={e=>{
             const otherVariants=variants.map(o=>o.id);
-            onSelected(e.target.checked?[...selected.filter(id=>!otherVariants.includes(id)),offer.id]:selected.filter(id=>id!==offer.id));
+            onSelected(e.target.checked?[...selected.filter(id=>!otherVariants.includes(id)),offer.id]:selected.filter(id=>!otherVariants.includes(id)));
             const remaining=confirmed.filter(id=>!otherVariants.includes(id));
             onConfirmed(e.target.checked&&coupon?[...remaining,offer.id]:remaining);
           }}/><span className="min-w-0"><span className="block text-xs font-normal leading-4">{d.store==='LIDL'?'Lidl':'Biedronka'} · {d.packageAmount} {d.unit}</span>
@@ -91,7 +93,7 @@ export default function OfferPicker({ offers, stores, loyaltyStores, selected, c
           </span></label>
         </div>;
       })}
-    </li>)}</ul>
+    </li>;})}</ul>
     {!filtering&&groups.length>limit&&<button type="button" className="min-h-11 rounded-lg border border-primary/20 px-4 py-2 font-semibold" aria-expanded={showAll} onClick={()=>setShowAll(v=>!v)}>{t(showAll?'Show recommended products':'Show all products ({count})',{count:groups.length})}</button>}
   </div>;
 }

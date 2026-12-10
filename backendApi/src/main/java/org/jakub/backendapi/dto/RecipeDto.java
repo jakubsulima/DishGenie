@@ -16,6 +16,9 @@ import java.util.Objects;
 
 public class RecipeDto {
     private Long id; // Added id field
+    private java.time.Instant updatedAt;
+    public java.time.Instant getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(java.time.Instant value) { updatedAt = value; }
     @NotBlank(message = "Recipe name is required")
     @Size(max = 160, message = "Recipe name must not exceed 160 characters")
     private String name;

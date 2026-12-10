@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useFridge } from "../context/fridgeContext";
 import { useUser } from "../context/context";
 import { useLanguage } from "../context/languageContext";
@@ -306,6 +306,7 @@ const HomePage = () => {
   const screenshotCardRefs = useRef<Array<HTMLElement | null>>([]);
   const landingSectionRefs = useRef<Array<HTMLElement | null>>([]);
   const navigate = useNavigate();
+  const location = useLocation();
   const { fridgeItems } = useFridge();
   const { user } = useUser();
   const { t, locale } = useLanguage();
@@ -622,7 +623,7 @@ const HomePage = () => {
         state: {
           from: {
             pathname: "/Recipe",
-            state: { search: finalSearch, generationOptions },
+            state: { search: finalSearch, generationOptions, backgroundLocation: location },
           },
         },
       });
@@ -630,7 +631,7 @@ const HomePage = () => {
     }
 
     setIsNavigating(true);
-    navigate("Recipe", { state: { search: finalSearch, generationOptions } });
+    navigate("Recipe", { state: { search: finalSearch, generationOptions, backgroundLocation: location } });
   };
 
   const handleSearch = () => {
@@ -1128,6 +1129,7 @@ const HomePage = () => {
                     <Link
                       key={recipe.id ?? recipe.name}
                       to={recipe.id ? `/Recipe/${recipe.id}` : "/Recipes"}
+                      state={recipe.id ? { backgroundLocation: location } : undefined}
                       className="block rounded-xl border border-primary/10 bg-secondary/60 p-3 transition-all hover:-translate-y-0.5 hover:border-primary/25 hover:bg-background hover:shadow-sm"
                     >
                       <h3 className="line-clamp-1 text-sm font-bold text-text">

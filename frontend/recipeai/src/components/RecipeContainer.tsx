@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useLanguage } from "../context/languageContext";
 
 interface RecipeContainerProps {
@@ -19,9 +19,11 @@ const RecipeContainer = ({
   locale,
 }: RecipeContainerProps) => {
   const { t } = useLanguage();
+  const location = useLocation();
   return (
     <Link
       to={to ?? `/recipe/${id}`}
+      state={{ backgroundLocation: location }}
       className="group flex flex-col rounded-2xl border border-primary/10 bg-secondary p-5 transition-all duration-300 hover:border-accent/30 hover:bg-secondary/80 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-accent/50 sm:flex-row sm:items-center sm:justify-between"
     >
         <div className="flex-1 mb-3 sm:mb-0">

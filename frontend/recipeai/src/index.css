@@ -107,3 +107,10 @@ body {
 .shopping-action-bar[hidden] { display: none; }
 .shopping-list-workspace { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
 .shopping-undo { position: fixed; z-index: 36; bottom: calc(5.5rem + env(safe-area-inset-bottom)); left: 1rem; right: 1rem; }
+
+/* The recipe layout follows the card width, including dialogs and inline previews. */
+.recipe-details { container-type: inline-size; }
+@container (min-width: 46rem) {
+  .recipe-details-columns { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+}
+.recipe-more::backdrop { background: rgb(0 0 0 / 0.25); }

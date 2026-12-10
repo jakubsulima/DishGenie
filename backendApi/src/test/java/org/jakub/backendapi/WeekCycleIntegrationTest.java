@@ -1,6 +1,7 @@
 package org.jakub.backendapi;
 
 import org.jakub.backendapi.dto.*;
+import org.jakub.backendapi.exceptions.AppException;
 import org.jakub.backendapi.dto.MealPlanDto.*;
 import org.jakub.backendapi.dto.WeekCycleDto.*;
 import org.jakub.backendapi.entities.*;
@@ -58,6 +59,43 @@ class WeekCycleIntegrationTest {
     View change(View p,BatchChange in) {var preview=cycle.preview(email,p.id(),in);return cycle.apply(email,p.id(),new WeekCycleService.Apply(p.version(),UUID.randomUUID(),preview.id()));}
     BatchChange share(View p,int from,int to) {return new BatchChange(p.version(),UUID.randomUUID(),"SHARE",p.plan().slots().get(from).id(),p.plan().slots().get(to).id(),2,null,true,false,null);}
     double stock(){return fridge.findByUser_Id(owner.getId()).stream().mapToDouble(i->i.getAmount()==null?0:i.getAmount()).sum();}
+
+    @Test void editingLibraryRecipeKeepsPlanSnapshotAndRejectsStaleDraft() {
+        var saved=recipes.saveRecipeDto(recipe("Biblioteka "+UUID.randomUUID(),300),email);
+        var settings=settings(1);
+        var seeded=new Create(settings.requestId(),settings.startDate(),1,2,settings.mealTypes(),settings.stores(),null,"pl",45,
+            settings.planningMode(),settings.budgetMode(),settings.shopping(),List.of(new SavedMeal(settings.startDate(),MealType.LUNCH,saved.getId(),2)));
+        var plan=cycle.createSimple(email,seeded).view();
+        var before=recipes.getRecipeByIdentifier(saved.getId().toString(),email);
+        var draft=recipe(before.getName(),600);draft.setServings(4);draft.setUpdatedAt(before.getUpdatedAt());
+        var updated=recipes.updateRecipe(saved.getId(),draft,email);
+        assertThat(updated.getServings()).isEqualTo(4);
+        assertThat(updated.isCanManage()).isTrue();
+        assertThat(updated.getUpdatedAt()).isNotNull().isNotEqualTo(before.getUpdatedAt());
+        assertThat(plans.get(email,plan.id()).plan().slots().get(0).recipe().getIngredients().get(0).getAmount()).isEqualTo(300);
+        assertThatThrownBy(()->recipes.updateRecipe(saved.getId(),draft,email)).isInstanceOf(AppException.class);
+        assertThat(recipes.getRecipeByIdentifier(saved.getId().toString(),email).getIngredients().get(0).getAmount()).isEqualTo(600);
+        assertThat(calls.get()).isZero();
+    }
+
+    @Test void recipeAndServingChangesApplyTogetherToLinkedCooking() {
+        var plan=generate(generate(cycle.create(email,new Start(settings(2),List.of(),Set.of())).view(),0),1);
+        plan=change(plan,share(plan,0,1));
+        var slot=plan.plan().slots().get(0);
+        var edited=recipe("Poprawiony ryż",900);edited.setServings(6);
+        var preview=cycle.preview(email,plan.id(),new BatchChange(plan.version(),UUID.randomUUID(),"RECIPE",slot.id(),null,4,edited,false,false,null));
+        assertThat(plans.get(email,plan.id()).plan().slots().get(0).servings()).isEqualTo(2);
+        var applied=cycle.apply(email,plan.id(),new WeekCycleService.Apply(plan.version(),UUID.randomUUID(),preview.id()));
+        assertThat(applied.plan().slots().get(0).servings()).isEqualTo(4);
+        assertThat(applied.plan().slots().get(1).servings()).isEqualTo(2);
+        assertThat(cycle.cookingPreview(email,applied.id(),applied.plan().cycle().batches().get(0).id(),null).portions()).isEqualTo(6);
+        assertThat(cycle.previewShopping(email,applied.id()).items().get(0).amount()).isEqualTo(900);
+        var retained=change(applied,new BatchChange(applied.version(),UUID.randomUUID(),"SKIP",applied.plan().slots().get(1).id(),null,null,null,false,true,null));
+        var larger=recipe("Ryż z zachowanym zapasem",1200);larger.setServings(8);
+        var withExtra=change(retained,new BatchChange(retained.version(),UUID.randomUUID(),"RECIPE",slot.id(),null,6,larger,false,false,null));
+        assertThat(cycle.cookingPreview(email,withExtra.id(),withExtra.plan().cycle().batches().get(0).id(),null).portions()).isEqualTo(8);
+        assertThat(withExtra.plan().slots().get(0).servings()).isEqualTo(6);
+    }
 
     @Test void savedRecipesRoundTripWithoutAiAndKeepIndependentCopies() {
         var original=recipe("Zapisany ryż "+UUID.randomUUID(),400);original.setServings(4);

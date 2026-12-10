@@ -15,7 +15,7 @@ import PlannerWeek from './PlannerWeek';
 import MealChangeSummary from './MealChangeSummary';
 import PlanChecklistAction from './PlanChecklistAction';
 
-export default function WeekCycleWorkspace({plan,onSaved,onGenerate,onResume,onStop,job,generationError,busy,onNextWeek,onDraftChange,onBusyChange}:{plan:MealPlan;onSaved:(p:MealPlan)=>void;onGenerate:(id:string)=>void;onResume:()=>void;onStop:()=>void;job?:GenerationProgress|null;generationError?:string;busy:boolean;onNextWeek:()=>void;onDraftChange:(slotId:string,dirty:boolean)=>void;onBusyChange:(busy:boolean)=>void}) {
+export default function WeekCycleWorkspace({plan,onSaved,onGenerate,onResume,onStop,job,generationError,busy,onNextWeek,onDraftChange,onBusyChange,archived=false}:{archived?:boolean;plan:MealPlan;onSaved:(p:MealPlan)=>void;onGenerate:(id:string)=>void;onResume:()=>void;onStop:()=>void;job?:GenerationProgress|null;generationError?:string;busy:boolean;onNextWeek:()=>void;onDraftChange:(slotId:string,dirty:boolean)=>void;onBusyChange:(busy:boolean)=>void}) {
   const {t,locale}=useLanguage();const {refreshFridgeItems}=useFridge();
   const location=useLocation();
   const [resources,setResources]=useState<CycleResources|null>(null);
@@ -76,7 +76,7 @@ export default function WeekCycleWorkspace({plan,onSaved,onGenerate,onResume,onS
           if(batch.cookingDate!==slot.date)return null;
           return <button className={close?primary:menuButton} disabled={disabled} onClick={()=>{close?.();void run(()=>cookingPreview(plan,batch.id),setCook);}}>{t('Mark as cooked')}</button>;
         };
-        return <MealPlanSlotCard key={slot.id} slot={slot} plan={plan} cooked={isCooked} onApplied={onSaved} onDraftChange={onDraftChange} onBusyChange={revisionBusyChanged} recipePortions={batch?.cookingDate===slot.date?batch.portions:slot.servings} busy={disabled||isCooked}
+        return <MealPlanSlotCard archived={archived} key={slot.id} slot={slot} plan={plan} cooked={isCooked} onApplied={onSaved} onDraftChange={onDraftChange} onBusyChange={revisionBusyChanged} recipePortions={batch?.cookingDate===slot.date?batch.portions:slot.servings} busy={disabled||isCooked}
             status={batch&&(isCooked||batch.cookingDate!==slot.date||batch.portions!==slot.servings)?<p className="mt-2 text-sm text-primary/65">{isEaten?t('Eaten'):isCooked?`${t(batch.storage==='FROZEN'?'Frozen':batch.storage==='DISCARDED'?'Discarded':'Ready portions')} · ${t('{count} servings',{count:Math.max(0,(allocation?.portions??slot.servings)-(allocation?.eatenPortions??0))})}`:batch.cookingDate!==slot.date?t('Portions from {date}',{date:dateLabel(batch.cookingDate)}):t('Cook {count} portions',{count:batch.portions})}</p>:undefined}
             recipeActions={close=>cookingAction(close)}
             extraMenuItems={!isEaten&&<>
@@ -107,7 +107,7 @@ export default function WeekCycleWorkspace({plan,onSaved,onGenerate,onResume,onS
       {choose&&!targetSlots.length&&<p className="mt-3 text-sm">{t('No eligible meals. Choose another meal or free a slot first.')}</p>}
       {error&&<p role="alert">{error}</p>}<button className={`${primary} mt-3`} disabled={disabled||!targetSlots.some(slot=>slot.id===target)} onClick={()=>choose&&showPreview({action:choose.action,slotId:choose.slot.id,targetSlotId:target,replaceOccupied})}>{t('Preview change')}</button>
     </PlannerDialog>
-    <PlannerDialog sheet={previewChangeInput?.action==='STORE'||previewChangeInput?.action==='RELEASE'} open={preview!==null} title={t(previewChangeInput?.action==='STORE'||previewChangeInput?.action==='RELEASE'?'Confirm portion change':'Change and shopping impact')} onClose={()=>{if(!disabled)setPreview(null);}}>
+    <PlannerDialog recipeScreen={previewChangeInput?.action!=='STORE'&&previewChangeInput?.action!=='RELEASE'} footer={preview ? <button className={`${primary} mt-3`} disabled={disabled} onClick={()=>preview&&void run(()=>applyChange(plan,preview.id),saved=>{setPreview(null);onSaved(saved);captureEvent('post_shopping_change_applied',{affectedSlotCount:preview.affectedSlots.length});})}>{t('Apply change')}</button> : undefined} sheet={previewChangeInput?.action==='STORE'||previewChangeInput?.action==='RELEASE'} open={preview!==null} title={t(previewChangeInput?.action==='STORE'||previewChangeInput?.action==='RELEASE'?'Confirm portion change':'Change and shopping impact')} onClose={()=>{if(!disabled)setPreview(null);}}>
       {preview&&(previewChangeInput?.action==='STORE'||previewChangeInput?.action==='RELEASE')?<div className="space-y-3">
         <p className="font-semibold">{plan.plan.slots.find(slot=>slot.id===previewChangeInput.slotId)?.recipe?.name}</p>
         {previewChangeInput.action==='STORE'?<>
@@ -116,7 +116,7 @@ export default function WeekCycleWorkspace({plan,onSaved,onGenerate,onResume,onS
         </>:<p className="text-sm">{t('This meal becomes empty. Its cooked portions stay available for another meal.')}</p>}
       </div>:preview&&<MealChangeSummary plan={plan} preview={preview}/>}
       {previewChangeInput?.action==='SKIP'&&<details><summary className="min-h-11 cursor-pointer py-2">{t('Portion options')}</summary><label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={disabled} checked={previewChangeInput.keepExtra??false} onChange={e=>showPreview({...previewChangeInput,keepExtra:e.target.checked})}/>{t('Keep extra portions when skipping a meal')}</label></details>}
-      {error&&<p role="alert">{error}</p>}<button className={`${primary} mt-3`} disabled={disabled} onClick={()=>preview&&void run(()=>applyChange(plan,preview.id),saved=>{setPreview(null);onSaved(saved);captureEvent('post_shopping_change_applied',{affectedSlotCount:preview.affectedSlots.length});})}>{t('Apply change')}</button>
+      {error&&<p role="alert">{error}</p>}
     </PlannerDialog>
     {cook&&<CookingConfirmation key={cook.batchId} plan={plan} preview={cook} busy={disabled} error={error} onClose={()=>setCook(null)}
       onUpdatePortions={count=>void run(()=>cookingPreview(plan,cook.batchId,count),setCook)}

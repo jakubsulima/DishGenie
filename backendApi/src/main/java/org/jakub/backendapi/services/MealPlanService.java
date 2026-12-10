@@ -223,6 +223,12 @@ public class MealPlanService {
 
     @Transactional
     public View revise(String email, UUID id, UUID slotId, long version, RecipeDto recipe) {
+        return revise(email,id,slotId,version,recipe,null);
+    }
+
+    @Transactional
+    public View revise(String email, UUID id, UUID slotId, long version, RecipeDto recipe, Integer servings) {
+        if (servings!=null && (servings<1 || servings>100)) throw conflict("Servings must be between 1 and 100.");
         MealPlan plan = owned(email, id);
         checkVersion(plan, version);
         Document d = read(plan); assertIdle(d);
@@ -230,7 +236,7 @@ public class MealPlanService {
         if (d.cycle() != null && d.cycle().batches().stream().anyMatch(b -> b.allocations().stream().anyMatch(a -> a.slotId().equals(slotId) && !a.status().equals("SKIPPED"))))
             throw conflict("Use the cooking batch preview to change this meal.");
         if (target.locked() || target.skipped() || target.recipe() == null) throw conflict("Unlock or restore the meal before editing.");
-        Slot revised = new Slot(target.id(), target.date(), target.mealType(), target.servings(), false, false,
+        Slot revised = new Slot(target.id(), target.date(), target.mealType(), servings==null?target.servings():servings, false, false,
                 recipe, null, null, null);
         var slots = replace(d.slots(), revised);
         // Once a historical plan is translated, future generated meals use Polish too.

@@ -206,9 +206,13 @@ public class WeekCycleService {
             if(recipe==null) throw error("No permitted library replacement. Edit the recipe or move this meal.",HttpStatus.UNPROCESSABLE_ENTITY);
             if(in.recipe()!=null&&!recipe.getIngredients().stream().map(RecipeIngredientDto::getName).toList().equals(b.recipe().getIngredients().stream().map(RecipeIngredientDto::getName).toList())&&recipe.getInstructions().equals(b.recipe().getInstructions()))
                 throw error("Update preparation instructions after changing ingredients.",HttpStatus.BAD_REQUEST);
+            RecipeConsistency.invalidateStaleNutrition(b.recipe(),recipe);
             for(var a:b.allocations()) validation.validate(email,recipe,maxMinutes(d,s.slot(d,a.slotId())),recipe.getLocale()==null?d.settings().locale():recipe.getLocale().name());
-            batches.remove(b);batches.add(new Batch(b.id(),b.cookingDate(),recipe,b.portions(),b.status(),b.allocations(),null,false,null));
-            for(var a:b.allocations()) { var old=s.slot(d,a.slotId());replace(slots,new Slot(old.id(),old.date(),old.mealType(),a.portions(),old.locked(),old.skipped(),recipe,null,null,null)); }
+            var allocations = in.portions() == null ? b.allocations() : b.allocations().stream()
+                .map(a -> a.slotId().equals(source.id()) ? new Allocation(a.slotId(), in.portions(), a.status()) : a).toList();
+            int prepared = in.portions() == null ? b.portions() : b.portions() + in.portions() - source.servings();
+            batches.remove(b);batches.add(new Batch(b.id(),b.cookingDate(),recipe,prepared,b.status(),allocations,null,false,null));
+            for(var a:allocations) { var old=s.slot(d,a.slotId());replace(slots,new Slot(old.id(),old.date(),old.mealType(),a.portions(),old.locked(),old.skipped(),recipe,null,null,null)); }
         } else if(in.action().equals("STORE")) {
             if(!b.status().equals("COOKED")||in.storage()==null) throw conflict("Choose storage for cooked portions.");
             portions.protectOriginal(p.getId(),b.id());

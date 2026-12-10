@@ -11,8 +11,10 @@ test("public recipe detail page renders ingredients, steps, and nutrition", asyn
     page.getByRole("heading", { name: "Tomato Basil Pasta" }),
   ).toBeVisible();
   await expect(page.getByText("A bright pantry pasta")).toBeVisible();
-  await expect(page.getByText("3 ingredients")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ingredients" })).toBeVisible();
   await expect(page.getByText("Boil the pasta until al dente.")).toBeVisible();
+  await expect(page.getByText("520 kcal")).not.toBeVisible();
+  await page.getByText("Nutrition (estimated)", { exact: true }).click();
   await expect(page.getByText("520 kcal")).toBeVisible();
 });
 
@@ -22,6 +24,7 @@ test("guest is prompted to log in before generating a shopping list from a publi
   await mockGuestApi(page);
   await page.goto("/Recipe/101");
 
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page
     .getByRole("button", { name: "Log In to Generate Shopping List" })
     .click();
@@ -49,6 +52,7 @@ test("recipe ingredients extend the saved manual list without discarding existin
       request.method() === "POST" &&
       request.url().endsWith("/api/v2/shopping-list/preview-from-recipe"),
   );
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Generate Shopping List" }).click();
   expect((await previewRequest).postDataJSON()).toEqual({
     recipeId: 101,
@@ -77,6 +81,7 @@ test("authenticated user can mark a recipe cooked and update matching fridge ite
       request.method() === "POST" &&
       request.url().endsWith("/api/v2/fridge/operations"),
   );
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: /Cooked/i }).click();
 
   expect((await operationRequest).postDataJSON()).toMatchObject({

@@ -34,6 +34,10 @@ final class LidlAutomaticLeaflet {
     private static final Pattern WEIGHTED_REGULAR_PER_UNIT = Pattern.compile(
             "cena poza promocją:\\s*(\\d+[,.]\\d{2})/(\\d+(?:[,.]\\d+)?)\\s*(kg|g)\\b");
     private static final Pattern REGULAR_WITH_UNIT = Pattern.compile("cena poza promocją:\\s*(\\d+[,.]\\d{2})/(opak\\.|szt\\.)");
+    private static final Pattern INTERRUPTED_REGULAR_WITH_UNIT = Pattern.compile(
+            "cena poza (\\d+[,.]\\d{2}) promocją:\\s*(\\d+[,.]\\d{2})/(?:opak\\.|szt\\.)");
+    private static final Pattern REPEATED_REGULAR_WITH_UNIT = Pattern.compile(
+            "cena poza promocją:\\s*(\\d+[,.]\\d{2})\\s+(\\d+[,.]\\d{2})/(?:opak\\.|szt\\.)");
     private static final Set<String> FREE_PAIR_LAYOUT_FLAGS = Set.of("COMPLEX_PROMOTION", "MULTIPLE_PRICES_FOR_NAME", "PRICE_PRECEDES_NAME");
     private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
 
@@ -240,7 +244,13 @@ final class LidlAutomaticLeaflet {
     private BigDecimal regularPrice(String text, boolean weighted, BigDecimal amount) {
         if (!weighted) {
             var regular = REGULAR_WITH_UNIT.matcher(text);
-            return regular.find() ? money(regular.group(1)) : null;
+            if (regular.find()) return money(regular.group(1));
+            for (var pattern : List.of(INTERRUPTED_REGULAR_WITH_UNIT, REPEATED_REGULAR_WITH_UNIT)) {
+                var interrupted = pattern.matcher(text);
+                if (interrupted.find() && money(interrupted.group(1)).compareTo(money(interrupted.group(2))) == 0)
+                    return money(interrupted.group(2));
+            }
+            return null;
         }
         var regular = WEIGHTED_REGULAR.matcher(text);
         if (regular.find()) return grams(regular.group(1), regular.group(2)).compareTo(amount) == 0 ? money(regular.group(3)) : null;

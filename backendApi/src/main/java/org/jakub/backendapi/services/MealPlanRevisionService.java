@@ -146,9 +146,9 @@ public class MealPlanRevisionService {
                     && after.getInstructions().equals(slot.recipe().getInstructions()))
                 throw new AppException("Update preparation instructions after changing ingredients.", HttpStatus.BAD_REQUEST);
             after.setId(null); after.setVisibility(RecipeVisibility.PRIVATE); after.setCanManage(false); after.setLocale(ContentLocale.valueOf(locale));
-            if (input.intent()!=RevisionIntent.SWAP && after.getServings() != slot.recipe().getServings()) throw new AppException("Revision must preserve servings.", HttpStatus.BAD_REQUEST);
+            if (input.intent()!=RevisionIntent.SWAP && (input.intent()!=RevisionIntent.MANUAL || input.servings()==null) && after.getServings() != slot.recipe().getServings()) throw new AppException("Revision must preserve servings.", HttpStatus.BAD_REQUEST);
             var updatedRecipe = after;
-            var slots = plan.plan().slots().stream().map(s -> s.id().equals(slotId) ? new Slot(s.id(), s.date(), s.mealType(), s.servings(), false, false, updatedRecipe, null, null, null) : s).toList();
+            var slots = plan.plan().slots().stream().map(s -> s.id().equals(slotId) ? new Slot(s.id(), s.date(), s.mealType(), input.servings()==null?s.servings():input.servings(), false, false, updatedRecipe, null, null, null) : s).toList();
             var shoppingBefore = plans.previewShopping(email, planId, plan.plan().slots());
             var shoppingAfter = plans.previewShopping(email, planId, slots);
             var date = settings.shopping().shoppingDate() == null ? LocalDate.now(ZoneId.of("Europe/Warsaw")) : settings.shopping().shoppingDate();
@@ -159,10 +159,11 @@ public class MealPlanRevisionService {
             var preview = new RevisionPreview(input.requestId(), input.version(), slotId, slot.recipe(), after,
                     shoppingBefore, shoppingAfter, now.plusSeconds(900), pricing.calculateForUser(email, beforeView, quoteRequest, available, now), pricing.calculateForUser(email, afterView, quoteRequest, available, now));
             if(plan.plan().schemaVersion()>=4) {
-                var batchPreview=cycle.preview(email,planId,new org.jakub.backendapi.dto.WeekCycleDto.BatchChange(input.version(),input.requestId(),"RECIPE",slotId,null,null,after,false,false,null));
+                var batchPreview=cycle.preview(email,planId,new org.jakub.backendapi.dto.WeekCycleDto.BatchChange(input.version(),input.requestId(),"RECIPE",slotId,null,input.servings(),after,false,false,null));
                 preview=new RevisionPreview(input.requestId(),input.version(),slotId,slot.recipe(),after,batchPreview.shoppingBefore(),batchPreview.shoppingAfter(),batchPreview.expiresAt(),null,null,
                     batchPreview.inventoryFingerprint(),batchPreview.unusedProducts(),batchPreview.affectedSlots());
             }
+            preview=preview.withServings(slot.servings(),input.servings()==null?slot.servings():input.servings());
             store.prepared(input.requestId(), preview); if (reserved) quota.complete(email, operation); return preview;
         } catch (RuntimeException failure) { if (reserved) quota.release(email, operation); store.failed(input.requestId()); throw failure; }
     }
@@ -181,7 +182,8 @@ public class MealPlanRevisionService {
         after.setNutrition(before.getNutrition());
     }
     public RevisionPreview undo(String email, UUID planId, UUID slotId, ApplyRevision input) {
-        RecipeDto before = store.undoRecipe(email, planId, slotId, input.previewId());
-        return preview(email, planId, slotId, new RevisionRequest(input.version(), UUID.randomUUID(), RevisionIntent.MANUAL, null, before, null, null, null, null), before.getLocale().name());
+        var restored = store.undoRecipe(email, planId, slotId, input.previewId());
+        RecipeDto before = restored.recipe();
+        return preview(email, planId, slotId, new RevisionRequest(input.version(), UUID.randomUUID(), RevisionIntent.MANUAL, null, before, null, null, null, null, restored.servings()), before.getLocale().name());
     }
 }

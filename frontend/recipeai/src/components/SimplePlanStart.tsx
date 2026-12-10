@@ -3,8 +3,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLanguage } from '../context/languageContext';
 import { useOffersAccessStatus } from '../context/offersAccessContext';
 import { getShoppingPreferences, localDateInput, type MealType, type PlanSettings, type PlanStore } from '../lib/mealPlans';
-import { promotionOffers, type OfferSelectionDraft } from '../lib/offerSelection';
-import type { CatalogOffer, getOffers } from '../lib/planPricing';
+import { offerGroups, promotionOffers, type OfferSelectionDraft } from '../lib/offerSelection';
+import { refreshStorePrices, type CatalogOffer, type LeafletImportSummary, type getOffers } from '../lib/planPricing';
 import { watchOffers } from '../lib/watchOffers';
 import { clearIntent, durableIntent } from '../lib/weekCycle';
 import OfferPicker from './OfferPicker';
@@ -13,12 +13,12 @@ import SimplePlanSteps from './SimplePlanSteps';
 const mealTypes = { BREAKFAST: 'Breakfast', LUNCH: 'Lunch', DINNER: 'Dinner' } as const;
 const field = 'mt-1 min-h-11 w-full rounded-lg border border-primary/20 bg-white px-3 py-2';
 const button = 'min-h-12 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-50';
-type OfferResult = { key: string; offers: CatalogOffer[]; failed: boolean };
+type OfferResult = { key: string; offers: CatalogOffer[]; failed: boolean; sourceStatus?: string; summary?: LeafletImportSummary | null };
 type StartBody = Omit<PlanSettings, 'requestId'>;
 
 function planningResult(key: string, response: Awaited<ReturnType<typeof getOffers>>): OfferResult {
   return {
-    key,
+    key, sourceStatus: response.sourceStatus, summary: response.importSummary ?? null,
     offers: promotionOffers(response.offers),
     failed: ['LIVE_LEAFLET_FETCH_FAILED', 'LIVE_LEAFLET_REVIEW_REQUIRED', 'LIVE_FETCH_INCOMPLETE',
       'LIVE_LEAFLET_PARTIAL', 'LIVE_REFRESHING'].includes(response.sourceStatus),
@@ -43,7 +43,7 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
   scope: string; userId?: number; startHint?: string; offerSelection?: OfferSelectionDraft; busy: boolean;
   onCreate: (settings: PlanSettings) => Promise<unknown>; onDraftChange: (dirty: boolean) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const access = useOffersAccessStatus();
   const today = localDateInput();
   const carried = offerSelection?.userId === userId && offerSelection?.shoppingDate && offerSelection.shoppingDate >= today ? offerSelection : undefined;
@@ -71,6 +71,9 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
   const [preferencesReady, setPreferencesReady] = useState(false);
   const [result, setResult] = useState<OfferResult | null>(null);
   const [checkingOffers, setCheckingOffers] = useState(false);
+  const [refreshingOffers, setRefreshingOffers] = useState(false);
+  const [refreshError, setRefreshError] = useState('');
+  const [refreshDone, setRefreshDone] = useState(false);
   const [offerNotice, setOfferNotice] = useState<'changed' | 'failed' | null>(null);
   const pendingCheck = useRef<AbortController | null>(null);
   useEffect(() => () => { pendingCheck.current?.abort(); pendingCheck.current = null; }, []);
@@ -108,10 +111,34 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
   }, [access, key, recovering, shoppingDate, store]);
 
   function changeCatalog() {
+    pendingCheck.current?.abort(); pendingCheck.current = null;
+    setRefreshingOffers(false); setCheckingOffers(false); setRefreshError(''); setRefreshDone(false);
     setResult(null);
     setOfferNotice(null);
     setSelected([]);
     setConfirmed([]);
+  }
+
+  async function refreshOffers() {
+    if (pendingCheck.current) return;
+    const request = new AbortController(); pendingCheck.current = request;
+    setRefreshingOffers(true); setRefreshError(''); setRefreshDone(false);
+    try {
+      if (store === 'LIDL') await refreshStorePrices();
+      if (request.signal.aborted) return;
+      const latest = await watchOffers([store], shoppingDate, response => {
+        const next = planningResult(key, response);
+        setResult(previous => response.sourceStatus === 'LIVE_REFRESHING' && !next.offers.length && previous?.key === key
+          ? { ...next, offers: previous.offers } : next);
+      }, request.signal, true);
+      if (latest && !request.signal.aborted) setRefreshDone(!planningResult(key, latest).failed);
+    } catch (failure) {
+      if (request.signal.aborted) return;
+      const limited = failure && typeof failure === 'object' && 'status' in failure && failure.status === 429;
+      setRefreshError(limited ? 'Please wait before refreshing store prices again.' : 'Could not refresh promotions. Your selections are kept.');
+    } finally {
+      if (pendingCheck.current === request) { pendingCheck.current = null; setRefreshingOffers(false); }
+    }
   }
 
   async function create(settings: PlanSettings) {
@@ -186,6 +213,8 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
 
   const offersFailed = access && result?.key === key && result.failed;
   const hasOffers = offers.length > 0;
+  const productCount = offerGroups(offers).length;
+  const verifiedAt = Math.max(0, ...offers.map(offer => Date.parse(offer.details.verifiedAt)).filter(Number.isFinite));
   if (unfinished) return <>
     <SimplePlanSteps step="Promotions" />
     <section className="rounded-2xl bg-secondary/60 p-5 sm:p-7">
@@ -217,7 +246,7 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
         {invalidSaved && <p role="alert" className="text-sm text-red-700">{t('Choose a different valid meal for each saved recipe.')}</p>}
         <button type="button" className="min-h-11 text-sm font-semibold underline" disabled={invalidSaved || !availableMeals.length} onClick={() => setPicker(true)}>{t('Add saved recipes')}</button>
       </section>
-      {picker && <SavedRecipePicker onClose={() => setPicker(false)} maxSelection={availableMeals.length} onChooseMany={recipes => {
+      {picker && <SavedRecipePicker initialServings={servings} onClose={() => setPicker(false)} maxSelection={availableMeals.length} onChooseMany={recipes => {
         const additions = recipes.slice(0, availableMeals.length).map((recipe, index) => ({
           ...availableMeals[index], key: crypto.randomUUID(), name: recipe.name, recipeId: recipe.id, servings,
         }));
@@ -226,9 +255,26 @@ export default function SimplePlanStart({ scope, userId, startHint, offerSelecti
       }} />}
       <section className="rounded-2xl border border-primary/10 bg-accent/12 px-4 py-5 sm:rounded-3xl sm:p-7" aria-labelledby="simple-offers-title">
         <div className="mb-4 sm:mb-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="simple-offers-title" className="text-2xl font-bold tracking-tight sm:text-3xl">{t('Current promotions')}</h2>
+            {access && <button type="button" className="min-h-11 rounded-lg border border-primary/20 bg-white px-3 py-2 text-sm font-semibold disabled:opacity-50"
+              disabled={Boolean(offersLoading) || refreshingOffers} onClick={() => void refreshOffers()}>
+              {t(refreshingOffers ? 'Refreshing promotions…' : 'Refresh promotions')}
+            </button>}
+          </div>
           <p className="mt-1.5 max-w-lg text-sm text-primary/75">{t('Select products you want to use, or let us pick from the available offers.')}</p>
         </div>
+        {access && !offersLoading && <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-primary/70" aria-live="polite">
+          <span>{t('Available products: {count}', { count: productCount })}</span>
+          {verifiedAt > 0 && <span>{t('Prices checked: {time}', { time: new Date(verifiedAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })}</span>}
+        </div>}
+        {refreshError && <p role="alert" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm">{t(refreshError)}</p>}
+        {refreshDone && <p role="status" className="mb-3 text-sm">{t('Promotions checked. Available selections are kept.')}</p>}
+        {result?.sourceStatus === 'LIVE_REFRESHING' && !refreshingOffers && <p role="status" className="mb-3 text-sm">{t('Lidl is refreshing in the background. Saved offers are available.')}</p>}
+        {result?.summary?.diagnostics && result.summary.diagnostics.needsReview > 0 && <p className="mb-3 text-xs leading-5 text-primary/70">
+          {t('Only offers with a confirmed price, quantity and validity are shown. Some leaflet offers still need checking.')}{' '}
+          <a className="underline" href={result.summary.sourceUrl} target="_blank" rel="noopener noreferrer">{t('View the full leaflet')}</a>
+        </p>}
         {offerNotice && <p role="alert" className="mb-3 text-sm">{t(offerNotice === 'changed'
           ? 'Promotions changed. Review the current list before starting your meal plan.'
           : 'Could not check the current promotions. Try again or plan without promotions.')}</p>}

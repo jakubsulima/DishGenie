@@ -302,13 +302,13 @@ export default function MealPlanner() {
       waitingForJob={jobLoadedFor !== plan.id} generationError={generationError} error={error}
       disabled={disabled || jobLoadedFor !== plan.id} busy={busy}
       onResume={generateMissing} onStop={cancelGeneration} onDraftChange={draftChanged} run={run} /> : plan ? <>
-      {plan.plan.schemaVersion >= 4 ? <WeekCycleWorkspace key={plan.id} plan={plan} onSaved={applySaved} onGenerate={generateSlot}
+      {plan.plan.schemaVersion >= 4 ? <WeekCycleWorkspace archived={Boolean(workspace && plan.id !== workspace.activePlanId && plan.id !== workspace.preparingPlanId)} key={plan.id} plan={plan} onSaved={applySaved} onGenerate={generateSlot}
         onDraftChange={draftChanged} onBusyChange={setBusy} onResume={generateMissing} onStop={cancelGeneration} job={job} generationError={generationError} busy={busy}
         onNextWeek={() => { const start = new Date(`${plan.plan.settings.startDate}T12:00:00`); start.setDate(start.getDate() + plan.plan.settings.dayCount);
           const date = `${start.getFullYear()}-${String(start.getMonth()+1).padStart(2,"0")}-${String(start.getDate()).padStart(2,"0")}`; navigatePlan({new:"1",start:date}); }} /> : <>
       <MealPlanningStatus job={job} failure={generationError} planned={planned} remaining={remaining} singleMealRunning={Boolean(plan.plan.slots.some(isSlotGenerating))} busy={busy||revisionBusy.size>0} allowResume onResume={generateMissing} onStop={cancelGeneration}/>
       <div>
-        <PlannerWeek key={plan.id} planId={plan.id} slots={plan.plan.slots} visible focusSlotId={location.hash.startsWith('#meal-slot-')?location.hash.slice('#meal-slot-'.length):undefined} renderSlot={slot => <MealPlanSlotCard key={slot.id} slot={slot} busy={disabled} plan={plan} onApplied={applySaved} onDraftChange={draftChanged} onBusyChange={revisionBusyChanged}
+        <PlannerWeek key={plan.id} planId={plan.id} slots={plan.plan.slots} visible focusSlotId={location.hash.startsWith('#meal-slot-')?location.hash.slice('#meal-slot-'.length):undefined} renderSlot={slot => <MealPlanSlotCard archived={Boolean(workspace && plan.id !== workspace.activePlanId && plan.id !== workspace.preparingPlanId)} key={slot.id} slot={slot} busy={disabled} plan={plan} onApplied={applySaved} onDraftChange={draftChanged} onBusyChange={revisionBusyChanged}
           onGenerate={() => generateSlot(slot.id)} onChange={(action, servings) => void run(() => changePlanSlot(plan, slot.id, action, servings))} />} />
         {planned > 0 && <PlanChecklistAction plan={plan} disabled={disabled} archived={Boolean(workspace?.activePlanId && workspace.activePlanId !== plan.id)} />}
       </div>

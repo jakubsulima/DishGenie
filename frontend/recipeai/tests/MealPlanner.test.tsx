@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider, MemoryRouter, Link } from "react-router-dom";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { LanguageProvider } from "../src/context/languageContext";
@@ -353,7 +353,7 @@ describe("Simplified planner navigation and safeguards", () => {
     expect(api.acceptMealPlan).not.toHaveBeenCalled();
   });
 
-  test("recipe drafts survive panel closure and cancelling navigation to shopping", async () => {
+  test("recipe drafts survive cancelling closure and navigation to shopping", async () => {
     const partial = fixture(); partial.plan.slots[0].recipe = recipe; partial.plan.slots[1].recipe = { ...recipe, name: "Soup" };
     partial.plan.shopping = { frozen: true, calculatedAt: new Date().toISOString(), checkedKeys: [], items: [] };
     vi.mocked(api.getMealPlan).mockResolvedValue(partial);
@@ -361,16 +361,15 @@ describe("Simplified planner navigation and safeguards", () => {
     await screen.findByRole("heading", { name: "Rice bowl", level: 4 });
     mealOptions(); fireEvent.click(screen.getByRole("button", { name: "Edit recipe" }));
     fireEvent.change(screen.getByLabelText("Recipe name"), { target: { value: "Unfinished correction" } });
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    fireEvent.click(screen.getByRole("button", { name: "Soup" }));
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    fireEvent.click(screen.getByRole("link", { name: /Open shopping list/ }));
+    const editor = screen.getByRole('dialog', { name: 'Edit recipe' });
+    fireEvent.click(within(editor).getByRole("button", { name: "Close" }));
     expect(confirm).toHaveBeenCalledWith("Discard unfinished changes?");
-    confirm.mockRestore();
-    mealOptions(); fireEvent.click(screen.getByRole("button", { name: "Edit recipe" }));
+    expect(editor).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: /Open shopping list/ }));
     expect(screen.getByLabelText("Recipe name")).toHaveValue("Unfinished correction");
     expect(api.applyRevision).not.toHaveBeenCalled();
+    confirm.mockRestore();
   });
 
   test("a conflict loads the latest version and keeps the saved recipe", async () => {
