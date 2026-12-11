@@ -1,7 +1,6 @@
 package org.jakub.backendapi.services;
 
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -12,6 +11,27 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LidlAutomaticLeafletTest {
     private final JsonMapper json = JsonMapper.builder().build();
     private final LidlAutomaticLeaflet importer = new LidlAutomaticLeaflet();
+
+    @Test
+    void wrappedReferenceLabelCanContainTheSameCrossedOutPriceBetweenItsWords() {
+        String card = """
+                {"name":"Bułka wysokobiałkowa","page":2,"currency":"PLN","advertisedPrice":"1.26",
+                 "quantity":{"amount":"80","unit":"g","meaning":"ADVERTISED_AMOUNT"},
+                 "validity":{"from":"2026-11-30","to":"2026-12-02"},
+                 "minimumItems":4,"multipleItems":4,"loyaltyRequired":false,"couponRequired":false,
+                 "conditionsText":"Cena przed obniżką/cena poza 1,36 promocją: 1,36/szt. Przy zakupie 4 szt. lub wielokrotności 4 szt.",
+                 "reviewReasons":[]}
+                """;
+        var batch = importer.parse(edition(card, 1).put("enhanced", true), Instant.parse("2026-12-01T10:00:00Z"));
+        assertThat(batch.prices()).filteredOn(price -> price.variant().equals("regular")).singleElement()
+                .satisfies(price -> assertThat(price.price()).isEqualByComparingTo("1.36"));
+        var conflicting = importer.parse(edition(card.replace("poza 1,36", "poza 1,99"), 1).put("enhanced", true), Instant.parse("2026-12-01T10:00:00Z"));
+        assertThat(conflicting.prices()).noneMatch(price -> price.variant().equals("regular"));
+        var afterLabel = importer.parse(edition(card.replace("poza 1,36 promocją: 1,36", "poza promocją: 1,36 1,36"), 1).put("enhanced", true),
+                Instant.parse("2026-12-01T10:00:00Z"));
+        assertThat(afterLabel.prices()).filteredOn(price -> price.variant().equals("regular")).singleElement()
+                .satisfies(price -> assertThat(price.price()).isEqualByComparingTo("1.36"));
+    }
 
     @Test
     void validatorRequiresCouponFromTheRecordedOcrEvenIfTheBooleanIsMissing() {
@@ -234,8 +254,8 @@ class LidlAutomaticLeafletTest {
         }
     }
 
-    private JsonNode edition(String rows, int count) {
-        return json.readTree("""
+    private ObjectNode edition(String rows, int count) {
+        return (ObjectNode) json.readTree("""
                 {"source":{"title":"30.11","offerStartDate":"2026-11-30",
                  "flyerUrlAbsolute":"https://www.lidl.pl/l/pl/gazetki/gazetka-30-11-pon-kw49/ar/0"},
                  "pdfSha256":"%s","pages":[{},{}],"summary":{"pages":2,"candidates":%d},

@@ -4,17 +4,20 @@ import { cycleError } from "../lib/cycleErrors";
 import RecipeSnapshotEditor from "./RecipeSnapshotEditor";
 import { useOffersAccess } from "../context/offersAccessContext";
 import { captureEvent } from "../lib/posthog";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "../context/languageContext";
 import { latestPlanRevision, applyRevision, previewRevision, undoRevision, type MealPlan, type PlanSlot, type PlanRecipe, type RevisionIntent, type RevisionPreview } from "../lib/mealPlans";
 import { getOffers, type CatalogOffer } from "../lib/planPricing";
 import { scalePlanRecipe } from '../lib/simpleMealPlan';
-export default function MealPlanRevision({ plan, slot, disabled, onApplied, autoStart = false, onDraftChange, onBusyChange, initialIntent = "MANUAL", initialIngredient }: { plan: MealPlan; slot: PlanSlot; disabled: boolean; onApplied: (plan: MealPlan) => void; autoStart?: boolean; onDraftChange?: (dirty: boolean) => void; onBusyChange?: (busy: boolean) => void; initialIntent?: RevisionIntent; initialIngredient?: string }) {
+import RecipeDetails from './RecipeDetails';
+import RecipeFooter from './RecipeFooter';
+import { useRecipeCloseGuard } from './RecipeDialogContext';
+export default function MealPlanRevision({ plan, slot, disabled, onApplied, autoStart = false, onDraftChange, onBusyChange, initialIntent = "MANUAL", initialIngredient, initialRecipe, displayServings }: { plan: MealPlan; slot: PlanSlot; disabled: boolean; onApplied: (plan: MealPlan) => void; autoStart?: boolean; onDraftChange?: (dirty: boolean) => void; onBusyChange?: (busy: boolean) => void; initialIntent?: RevisionIntent; initialIngredient?: string; initialRecipe?: PlanRecipe; displayServings?: number }) {
   const offersAvailable = useOffersAccess();
   const { t, locale } = useLanguage();
   const [open, setOpen] = useState(autoStart);
   const [intent, setIntent] = useState<RevisionIntent>(initialIntent);
-  const [draft, setDraft] = useState<PlanRecipe | null>(() => autoStart ? structuredClone(slot.recipe) : null);
+  const [draft, setDraft] = useState<PlanRecipe | null>(() => autoStart ? structuredClone(initialRecipe ?? (slot.recipe ? scalePlanRecipe(slot.recipe, displayServings ?? slot.servings) : null)) : null);
   const [ingredient, setIngredient] = useState(initialIngredient ?? slot.recipe?.ingredients[0]?.name ?? "");
   const [replacement, setReplacement] = useState("");
   const [minutes, setMinutes] = useState(20);
@@ -26,9 +29,12 @@ export default function MealPlanRevision({ plan, slot, disabled, onApplied, auto
   const [undoId, setUndoId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(Boolean(initialRecipe));
   useEffect(() => { onDraftChange?.(dirty); }, [dirty, onDraftChange]);
   useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
+  useEffect(() => () => { onDraftChange?.(false); onBusyChange?.(false); }, [onDraftChange, onBusyChange]);
+  useRecipeCloseGuard(useCallback(() => !busy && (!dirty || window.confirm(t('Discard unfinished changes?'))), [busy, dirty, t]));
+  const originalServings = useRef(slot.servings);
   const editVersion = useRef(0);
   const invalidatePreview = () => { editVersion.current++; setPreview(null); setCyclePreview(null); setDirty(true); };
   useEffect(() => {
@@ -37,14 +43,15 @@ export default function MealPlanRevision({ plan, slot, disabled, onApplied, auto
     }
   }, [offersAvailable, intent]);
   const request = useRef({ signature: "", id: "", recipe: autoStart ? JSON.stringify(slot.recipe) : "" });
-  const staleDraft = open && request.current.recipe !== JSON.stringify(slot.recipe);
+  const staleDraft = open && (request.current.recipe !== JSON.stringify(slot.recipe) || originalServings.current !== slot.servings);
   const locked = disabled || busy || (slot.locked && plan.plan.schemaVersion !== 5) || slot.skipped || intent === "DEAL" && !offersAvailable;
   const button = "rounded-lg border border-primary/20 px-4 py-2 text-sm disabled:opacity-40";
   const field = "min-w-0 w-full rounded-lg border border-primary/20 p-2";
   const begin = () => {
     if (dirty && !window.confirm(t("Discard the unfinished recipe changes?"))) return;
     request.current = { signature: "", id: "", recipe: JSON.stringify(slot.recipe) };
-    setDraft(structuredClone(slot.recipe)); invalidatePreview(); setDirty(false); setOpen(true); setError(""); setIntent(initialIntent); setIngredient(initialIngredient ?? slot.recipe?.ingredients[0]?.name ?? "");
+    originalServings.current = slot.servings;
+    setDraft(slot.recipe ? scalePlanRecipe(structuredClone(slot.recipe), displayServings ?? slot.servings) : null); invalidatePreview(); setDirty(false); setOpen(true); setError(""); setIntent(initialIntent); setIngredient(initialIngredient ?? slot.recipe?.ingredients[0]?.name ?? "");
   };
   useEffect(() => {
     if (!open) return;
@@ -71,12 +78,14 @@ export default function MealPlanRevision({ plan, slot, disabled, onApplied, auto
   };
   const propose = () => void action(async () => {
     if (!draft) return;
-    const fields = { intent, ...(intent === "MANUAL" ? { recipe: draft } : {}), ingredient, replacement, comment, offerId: offerId || undefined, ...(intent === "FASTER" ? { maxMinutes: minutes } : {}) };
+    const servings = slot.servings + draft.servings - (displayServings ?? slot.servings);
+    if(servings<1 || servings>100) throw new Error(t("Choose a valid serving count for this meal."));
+    const fields = { intent, servings, ...(intent === "MANUAL" ? { recipe: draft } : {}), ingredient, replacement, comment, offerId: offerId || undefined, ...(intent === "FASTER" ? { maxMinutes: minutes } : {}) };
     const signature = JSON.stringify({ fields, version: plan.version });
     if (request.current.signature !== signature) request.current = { ...request.current, signature, id: crypto.randomUUID() };
     const version = editVersion.current;
     if (plan.plan.schemaVersion >= 4 && intent === "MANUAL") {
-      const result = await previewChange(plan, {action:"RECIPE", slotId:slot.id, recipe:draft});
+      const result = await previewChange(plan, {action:"RECIPE", slotId:slot.id, recipe:draft, portions:slot.servings + draft.servings - (displayServings ?? slot.servings)});
       if (version === editVersion.current) {
         setCyclePreview(result);
         setPreview({id:result.id,planVersion:result.planVersion,slotId:slot.id,before:slot.recipe ?? draft,
@@ -91,7 +100,7 @@ export default function MealPlanRevision({ plan, slot, disabled, onApplied, auto
     }
   });
   const quantities = (shopping: RevisionPreview["shoppingAfter"]) => shopping.items.map(i => `${i.name}: ${i.amount ?? t("Check quantity")} ${i.unit}`).join(" · ");
-  const previewServings = cyclePreview?.after.slots.find(meal=>meal.id===slot.id)?.servings ?? slot.servings;
+  const previewServings = cyclePreview?.after.slots.find(meal=>meal.id===slot.id)?.servings ?? preview?.servingsAfter ?? slot.servings;
   const displayedRecipe = preview ? scalePlanRecipe(preview.after, previewServings) : null;
   return <div className="mt-4 border-t border-primary/10 pt-3">
     <div className="flex flex-wrap gap-2"><button type="button" className={button} hidden={autoStart && open && !staleDraft} disabled={locked} onClick={begin}>{t("Edit recipe")}</button>
@@ -116,16 +125,13 @@ export default function MealPlanRevision({ plan, slot, disabled, onApplied, auto
       {intent === "DEAL" && <label className="block">{t("Available offer")}<select className={field} value={offerId} onChange={e => setOfferId(e.target.value)}><option value="">{t("Choose an offer")}</option>{offers.map(o => <option key={o.id} value={o.id}>{o.details.productName} · {o.details.store}</option>)}</select></label>}
       {intent === "FASTER" && <label className="block">{t("Maximum minutes per meal")}<input className={field} type="number" min={5} max={plan.plan.settings.maxMinutes} value={minutes} onChange={e => setMinutes(Number(e.target.value))} /></label>}
       {intent !== "MANUAL" && <label className="block">{t("Reason or request (optional)")}<textarea className={field} maxLength={1000} value={comment} onChange={e => setComment(e.target.value)} /></label>}
-      <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={locked || staleDraft || intent === "DEAL" && !offersAvailable} onClick={propose}>{busy ? t("Preparing preview...") : t("Preview change")}</button><button type="button" hidden={autoStart} className={button} disabled={busy} onClick={() => { if (!dirty || window.confirm(t("Discard the unfinished recipe changes?"))) { setOpen(false); setDirty(false); } }}>{t("Close")}</button></div>
+      {!preview && <RecipeFooter><div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={locked || staleDraft || intent === "DEAL" && !offersAvailable} onClick={propose}>{busy ? t("Preparing preview...") : t("Preview change")}</button><button type="button" hidden={autoStart} className={button} disabled={busy} onClick={() => { if (!dirty || window.confirm(t("Discard the unfinished recipe changes?"))) { setOpen(false); setDirty(false); } }}>{t("Close")}</button></div></RecipeFooter>}
       </fieldset>
       {preview && displayedRecipe && <section className="space-y-3 rounded-xl bg-primary/5 p-3" aria-label={t("Change preview")}>
         {preview.planVersion !== plan.version && !staleDraft && <p role="status">{t("The plan, visit or fridge changed. Refresh and preview again.")}</p>}
         {cyclePreview ? <MealChangeSummary plan={plan} preview={cyclePreview}/> : <>
-        <p className="font-semibold">{preview.before.name} → {preview.after.name}</p>
-        {preview.after.description && <p>{preview.after.description}</p>}
-        <p className="text-sm">{t("{count} servings", { count: previewServings })}</p>
-        <ul className="list-disc pl-4">{displayedRecipe.ingredients.map((i, n) => <li key={n}>{i.amount} {i.unit} {i.name}</li>)}</ul>
-        <ol className="list-decimal pl-4">{displayedRecipe.instructions.map((i, n) => <li key={n}>{i}</li>)}</ol>
+        <p className="text-sm">{preview.before.name} → {preview.after.name}</p>
+        <RecipeDetails recipe={displayedRecipe} servings={previewServings} />
         <p className="text-sm">{t("Shopping before")}: {quantities(preview.shoppingBefore)}</p><p className="text-sm">{t("Shopping after")}: {quantities(preview.shoppingAfter)}</p>
         {preview.quoteAfter?.baskets.map(after => {
           const before = preview.quoteBefore?.baskets.find(b => b.option === after.option);
@@ -143,14 +149,14 @@ export default function MealPlanRevision({ plan, slot, disabled, onApplied, auto
         </div>}
         <p className="text-sm">{t(plan.plan.shopping?.frozen ? "Your saved shopping list stays unchanged. Correct it manually if needed." : "Cost is recalculated after applying. Missing prices do not confirm savings.")}</p>
         </>}
-        <button type="button" className={button} disabled={locked || staleDraft || preview.planVersion !== plan.version} onClick={() => void action(async () => {
+        <RecipeFooter><button type="button" className={button} disabled={locked || staleDraft || preview.planVersion !== plan.version} onClick={() => void action(async () => {
           const updated = cyclePreview ? await applyChange(plan, cyclePreview.id) : await applyRevision(plan, slot.id, preview.id); setUndoId(cyclePreview ? null : preview.id); setCyclePreview(null); setPreview(null); setOpen(autoStart); setDirty(false);
           const savedRecipe = updated.plan.slots.find(s => s.id === slot.id)?.recipe ?? slot.recipe;
           request.current = { signature: "", id: "", recipe: JSON.stringify(savedRecipe) };
           setDraft(structuredClone(savedRecipe)); setIngredient(savedRecipe?.ingredients[0]?.name ?? ""); setIntent("MANUAL"); onApplied(updated);
           if (cyclePreview) captureEvent("post_shopping_change_applied", {affectedSlotCount:cyclePreview.affectedSlots.length});
           else captureEvent("meal_plan_revision_applied", { planId: plan.id, slotId: slot.id, revisionId: preview.id, intentCode: intent });
-        })}>{t("Apply this change")}</button>
+        })}>{t("Apply this change")}</button></RecipeFooter>
       </section>}
       {error && <p role="alert" className="text-red-700">{error}</p>}
     </div>}

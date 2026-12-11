@@ -124,7 +124,6 @@ test('swap shows the proposed recipe before applying and hides unchanged shoppin
   expect(within(dialog).getByText('Before: Rice bowl')).toBeVisible();
   expect(within(dialog).getByText('Shopping requirements are unchanged.')).toBeVisible();
   expect(cycle.applyChange).not.toHaveBeenCalled();
-  fireEvent.click(within(dialog).getByText('Recipe details'));
   expect(within(dialog).getByText('Steam the vegetables.')).toBeVisible();
 });
 
@@ -347,7 +346,7 @@ test('shopping opens a read-only preview with promotions after the list and prim
  expect(cycle.prepareTrip).not.toHaveBeenCalled();
 });
 
-test('v4 has one recipe editor for manual and AI changes, and keeps its draft when closed and reopened', async () => {
+test('v4 has one recipe editor for manual and AI changes, and protects its draft when closing is cancelled', async () => {
  const onSaved=vi.fn();
  vi.mocked(cycle.previewChange).mockResolvedValue({id:'revision',planVersion:1,inventoryFingerprint:'stock',after:{...plan.plan,slots:[{...plan.plan.slots[0],recipe:{...recipe,name:'Corrected rice',servings:3}}]},shoppingBefore:shopping,shoppingAfter:shopping,affectedSlots:['slot'],unusedProducts:[],expiresAt:new Date(Date.now()+900000).toISOString()});
  vi.mocked(cycle.applyChange).mockResolvedValue({...plan,version:2});
@@ -364,8 +363,11 @@ test('v4 has one recipe editor for manual and AI changes, and keeps its draft wh
  expect(within(editor).getByText('AI changes use your recipe allowance.')).toBeVisible();
  fireEvent.change(within(editor).getByLabelText('Change type'),{target:{value:'MANUAL'}});
  expect(within(editor).getByLabelText('Recipe name')).toHaveValue('Manual draft');
+ const refuseDiscard=vi.spyOn(window,'confirm').mockReturnValue(false);
  fireEvent.click(within(editor).getByRole('button',{name:'Close'}));
- fireEvent.click(screen.getByRole('button',{name:'Meal options'})); fireEvent.click(screen.getByRole('button',{name:'Edit recipe'}));
+ expect(refuseDiscard).toHaveBeenCalled();
+ expect(editor).toBeVisible();
+ refuseDiscard.mockRestore();
  expect(within(editor).getByLabelText('Recipe name')).toHaveValue('Manual draft');
  fireEvent.click(within(editor).getByRole('button',{name:'Preview change'}));
  await within(editor).findByRole('heading',{name:'Corrected rice'});

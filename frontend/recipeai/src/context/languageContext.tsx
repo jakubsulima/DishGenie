@@ -12,6 +12,31 @@ type Locale = "en" | "pl";
 const STORAGE_KEY = "dishGenie.locale";
 
 const polishTranslations: Record<string, string> = {
+  "Refresh promotions": "Odśwież promocje",
+  "Refreshing promotions…": "Odświeżanie promocji…",
+  "Available products: {count}": "Dostępne produkty: {count}",
+  "Prices checked: {time}": "Ceny sprawdzone: {time}",
+  "Promotions checked. Available selections are kept.": "Promocje sprawdzone. Zachowano zaznaczenia dostępnych produktów.",
+  "Could not refresh promotions. Your selections are kept.": "Nie udało się odświeżyć promocji. Twoje zaznaczenia pozostały zachowane.",
+  "Please wait before refreshing store prices again.": "Odczekaj chwilę przed kolejnym odświeżeniem promocji.",
+  "Only offers with a confirmed price, quantity and validity are shown. Some leaflet offers still need checking.": "Pokazujemy oferty z potwierdzoną ceną, ilością i terminem. Część ofert z gazetki nadal wymaga sprawdzenia.",
+  "View the full leaflet": "Zobacz pełną gazetkę",
+
+  "Failed to load recipe.": "Nie udało się wczytać przepisu.",
+  "Ingredients from your fridge": "Składniki z Twojej lodówki",
+  "More": "Więcej",
+  "Full description": "Pełny opis",
+  "Preview servings": "Porcje w podglądzie",
+  "Save serving changes": "Zapisz zmianę porcji",
+  "Save recipe for {count} servings": "Zapisz przepis na {count} porcji",
+  "Discard changes": "Odrzuć zmiany",
+  "Back to recipes": "Wróć do przepisów",
+  "Choose a valid serving count for this meal.": "Wybierz prawidłową liczbę porcji tego posiłku.",
+  "This recipe changed. Your draft is kept. Reload the saved recipe before retrying.": "Ten przepis się zmienił. Twój szkic jest zachowany. Wczytaj zapisaną wersję przed ponowieniem.",
+  "Reload saved recipe": "Wczytaj zapisaną wersję",
+  "Latest saved recipe": "Ostatnia zapisana wersja",
+  "Keep my draft using this version": "Zachowaj mój szkic na podstawie tej wersji",
+
   "Save recipe": "Zapisz przepis",
   "Saving…": "Zapisywanie…",
   "Date": "Data",

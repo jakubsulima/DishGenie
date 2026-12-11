@@ -152,6 +152,68 @@ public final class PriceIngredientKeys {
         leaflet("MEAT_FISH", "poultry-deli", "wędlina z fileta indyka", "pikok pure filet z piersi indyka");
         leaflet("MEAT_FISH", "poultry-ham", "szynka z fileta z piersi kurczaka", "pikok szynka z fileta z piersi kurczaka");
         leaflet("MEAT_FISH", "mixed-ham-sausages", "kiełbaski białe lub śląskie z szynki", "pikok kiełbaski białe lub śląskie z szynki");
+        leaflet("VEGETABLES", "celery-stalk", "seler naciowy");
+        leaflet("VEGETABLES", "carrot", "marchew", "polska marchew, luzem");
+        leaflet("VEGETABLES", "shallot", "cebula szalotka", "polska cebula szalotka, luzem");
+        leaflet("VEGETABLES", "brussels-sprouts", "brukselka", "polska brukselka, luzem");
+        leaflet("VEGETABLES", "potato", "ziemniak", "polskie ziemniaki jadalne myte, luzem");
+        leaflet("FRUIT", "mandarin", "mandarynka", "bio mandarynki");
+        leaflet("FRUIT", "orange", "pomarańcza", "bio pomarańcze", "pomarańcze, xxl, luzem");
+        leaflet("FRUIT", "lemon", "cytryna", "bio cytryny");
+        leaflet("FRUIT", "pistachio", "pistacje", "pistacje prażone, solone, luzem");
+        leaflet("DRY", "almond", "migdały", "alesto migdały łuskane");
+        leaflet("DRY", "ground-poppy-seed", "mak mielony", "belbake mak mielony");
+        leaflet("OTHER", "plum-preserve", "powidła śliwkowe", "łowicz powidła śliwkowe, xxl");
+        leaflet("OTHER", "gingerbread-spice", "przyprawa do piernika", "gellwe przyprawa do piernika");
+        leaflet("OTHER", "beetroot-soup-concentrate", "koncentrat barszczu czerwonego", "krakus barszcz czerwony, koncentrat");
+        leaflet("VEGETABLES", "mushroom-filling", "farsz pieczarkowy", "urbanek farsz pieczarkowy");
+        leaflet("OTHER", "baguette", "bagietka", "bagietka duża");
+        leaflet("OTHER", "high-protein-roll", "bułka wysokobiałkowa");
+        leaflet("OTHER", "italian-bread", "chleb typu włoskiego");
+        leaflet("OTHER", "mushroom-pastry", "pasztecik z pieczarkami");
+        leaflet("OTHER", "spelt-roll", "bułka orkiszowa");
+        leaflet("OTHER", "paris-roll", "bułka paryska");
+        leaflet("OTHER", "fitness-roll", "bułka fitness");
+        leaflet("DAIRY", "butter", "masło", "mlekpol masło łaciate 83%");
+        leaflet("DAIRY", "milk", "mleko", "pilos mleko dla renifera uht 1,5%");
+        leaflet("DAIRY", "gouda-edam-mix", "ser gouda i edam", "pilos ser gouda i edam w plastrach, xxl");
+        leaflet("DAIRY", "cheddar", "ser cheddar", "pilos ser cheddar w plastrach");
+        leaflet("DAIRY", "grated-gouda", "tarty ser gouda", "pilos holenderska gouda tarta, xxl");
+        leaflet("DAIRY", "radamer", "ser radamer", "serenada ser radamer w plastrach");
+        leaflet("DAIRY", "emmentaler", "ser emmentaler", "łowicz ser emmentaler w plastrach");
+        leaflet("DAIRY", "light-cream-cheese", "lekki serek kremowy", "łaciaty protein+ serek kremowy lekki");
+        leaflet("DAIRY", "burrata", "burrata", "pilos burrata");
+        leaflet("DAIRY", "sheep-cheese-truffle", "ser owczy z truflami", "deluxe ser owczy dojrzewający z truflami");
+        leaflet("DAIRY", "quark-cheesecake-24", "twaróg sernikowy 24%", "deluxe twaróg sernikowy 24%");
+        leaflet("MEAT_FISH", "chicken-breast", "filet z piersi kurczaka", "rzeźnik polski kurczak – filety z piersi, xxl");
+        leaflet("MEAT_FISH", "pork-ham-raw", "szynka wieprzowa surowa", "rzeźnik szynka wieprzowa, xxl");
+        leaflet("MEAT_FISH", "duck-whole", "kaczka tuszka", "rzeźnik kaczka – tuszka");
+        leaflet("MEAT_FISH", "turkey-whole", "tuszka indyka", "rzeźnik indyk – tuszka");
+        leaflet("MEAT_FISH", "turkey-leg", "noga indyka", "świeży indyk z polski indyk – noga");
+        leaflet("MEAT_FISH", "stuffed-pork-loin-plum", "schab nadziewany śliwkami", "skiba schab nadziewany śliwkami");
+        leaflet("MEAT_FISH", "prepared-pork-belly-ham-mix", "boczek lub szynka do pieczenia", "krakus boczek lub szynka do pieczenia");
+        leaflet("MEAT_FISH", "pork-neck", "karkówka wieprzowa", "rzeźnik karkówka, 5 plastrów");
+        leaflet("MEAT_FISH", "pork-ribs", "żeberka wieprzowe", "rzeźnik żeberka wieprzowe, paski");
+        leaflet("MEAT_FISH", "stewing-beef", "wołowina na gulasz", "rzeźnik wołowina – mięso na gulasz");
+        leaflet("MEAT_FISH", "pork-tenderloin", "polędwica wieprzowa", "rzeźnik polędwica wieprzowa, xxl");
+        leaflet("MEAT_FISH", "beef-tartare", "tatar wołowy", "sokołów tatar wołowy ekstra");
+        leaflet("MEAT_FISH", "beef-burger", "burger wołowy", "rzeźnik duży burger wołowy");
+        leaflet("MEAT_FISH", "veal-burger", "burger cielęcy", "deluxe burgery cielęce");
+        leaflet("MEAT_FISH", "salmon-skin", "filet z łososia ze skórą", "łosoś atlantycki, filet ze skórą, xxl");
+        leaflet("MEAT_FISH", "halibut-skinless", "filet z halibuta bez skóry", "targ rybny lidla halibut, filet bez skóry");
+        leaflet("MEAT_FISH", "cooked-shrimp", "krewetki gotowane bez ogonków", "superfish krewetki gotowane, bez ogonków");
+        leaflet("MEAT_FISH", "roasted-sausage", "kiełbasa pieczona", "pikok kiełbasa z karczmy, pieczona");
+        leaflet("MEAT_FISH", "smoked-bacon", "boczek wędzony", "morliny boczek carski");
+        leaflet("MEAT_FISH", "smoked-pork-loin", "schab wędzony wiśnią", "pikok schab wędzony wiśnią, xxl");
+        leaflet("MEAT_FISH", "smoked-bacon-slices", "boczek wędzony w plastrach", "pikok boczek wędzony w plastrach, xxl");
+        leaflet("MEAT_FISH", "lamb-kabanos", "kabanosy z baraniną", "pikok od krajana kabanoski z baraniną");
+        leaflet("MEAT_FISH", "kindziuk", "kindziuk", "pikok kindziuk, xxl");
+        leaflet("DAIRY", "quark-cheesecake-18", "twaróg sernikowy 18%", "piątnica twaróg sernikowy, 18%");
+        leaflet("DAIRY", "greek-style-yogurt-dessert", "jogurt w stylu greckim z dodatkami", "danone fantasia w stylu greckim");
+        leaflet("VEGETABLES", "beetroot-horseradish", "ćwikła z chrzanem", "krakus ćwikła z chrzanem");
+        leaflet("VEGETABLES", "grated-horseradish", "chrzan tarty", "krakus chrzan tarty");
+        leaflet("DRY", "dried-mushrooms", "grzyby suszone", "runopol grzyby suszone");
+        leaflet("OTHER", "red-beetroot-soup", "barszcz czerwony", "krakus barszcz czerwony familijny");
     }
     private static final Set<String> MEAL_INGREDIENTS = Set.copyOf(NAMES.values());
     public static boolean isMealIngredient(String key) { return MEAL_INGREDIENTS.contains(key == null ? "" : key); }
@@ -185,7 +247,7 @@ public final class PriceIngredientKeys {
         if (value.equals("schab wieprzowy bez kosci")) return new Product("pork-loin", "schab bez kości", "MEAT_FISH", false);
         if (value.matches("karkowka wieprzowa(?: bez kosci)?(?:, xxl)?"))
             return new Product("pork-neck", "karkówka wieprzowa", "MEAT_FISH", false);
-        if (value.matches("(?:filet z indyka|indyk [–-] filet)(?:, xxl)?"))
+        if (value.matches("(?:filet z indyka|indyk [–-] filet(?: z piersi)?)(?:, xxl)?"))
             return new Product("turkey-breast", "filet z indyka", "MEAT_FISH", false);
         if (value.equals("mleko dla mikolaja uht 3,2%")) return new Product("milk", "mleko", "DAIRY", false);
         return product(title);

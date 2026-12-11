@@ -62,6 +62,35 @@ class RecipeServiceTest {
     private RecipeService recipeService;
 
     @Test
+    void staleLibraryEditDoesNotOverwriteNewerContent() {
+        User owner = new User(); owner.setEmail("owner@example.com");
+        Recipe current = new Recipe(); current.setId(91L); current.setUser(owner);
+        current.setName("Newer recipe"); current.setUpdatedAt(java.time.Instant.parse("2026-12-10T12:00:00Z"));
+        RecipeDto draft = new RecipeDto(); draft.setName("Old draft");
+        draft.setUpdatedAt(java.time.Instant.parse("2026-12-10T11:00:00Z"));
+        when(recipeRepository.findForUpdate(91L)).thenReturn(Optional.of(current));
+        AppException failure = assertThrows(AppException.class, () -> recipeService.updateRecipe(91L, draft, owner.getEmail()));
+        assertEquals(HttpStatus.CONFLICT, failure.getCode());
+        assertEquals("Newer recipe", current.getName());
+        verify(recipeRepository, never()).save(any());
+        verifyNoInteractions(recipeIngredientRepository);
+    }
+
+    @Test
+    void libraryRenameCannotReuseAnotherSavedRecipeName() {
+        User owner = new User(); owner.setEmail("owner@example.com");
+        Recipe current = new Recipe(); current.setId(91L); current.setUser(owner); current.setName("Original");
+        Recipe other = new Recipe(); other.setId(92L); other.setUser(owner); other.setName("Existing");
+        RecipeDto draft = new RecipeDto(); draft.setName("Existing");
+        when(recipeRepository.findById(91L)).thenReturn(Optional.of(current));
+        when(recipeRepository.findByNameAndUserAndLocale("Existing", owner, ContentLocale.en)).thenReturn(Optional.of(other));
+        AppException failure = assertThrows(AppException.class, () -> recipeService.updateRecipe(91L, draft, owner.getEmail()));
+        assertEquals(HttpStatus.CONFLICT, failure.getCode());
+        assertEquals("Original", current.getName());
+        verify(recipeRepository, never()).save(any());
+    }
+
+    @Test
     void getRecipeById_shouldUseDetailedRecipeLookup() {
         Recipe recipe = new Recipe();
         recipe.setId(1L);
@@ -585,7 +614,7 @@ class RecipeServiceTest {
         recipe.setDescription("Old description");
         recipe.setTimeToPrepare("10 min");
         recipe.setInstructions(List.of("Old instruction"));
-        recipe.setRecipeIngredients(List.of(new RecipeIngredient()));
+        recipe.setRecipeIngredients(new java.util.ArrayList<>(List.of(new RecipeIngredient())));
 
         RecipeDto update = new RecipeDto();
         update.setName("New name");

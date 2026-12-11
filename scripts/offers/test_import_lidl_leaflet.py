@@ -25,6 +25,58 @@ class Page:
 class LeafletImportTest(unittest.TestCase):
     metadata = {"offerStartDate": "2026-11-12"}
 
+    def test_december_dates_split_above_and_inside_a_card_are_reunited(self):
+        recording = json.loads((Path(__file__).parent / "fixtures/lidl-2026-12-10-date-pages.json").read_text())
+        expected = {58: ("SUPERFISH Krewetki gotowane, bez ogonków", "2026-12-10"),
+                    64: ("DELUXE Twaróg sernikowy 24%", "2026-12-07")}
+        for number, (name, start) in expected.items():
+            data = recording["pages"][str(number)]
+            page = SimpleNamespace(page_number=number, width=data["width"], height=data["height"],
+                                   lines=data["lines"], extract_words=lambda **_: data["words"])
+            with self.subTest(page=number, product=name):
+                rows, _ = extract_page(page, {"offerStartDate": "2026-12-10"}, enhanced=True)
+                row = next(row for row in rows if row["name"] == name)
+                self.assertEqual(row["validity"]["from"], start)
+                self.assertEqual(row["validity"]["to"], "2026-12-13")
+                self.assertFalse(set(row["reviewReasons"]) & {"START_DATE_NOT_STATED", "END_DATE_NOT_STATED"})
+
+    def test_indented_price_keeps_its_own_date_banner_and_does_not_date_the_neighbour(self):
+        recording = json.loads((Path(__file__).parent / "fixtures/lidl-2026-12-10-date-pages.json").read_text())
+        data = recording["pages"]["56"]
+        page = SimpleNamespace(page_number=56, width=data["width"], height=data["height"], lines=data["lines"],
+                               extract_words=lambda **_: data["words"])
+        rows, _ = extract_page(page, {"offerStartDate": "2026-12-10", "offerEndDate": "2026-12-13"}, enhanced=True)
+        carp = next(row for row in rows if row["advertisedPrice"] == "3.25")
+        self.assertEqual(carp["validity"]["from"], "2026-12-10")
+        self.assertEqual(carp["validity"]["to"], "2026-12-13")
+        neighbour = next(row for row in rows if row["advertisedPrice"] == "6.99")
+        self.assertIsNone(neighbour["validity"]["to"])
+        self.assertIn("END_DATE_NOT_STATED", neighbour["reviewReasons"])
+
+    def test_column_banners_override_the_top_banner_only_for_their_own_section(self):
+        recording = json.loads((Path(__file__).parent / "fixtures/lidl-2026-12-10-date-pages.json").read_text())
+        data = recording["pages"]["9"]
+        page = SimpleNamespace(page_number=9, width=data["width"], height=data["height"], lines=data["lines"],
+                               extract_words=lambda **_: data["words"])
+        rows, _ = extract_page(page, {"offerStartDate": "2026-12-10"}, enhanced=True)
+        for row in rows:
+            expected = "2026-12-12" if row["name"] == "E.WEDEL Ptasie Mleczko®" else "2026-12-13"
+            self.assertEqual(row["validity"]["from"], expected)
+            self.assertEqual(row["validity"]["to"], expected)
+
+    def test_quark_card_does_not_inherit_the_neighbouring_egg_promotion(self):
+        recording = json.loads((Path(__file__).parent / "fixtures/lidl-2026-12-10-date-pages.json").read_text())
+        data = recording["pages"]["62"]
+        page = SimpleNamespace(page_number=62, width=data["width"], height=data["height"], lines=data["lines"],
+                               extract_words=lambda **_: data["words"])
+        rows, _ = extract_page(page, {"offerStartDate": "2026-12-10"}, enhanced=True)
+        row = next(row for row in rows if row["name"] == "PIĄTNICA Twaróg sernikowy, 18%")
+        self.assertNotIn("COMPLEX_PROMOTION", row["reviewReasons"])
+        self.assertFalse(row["loyaltyRequired"])
+        self.assertEqual(row["minimumItems"], 2)
+        self.assertEqual(row["multipleItems"], 2)
+        self.assertEqual(row["validity"]["to"], "2026-12-13")
+
     def test_quantity_recovered_with_coupon_keeps_coupon_requirement(self):
         row = extract_fields("PILOS Masło ekstra 83%", ["Tylko z Lidl Plus"], "Od czw., 12.11 do 14.11", self.metadata)
         row["name"] = "PILOS Masło ekstra 83%"
@@ -33,6 +85,16 @@ class LeafletImportTest(unittest.TestCase):
         self.assertEqual(row["quantity"]["amount"], "200")
         self.assertTrue(row["couponRequired"])
         self.assertTrue(row["loyaltyRequired"])
+
+    def test_explicit_historical_weight_reference_confirms_the_printed_weight_basis(self):
+        row = extract_fields("RZEŹNIK Schab wieprzowy bez kości", ["1 kg", "* cena przed obniżką: 1 kg = 15,95"],
+                             "Tylko w czwartek, 10.12", {"offerStartDate": "2026-12-10"})
+        row["name"] = "RZEŹNIK Schab wieprzowy bez kości"
+        confirm_weight(row)
+        self.assertEqual(row["quantity"]["meaning"], "WEIGHT_PRICE_BASIS")
+        self.assertNotIn("VARIABLE_PACK_WEIGHT", row["reviewReasons"])
+        self.assertEqual(row["validity"]["from"], "2026-12-10")
+        self.assertEqual(row["validity"]["to"], "2026-12-10")
 
     def test_december_pdf_and_ocr_evidence_reproduce_the_reference_cards(self):
         source = Path(__file__).resolve().parents[2] / "backendApi/src/test/resources/offers/lidl-december-reference.json"

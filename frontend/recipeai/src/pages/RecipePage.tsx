@@ -6,7 +6,7 @@ import {
   cleanAiJsonString,
   type RecipeGenerationOptions,
 } from "../lib/hooks";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useContext } from "react";
 import { useFridge } from "../context/fridgeContext.tsx";
 import { useUser } from "../context/context";
 import FoodLoadingScreen from "../components/FoodLoadingScreen";
@@ -35,7 +35,10 @@ import FridgeOperationSuccess from "../components/FridgeOperationSuccess";
 
 export type { RecipeView as RecipeData } from '../lib/recipe';
 import type { RecipeView as RecipeData, RecipeIngredient as IngredientContent } from '../lib/recipe';
-import RecipeWarnings from '../components/RecipeWarnings';
+import RecipeReader from '../components/RecipeReader';
+import { recipePrimary, recipeSecondary } from '../components/RecipeActions';
+import { scaleRecipe } from '../lib/recipe';
+import { RecipeDialogContext } from '../components/RecipeDialogContext';
 export type RecipeIngredient = IngredientContent<string | number | null>;
 
 const GENERATED_RECIPES_REQUEST_COUNT = 3;
@@ -89,19 +92,6 @@ const getGenerationFailureReason = (error: unknown): string => {
   }
 
   return "generation_failed";
-};
-
-const formatMacro = (value: string | number | null | undefined, suffix: string) => {
-  if (value === undefined || value === null || value === "") {
-    return "-";
-  }
-
-  if (typeof value === "number") {
-    return `${value}${suffix}`;
-  }
-
-  const trimmed = value.trim();
-  return trimmed ? `${trimmed}${suffix}` : "-";
 };
 
 const parseNumericValue = (value: string | number | null | undefined) => {
@@ -287,6 +277,7 @@ const normalizeGeneratedRecipes = (
             ? candidate.visibility
             : undefined,
         canManage: candidate.canManage === true,
+        updatedAt: typeof candidate.updatedAt === "string" ? candidate.updatedAt : undefined,
         fridgeCoverage: (() => {
           const coverage = wrapperCoverage ?? asRecord(candidate.fridgeCoverage);
           if (!coverage) {
@@ -400,6 +391,7 @@ export interface PlannerRecipeView {
 }
 
 const RecipePage = ({ planner }: { planner?: PlannerRecipeView } = {}) => {
+  const embedded = useContext(RecipeDialogContext);
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams();
@@ -712,14 +704,15 @@ const RecipePage = ({ planner }: { planner?: PlannerRecipeView } = {}) => {
     try {
       setSaveStatus("saving");
       setError("");
+      const selected = scaleRecipe(recipeData, targetServings ?? recipeData.servings ?? 2);
       await apiClient("addRecipe", true, {
         name: recipeData.name,
         description: recipeData.description,
         timeToPrepare: recipeData.timeToPrepare,
-        ingredients: recipeData.ingredients,
-        instructions: recipeData.instructions,
+        ingredients: selected.ingredients,
+        instructions: selected.instructions,
         nutrition: recipeData.nutrition,
-        servings: recipeData.servings ?? 2,
+        servings: selected.servings ?? 2,
         locale: recipeData.locale ?? generationOptions?.locale ?? locale,
       });
       captureEvent("recipe_saved", {
@@ -830,24 +823,7 @@ const RecipePage = ({ planner }: { planner?: PlannerRecipeView } = {}) => {
       ? "Generate Shopping List"
       : "Log In to Generate Shopping List";
 
-  const shoppingListButtonClassName = user
-    ? `mobile-soft-press inline-flex w-full items-center justify-center rounded-xl px-4 py-3 font-semibold text-black transition-all ${
-        isGeneratingShoppingList
-          ? "cursor-wait bg-yellow-300 shadow-[0_0_0_1px_rgba(255,212,60,0.18),0_16px_38px_rgba(255,212,60,0.32)]"
-          : "bg-yellow-400 hover:bg-yellow-300"
-      }`
-    : "mobile-soft-press inline-flex w-full items-center justify-center rounded-xl border border-yellow-400 bg-yellow-50 px-4 py-3 font-semibold text-yellow-950 transition-colors hover:bg-yellow-100";
-
-  const displayedIngredients = recipeData
-    ? recipeData.ingredients.map((ingredient) => ({
-        ...ingredient,
-        amount:
-          typeof ingredient.amount === "number"
-            ? Number((ingredient.amount * (planner?.portions ?? targetServings ?? recipeData.servings ?? 2) /
-                (recipeData.servings ?? 2)).toFixed(2))
-            : ingredient.amount,
-      }))
-    : [];
+  const displayedIngredients = recipeData ? scaleRecipe(recipeData, planner?.portions ?? targetServings ?? recipeData.servings ?? 2).ingredients : [];
 
   const handleCooked = async () => {
     if (!user?.id || isUpdatingCookedFridge || cookedOperationId) {
@@ -1049,92 +1025,111 @@ const RecipePage = ({ planner }: { planner?: PlannerRecipeView } = {}) => {
     );
   }
 
-  const ingredientCount = recipeData.ingredients?.length ?? 0;
-  const instructionCount = recipeData.instructions?.length ?? 0;
-
-  return (
-    <div className={planner ? "planner-recipe bg-background" : "mobile-page-enter min-h-screen bg-background"}>
-      <div className={planner ? "mx-auto max-w-5xl" : "mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8"}>
-        <ErrorAlert
-          message={error ? t(error) : ""}
-          className="mb-5"
-          onAutoHide={() => setError("")}
-        />
-
-        <section className="mobile-card-enter relative overflow-hidden rounded-3xl border border-accent/35 bg-secondary p-6 sm:p-8">
-          <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-accent/20 blur-3xl" />
-          <div className="absolute -bottom-12 left-10 h-28 w-28 rounded-full bg-primary/10 blur-2xl" />
-
-          <div className="relative">
-            <p className="mb-2 inline-flex rounded-full border border-primary/15 bg-background px-3 py-1 text-xs font-semibold uppercase tracking-wide text-text/60">
-              {t("Dish Genie Recipe")}
+  const savedPrimary = !planner && !recipeId && user
+    ? <button type="button" className={recipePrimary} onClick={() => void saveRecipe()} disabled={saveStatus === 'saving' || saveStatus === 'saved'}>
+      {t(saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved ✓' : 'Save Recipe')}
+    </button> : undefined;
+  return <div className={planner || embedded ? 'planner-recipe bg-background' : 'mobile-page-enter min-h-screen bg-background'}>
+    <div className={planner || embedded ? 'mx-auto max-w-5xl' : 'mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8'}>
+      <ErrorAlert message={error ? t(error) : ''} className="mb-5" onAutoHide={() => setError('')} />
+      <RecipeReader key={recipeId ?? `${selectedRecipeIndex}:${recipeData.name}`} recipe={recipeData}
+        initialServings={planner?.portions ?? recipeData.servings} previewOnly={Boolean(planner)} guardNavigation={!planner}
+        onServingsChange={setTargetServings}
+        onReload={recipeId ? async () => {
+          const response = await apiClient(`getRecipe/${recipeId}`, false);
+          const latest = normalizeGeneratedRecipes(response, locale)[0];
+          if (!latest) throw new Error(t('Failed to load recipe.'));
+          setRecipeData(latest);
+        } : undefined}
+        onSave={recipeId && user && recipeData.canManage && !planner ? async draft => {
+          const response = await apiClient(`updateRecipe/${recipeData.id ?? recipeId}`, true, { ...draft, updatedAt: recipeData.updatedAt });
+          const updated = normalizeGeneratedRecipes(response, locale)[0];
+          if (!updated) throw new Error(t('Failed to load recipe.'));
+          const saved = { ...updated, canManage: true };
+          setRecipeData(saved); setTargetServings(saved.servings ?? null);
+          return saved;
+        } : undefined}
+        primary={savedPrimary}
+        beforeContent={<>
+        {!recipeId && recipeOptions.length > 1 && (
+          <section className="mobile-card-enter mobile-card-delay-1 mt-6 rounded-2xl border border-primary/10 bg-secondary p-5">
+            <h3 className="text-lg font-semibold text-text">
+              {t("Choose One Of {count} Different Recipes", {
+                count: recipeOptions.length,
+              })}
+            </h3>
+            <p className="mt-1 text-sm text-text/60">
+              {t(
+                "Generated in one request with intentionally different cuisine, technique, and core ingredients.",
+              )}
             </p>
-            <h1 className="text-3xl font-bold leading-tight text-text sm:text-4xl">
-              {recipeData.name}
-            </h1>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              {recipeOptions.map((option, index) => {
+                const highlights = getRecipeOptionHighlights(
+                  option,
+                  recipeOptions,
+                );
 
-            {recipeData.description && (
-              <p className="mt-3 max-w-3xl text-base text-text/75 sm:text-lg">
-                {recipeData.description}
-              </p>
-            )}
-
-            <div className="mt-5 flex flex-wrap gap-2">
-              {recipeData.timeToPrepare && (
-                <span className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-text">
-                  {recipeData.timeToPrepare}
-                </span>
-              )}
-              <span className="rounded-full border border-primary/15 bg-background px-3 py-1.5 text-sm text-text/75">
-                {t("{count} ingredients", { count: ingredientCount })}
-              </span>
-              <span className="rounded-full border border-primary/15 bg-background px-3 py-1.5 text-sm text-text/75">
-                {t("{count} steps", { count: instructionCount })}
-              </span>
-              {recipeData.visibility && (
-                <span className="rounded-full border border-primary/15 bg-background px-3 py-1.5 text-sm text-text/75">
-                  {t(recipeData.visibility === "PUBLIC" ? "Public" : "Private")}
-                </span>
-              )}
-              <span className="rounded-full border border-primary/15 bg-background px-3 py-1.5 text-sm text-text/75">
-                {t(
-                  recipeData.locale === "pl"
-                    ? "Polish recipe"
-                    : "English recipe",
-                )}
-              </span>
+                return (
+                  <button
+                    key={`${option.name}-${index}`}
+                    onClick={() => handleSelectRecipe(index)}
+                    className={`rounded-xl border px-3 py-3 text-left transition-colors ${
+                      selectedRecipeIndex === index
+                        ? "border-accent bg-accent/15"
+                        : "border-primary/15 bg-background hover:border-accent/45"
+                    }`}
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-wide text-text/60">
+                      {t("Option {number}", { number: index + 1 })}
+                    </p>
+                    <p className="mt-1 line-clamp-2 font-semibold text-text">
+                      {option.name}
+                    </p>
+                    {highlights.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {highlights.map((highlight) => (
+                          <span
+                            key={highlight}
+                            className="rounded-full border border-accent/35 bg-accent/10 px-2 py-1 text-[11px] font-semibold leading-tight text-text/70"
+                          >
+                            {t(highlight)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {option.description && (
+                      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-text/60">
+                        {option.description}
+                      </p>
+                    )}
+                    <p className="mt-2 text-xs text-text/60">
+                      {t("{count} ingredients", {
+                        count: option.ingredients.length,
+                      })}
+                      {option.timeToPrepare ? ` • ${option.timeToPrepare}` : ""}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
-        <section className="mt-4 flex items-center justify-between rounded-2xl border border-primary/10 bg-secondary px-4 py-3">
-          <div>
-            <h2 className="text-sm font-semibold text-text">{t("Servings")}</h2>
-            <p className="text-xs text-text/60">
-              {t("Base recipe: {count}", { count: recipeData.servings ?? 2 })}
-            </p>
-          </div>
-          {planner ? <p className="font-bold">{t("{count} servings", { count: planner.portions })}</p> : <div className="flex items-center gap-2" aria-label={t("Servings") }>
-            <button
-              type="button"
-              aria-label={t("Decrease servings")}
-              disabled={(targetServings ?? recipeData.servings ?? 2) <= 1}
-              onClick={() => setTargetServings((current) => Math.max(1, (current ?? recipeData.servings ?? 2) - 1))}
-              className="h-9 w-9 rounded-full border border-primary/20 bg-background text-lg font-bold text-text disabled:opacity-40"
-            >−</button>
-            <span className="min-w-8 text-center font-bold text-text">
-              {targetServings ?? recipeData.servings ?? 2}
-            </span>
-            <button
-              type="button"
-              aria-label={t("Increase servings")}
-              disabled={(targetServings ?? recipeData.servings ?? 2) >= 100}
-              onClick={() => setTargetServings((current) => Math.min(100, (current ?? recipeData.servings ?? 2) + 1))}
-              className="h-9 w-9 rounded-full border border-primary/20 bg-background text-lg font-bold text-text disabled:opacity-40"
-            >+</button>
-          </div>}
-        </section>
 
+          {cookedOperationId && <FridgeOperationSuccess message={isUndoingCookedFridge ? 'Undoing fridge update...' : 'Fridge updated after cooking.'} onUndo={isUndoingCookedFridge ? undefined : undoCookedFridgeUpdate} />}
+          {cookedNotice && <p role="status" className="mb-3 text-sm">{t(cookedNotice)}</p>}
+        </>}
+        actions={!planner ? <>
+          {user && <button type="button" className={recipeSecondary} onClick={() => void handleCooked()} disabled={fridgeLoading || isUpdatingCookedFridge || Boolean(cookedOperationId)}>{t(isUpdatingCookedFridge ? 'Updating fridge...' : cookedOperationId ? 'Cooked ✓' : 'Cooked')}</button>}
+          <button type="button" className={recipeSecondary} disabled={isGeneratingShoppingList} onClick={() => void handleGenerateShoppingList()}>{t(shoppingListButtonLabel)}</button>
+          {recipeId && user && recipeData.canManage && <>
+            {recipeData.visibility && <button type="button" className={recipeSecondary} disabled={isPublishing} onClick={() => void handleTogglePublication()}>{t(isPublishing ? 'Saving...' : confirmPublish ? 'Confirm Publish' : recipeData.visibility === 'PUBLIC' ? 'Unpublish Recipe' : 'Publish Recipe')}</button>}
+            {confirmPublish && <p className="px-3 text-xs">{t('Confirming will make this recipe visible to everyone.')}</p>}
+            <button type="button" className={recipeSecondary} onClick={() => void handleDelete()}>{t(confirmDelete ? 'Click Again to Confirm Delete' : 'Delete Recipe')}</button>
+          </>}
+        </> : undefined}>
+        {recipeData.fridgeCoverage && <details className="mb-5 rounded-xl border border-primary/10 px-3"><summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">{t('Ingredients from your fridge')}</summary>
         {recipeData.fridgeCoverage && (
           <section className="mobile-card-enter mobile-card-delay-1 mt-6 overflow-hidden rounded-3xl border border-primary/10 bg-gradient-to-br from-secondary via-secondary to-accent/10 shadow-sm">
             <div className="flex items-start justify-between gap-4 border-b border-primary/10 px-5 py-4">
@@ -1231,271 +1226,11 @@ const RecipePage = ({ planner }: { planner?: PlannerRecipeView } = {}) => {
           </section>
         )}
 
-        {!recipeId && recipeOptions.length > 1 && (
-          <section className="mobile-card-enter mobile-card-delay-1 mt-6 rounded-2xl border border-primary/10 bg-secondary p-5">
-            <h3 className="text-lg font-semibold text-text">
-              {t("Choose One Of {count} Different Recipes", {
-                count: recipeOptions.length,
-              })}
-            </h3>
-            <p className="mt-1 text-sm text-text/60">
-              {t(
-                "Generated in one request with intentionally different cuisine, technique, and core ingredients.",
-              )}
-            </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              {recipeOptions.map((option, index) => {
-                const highlights = getRecipeOptionHighlights(
-                  option,
-                  recipeOptions,
-                );
 
-                return (
-                  <button
-                    key={`${option.name}-${index}`}
-                    onClick={() => handleSelectRecipe(index)}
-                    className={`rounded-xl border px-3 py-3 text-left transition-colors ${
-                      selectedRecipeIndex === index
-                        ? "border-accent bg-accent/15"
-                        : "border-primary/15 bg-background hover:border-accent/45"
-                    }`}
-                  >
-                    <p className="text-xs font-semibold uppercase tracking-wide text-text/60">
-                      {t("Option {number}", { number: index + 1 })}
-                    </p>
-                    <p className="mt-1 line-clamp-2 font-semibold text-text">
-                      {option.name}
-                    </p>
-                    {highlights.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {highlights.map((highlight) => (
-                          <span
-                            key={highlight}
-                            className="rounded-full border border-accent/35 bg-accent/10 px-2 py-1 text-[11px] font-semibold leading-tight text-text/70"
-                          >
-                            {t(highlight)}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {option.description && (
-                      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-text/60">
-                        {option.description}
-                      </p>
-                    )}
-                    <p className="mt-2 text-xs text-text/60">
-                      {t("{count} ingredients", {
-                        count: option.ingredients.length,
-                      })}
-                      {option.timeToPrepare ? ` • ${option.timeToPrepare}` : ""}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        <RecipeWarnings recipe={recipeData} />
-        {recipeData.nutrition && (
-          <div className="mobile-card-enter mobile-card-delay-1 mt-6 rounded-2xl border border-accent/30 bg-secondary p-5">
-            <h3 className="mb-4 text-lg font-semibold text-text">
-              {t("Nutrition (estimated)")}
-            </h3>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <div className="rounded-xl border border-accent/20 bg-background px-3 py-2.5 text-sm text-text">
-                <span className="block text-text/60">{t("Calories")}</span>
-                <span className="font-semibold">
-                  {formatMacro(recipeData.nutrition.calories, " kcal")}
-                </span>
-              </div>
-              <div className="rounded-xl border border-accent/20 bg-background px-3 py-2.5 text-sm text-text">
-                <span className="block text-text/60">{t("Protein")}</span>
-                <span className="font-semibold">
-                  {formatMacro(recipeData.nutrition.protein, " g")}
-                </span>
-              </div>
-              <div className="rounded-xl border border-accent/20 bg-background px-3 py-2.5 text-sm text-text">
-                <span className="block text-text/60">{t("Carbs")}</span>
-                <span className="font-semibold">
-                  {formatMacro(recipeData.nutrition.carbs, " g")}
-                </span>
-              </div>
-              <div className="rounded-xl border border-accent/20 bg-background px-3 py-2.5 text-sm text-text">
-                <span className="block text-text/60">{t("Fats")}</span>
-                <span className="font-semibold">
-                  {formatMacro(recipeData.nutrition.fats, " g")}
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-6 grid gap-6 lg:grid-cols-2">
-          <div>
-            <div className="mobile-card-enter mobile-card-delay-1 h-full rounded-2xl border border-primary/10 bg-secondary p-6">
-              <h2 className="mb-4 text-2xl font-semibold text-text">
-                {t("Ingredients")}
-              </h2>
-              <ul className="space-y-2.5">
-                {displayedIngredients.map((ingredient, index) => (
-                  <li
-                    key={index}
-                    className="flex items-center justify-between rounded-lg border border-primary/10 bg-background px-3 py-2 text-text"
-                  >
-                    <span className="font-medium">{ingredient.name}</span>
-                    <span className="text-sm text-text/75">
-                      {ingredient.amount} {ingredient.unit}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          <div>
-            <div className="mobile-card-enter mobile-card-delay-2 h-full rounded-2xl border border-primary/10 bg-secondary p-6">
-              <h2 className="mb-4 text-2xl font-semibold text-text">
-                {t("Instructions")}
-              </h2>
-              <ol className="space-y-4">
-                {(recipeData.instructions || []).map((instruction, index) => (
-                  <li
-                    key={index}
-                    className="group flex items-start gap-3.5 rounded-2xl border border-primary/12 bg-background/95 px-4 py-4 text-text shadow-[0_10px_28px_-22px_rgba(17,17,17,0.9)] transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/55 hover:shadow-[0_16px_34px_-24px_rgba(17,17,17,0.9)] sm:px-5"
-                  >
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-base font-extrabold text-primary ring-2 ring-accent/35 ring-offset-2 ring-offset-background shadow-[0_3px_0_rgba(0,0,0,0.08)]">
-                      {index + 1}
-                    </span>
-                    <span className="pt-0.5 text-[1.03rem] font-medium leading-8 text-text/90">
-                      {instruction}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </div>
-        </div>
-
-        {!planner && <div className="mobile-card-enter mobile-card-delay-2 mt-8 rounded-2xl border border-primary/10 bg-secondary p-4 sm:p-5">
-          {cookedOperationId && (
-            <div className="mb-3">
-              <FridgeOperationSuccess
-                message={isUndoingCookedFridge ? "Undoing fridge update..." : "Fridge updated after cooking."}
-                onUndo={isUndoingCookedFridge ? undefined : undoCookedFridgeUpdate}
-              />
-            </div>
-          )}
-          {cookedNotice && (
-            <p className="mb-3 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-text/75" role="status">
-              {t(cookedNotice)}
-            </p>
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            {user && (
-              <button
-                type="button"
-                onClick={handleCooked}
-                disabled={fridgeLoading || isUpdatingCookedFridge || Boolean(cookedOperationId)}
-                className="mobile-soft-press inline-flex w-full flex-col items-center justify-center rounded-xl bg-green-700 px-4 py-3 font-semibold text-white transition-colors hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <span>
-                  {t(
-                    isUpdatingCookedFridge
-                      ? "Updating fridge..."
-                      : cookedOperationId
-                        ? "Cooked ✓"
-                        : "Cooked",
-                  )}
-                </span>
-                {!isUpdatingCookedFridge && !cookedOperationId && (
-                  <span className="mt-0.5 text-xs font-normal text-white/75">
-                    {t("Use matching ingredients from the fridge")}
-                  </span>
-                )}
-              </button>
-            )}
-            <button
-              className={shoppingListButtonClassName}
-              onClick={handleGenerateShoppingList}
-              disabled={isGeneratingShoppingList}
-            >
-              <span className="inline-flex items-center gap-2">
-                {isGeneratingShoppingList && (
-                  <span
-                    className="shopping-list-loader"
-                    aria-hidden="true"
-                  />
-                )}
-                <span>{t(shoppingListButtonLabel)}</span>
-                {isGeneratingShoppingList && (
-                  <span
-                    className="shopping-list-loader-dots"
-                    aria-hidden="true"
-                  >
-                    <span>.</span>
-                    <span>.</span>
-                    <span>.</span>
-                  </span>
-                )}
-              </span>
-            </button>
-
-            {!recipeId && user && (
-              <button
-                className={`inline-flex w-full items-center justify-center rounded-xl px-4 py-3 font-semibold transition-colors ${
-                  saveStatus === "saved"
-                    ? "cursor-default bg-green-600 text-white"
-                    : saveStatus === "saving"
-                      ? "cursor-wait bg-accent/60 text-text"
-                      : "mobile-soft-press bg-accent text-text hover:bg-accent/90"
-                }`}
-                onClick={() => saveRecipe()}
-                disabled={saveStatus === "saving" || saveStatus === "saved"}
-              >
-                {saveStatus === "saving"
-                  ? t("Saving...")
-                  : saveStatus === "saved"
-                    ? t("Saved ✓")
-                    : t("Save Recipe")}
-              </button>
-            )}
-
-            {recipeId && user && recipeData.canManage && (
-              <>
-                {recipeData.visibility && (
-                  <button
-                    className="mobile-soft-press inline-flex w-full items-center justify-center rounded-xl border border-primary/20 bg-background px-4 py-3 font-semibold text-text transition-colors hover:border-accent/60"
-                    onClick={handleTogglePublication}
-                    disabled={isPublishing}
-                  >
-                    {isPublishing
-                      ? t("Saving...")
-                      : confirmPublish
-                        ? t("Confirm Publish")
-                        : t(recipeData.visibility === "PUBLIC" ? "Unpublish Recipe" : "Publish Recipe")}
-                  </button>
-                )}
-                <button
-                  className="mobile-soft-press inline-flex w-full items-center justify-center rounded-xl bg-black px-4 py-3 font-semibold text-white transition-colors hover:bg-black/90"
-                  onClick={handleDelete}
-                >
-                  {confirmDelete
-                    ? t("Click Again to Confirm Delete")
-                    : t("Delete Recipe")}
-                </button>
-              </>
-            )}
-          </div>
-          {confirmPublish && (
-            <p className="mt-3 text-center text-xs text-text/65">
-              {t("Confirming will make this recipe visible to everyone.")}
-            </p>
-          )}
-        </div>}
-      </div>
+        </details>}
+      </RecipeReader>
     </div>
-  );
+  </div>;
 };
 
 export default RecipePage;

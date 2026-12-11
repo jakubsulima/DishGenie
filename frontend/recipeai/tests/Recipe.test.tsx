@@ -136,7 +136,7 @@ describe("RecipePage", () => {
     expect(await screen.findByRole("heading", { name: "Saved plan meal" })).toBeVisible();
     expect(screen.getByText("300 g")).toBeVisible();
     expect(screen.getByText("4 servings")).toBeVisible();
-    expect(screen.queryByRole("button", { name: /Cooked|Shopping List|Save Recipe|Publish|Delete|Increase servings/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Cooked|Shopping List|Save Recipe|Publish|Delete/ })).not.toBeInTheDocument();
     expect(apiClient).not.toHaveBeenCalled();
     expect(generateRecipe).not.toHaveBeenCalled();
     expect(applyFridgeOperation).not.toHaveBeenCalled();

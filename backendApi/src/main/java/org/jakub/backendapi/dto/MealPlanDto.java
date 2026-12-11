@@ -57,13 +57,26 @@ public final class MealPlanDto {
     public record RevisionRequest(@Min(0) long version, @NotNull UUID requestId,
             @NotNull RevisionIntent intent, @Size(max = 1000) String comment, @Valid RecipeDto recipe,
             @Size(max = 200) String ingredient, @Size(max = 200) String replacement,
-            UUID offerId, @Min(5) @Max(240) Integer maxMinutes) {}
+            UUID offerId, @Min(5) @Max(240) Integer maxMinutes, @Min(1) @Max(100) Integer servings) {
+        public RevisionRequest(long version, UUID requestId, RevisionIntent intent, String comment, RecipeDto recipe,
+                String ingredient, String replacement, UUID offerId, Integer maxMinutes) {
+            this(version, requestId, intent, comment, recipe, ingredient, replacement, offerId, maxMinutes, null);
+        }
+    }
     public enum RevisionIntent { MANUAL, SUBSTITUTE, DEAL, FASTER, SIMPLIFY, TRANSLATE_PL, SWAP }
     public record ApplyRevision(@Min(0) long version, @NotNull UUID previewId) {}
     public record RevisionPreview(UUID id, long planVersion, UUID slotId, RecipeDto before, RecipeDto after,
                                   Shopping shoppingBefore, Shopping shoppingAfter, Instant expiresAt,
                                   StoreOfferDto.Quote quoteBefore, StoreOfferDto.Quote quoteAfter,
-                                  String inventoryFingerprint, List<String> unusedProducts, List<UUID> affectedSlots) {
+                                  String inventoryFingerprint, List<String> unusedProducts, List<UUID> affectedSlots, Integer servingsBefore, Integer servingsAfter) {
+        public RevisionPreview(UUID id, long planVersion, UUID slotId, RecipeDto before, RecipeDto after,
+                Shopping shoppingBefore, Shopping shoppingAfter, Instant expiresAt, StoreOfferDto.Quote quoteBefore,
+                StoreOfferDto.Quote quoteAfter, String inventoryFingerprint, List<String> unusedProducts, List<UUID> affectedSlots) {
+            this(id,planVersion,slotId,before,after,shoppingBefore,shoppingAfter,expiresAt,quoteBefore,quoteAfter,inventoryFingerprint,unusedProducts,affectedSlots,null,null);
+        }
+        public RevisionPreview withServings(int beforeCount, int afterCount) {
+            return new RevisionPreview(id,planVersion,slotId,before,after,shoppingBefore,shoppingAfter,expiresAt,quoteBefore,quoteAfter,inventoryFingerprint,unusedProducts,affectedSlots,beforeCount,afterCount);
+        }
         public RevisionPreview(UUID id,long planVersion,UUID slotId,RecipeDto before,RecipeDto after,Shopping shoppingBefore,Shopping shoppingAfter,Instant expiresAt,StoreOfferDto.Quote quoteBefore,StoreOfferDto.Quote quoteAfter) {
             this(id,planVersion,slotId,before,after,shoppingBefore,shoppingAfter,expiresAt,quoteBefore,quoteAfter,null,List.of(),List.of());
         }

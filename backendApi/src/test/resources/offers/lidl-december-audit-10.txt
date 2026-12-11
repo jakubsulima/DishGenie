@@ -1,0 +1,97 @@
+2|Polski świeży karp, płat ze skórą|10-13|100w|2.49|3.25|C|1|1|3000|MEAT_FISH
+3|PILOS Masło ekstra 83%|11-13|200g|1.99|4.99|C|3|1|3|DAIRY
+3|RZEŹNIK Polski kurczak – filety z piersi, XXL|11-13|1000w|12.99|24.80|C|1|1|5000|MEAT_FISH
+6|Borówki amerykańskie|12-13|400g|19.99|27.99|C|1|1|2|FRUIT
+6|Seler naciowy|10-13|1pcs|3.99||N|1|1||VEGETABLES
+7|Mandarynki, luzem|10-13|1000w|4.99|9.99|C|1|1|2000|FRUIT
+7|Kaki|10-13|1pcs|4.99+|4.99|C|2|2|6|FRUIT
+8|WINIARY/KIELECKI Majonez|10-10|700ml|11.49+|11.49|C|2|2|4|OTHER
+9|Cytryny, luzem|13-13|1000w|4.99|11.99|C|1|1|2000|FRUIT
+10|RZEŹNIK Karkówka wieprzowa bez kości|10-13|1000w|11.99|18.49|C|1|1|3000|MEAT_FISH
+10|RZEŹNIK Szynka wieprzowa, XXL|10-13|1000w|9.99|15.49|C|1|1|5000|MEAT_FISH
+11|RZEŹNIK Kaczka – tuszka|10-13|1000w|9.99|16.99|N|1|1|9000|MEAT_FISH
+11|RZEŹNIK Boczek, XXL|07-13|1000w|9.99|14.99|N|1|1|5000|MEAT_FISH
+12|RZEŹNIK Schab wieprzowy bez kości|10-10|1000w|9.99||N|1|1||MEAT_FISH
+12|RZEŹNIK Indyk – filet z piersi, XXL|10-13|1000w|19.99|33.99|N|1|1|3000|MEAT_FISH
+13|MLEKOVITA Masło ekstra 82%|10-13|200g|4.49|5.99|C|2|2|6|DAIRY
+13|MLEKPOL Masło Łaciate 83%|10-13|200g|4.49|5.99|C|2|2|6|DAIRY
+14|PILOS Mleko dla Renifera UHT 1,5%|10-16|1000ml|1.49|2.85|C|6|6|12|DAIRY
+16|Łosoś atlantycki, filet ze skórą, XXL|07-13|100w|4.99|6.99|N|1|1|3000|MEAT_FISH
+16|PILOS Ser gouda i edam w plastrach, XXL|10-13|500g|7.99|14.99|N|2|2|6|DAIRY
+41|Polska marchew, luzem|10-13|1000w|2.99||N|1|1||VEGETABLES
+42|Kiwi|10-13|1pcs|0.99|2.49|C|2|2|6|FRUIT
+42|Awokado zielone|10-13|1pcs|6.99+|6.99|C|2|2|6|FRUIT
+43|BIO Mandarynki|10-13|500g|4.99||N|1|1||FRUIT
+43|Pomarańcze, XXL, luzem|10-13|1000w|6.99||N|1|1||FRUIT
+44|Pomelo czerwone, luzem|10-13|1000w|5.99|11.99|C|1|1|3000|FRUIT
+44|BIO Cytryny|10-13|500g|4.99||N|1|1||FRUIT
+44|BIO Pomarańcze|10-13|1000g|7.99||N|1|1||FRUIT
+45|Polskie jabłka Szampion, luzem|07-13|1000w|2.99||N|1|1||FRUIT
+45|Pomidory czekoladowe, luzem|10-13|1000w|14.99||N|1|1||VEGETABLES
+45|Polskie pomidory Jedyne Malinowe, luzem|10-13|1000w|17.99||N|1|1||VEGETABLES
+45|Polskie ogórki zielone|10-13|1pcs|3.49|4.99|C|1|1|6|VEGETABLES
+46|Pomidory truskawkowe|10-13|500g|15.99+|15.99|C|2|2|2|VEGETABLES
+46|Polska cebula szalotka, luzem|10-13|100w|0.79||N|1|1||VEGETABLES
+46|Polska brukselka, luzem|10-13|1000w|8.99||N|1|1||VEGETABLES
+46|Polskie ziemniaki jadalne myte, luzem|10-13|1000w|1.99||N|1|1||VEGETABLES
+47|Bagietka z masłem czosnkowym|07-13|165g|2.69|2.99|N|2|2||OTHER
+47|Bagietka duża|07-13|460g|2.85|3.19|N|2|2||OTHER
+47|Bułka wysokobiałkowa|07-13|80g|1.26|1.36|N|4|4||OTHER
+48|Chleb typu włoskiego|07-13|500g|3.95|4.49|N|2|2||OTHER
+48|Pasztecik z pieczarkami|07-13|105g|1.79|1.99|N|3|3||OTHER
+48|Bułka orkiszowa|07-13|80g|1.25|1.39|N|2|2||OTHER
+48|Bułka paryska|07-13|240g|2.59|2.99|N|2|2||OTHER
+48|Bułka ze skyrem|07-13|80g|1.25|1.45|N|4|4||OTHER
+48|Bułka fitness|07-13|80g|0.89|0.99|N|4|4||OTHER
+51|RZEŹNIK Indyk – tuszka|07-13|1000w|19.99|29.99|N|1|1|9000|MEAT_FISH
+51|ŚWIEŻY INDYK Z POLSKI Indyk – noga|07-13|1000w|13.99|15.99|N|1|1|3000|MEAT_FISH
+51|SKIBA Karkówka po myśliwsku|07-13|1000w|24.99|29.99|N|1|1|3000|MEAT_FISH
+51|SKIBA Schab nadziewany śliwkami|07-13|1000w|24.99|29.99|N|1|1|3000|MEAT_FISH
+52|DROSED Perliczka faszerowana|07-13|1000w|34.99|49.99|N|1|1|3000|MEAT_FISH
+52|RZEŹNIK Rolada indycza z pietruszką|07-13|600g|14.99|19.99|N|1|1|3|MEAT_FISH
+52|RZEŹNIK Mięso sznurowane do pieczenia lub wędzenia|07-13|1000w|24.99|29.99|N|1|1|3000|MEAT_FISH
+52|KRAKUS Boczek lub szynka do pieczenia|07-13|1000w|24.99|29.99|N|1|1|3000|MEAT_FISH
+53|RZEŹNIK Polski królik – tuszka z podrobami|07-13|1000w|29.90|34.99|N|1|1|3000|MEAT_FISH
+53|RZEŹNIK Polski kurczak Biesiadny, z chowu bez antybiotyków – mięso mielone|07-13|400g|9.99|12.99|N|1|1|3|MEAT_FISH
+53|RZEŹNIK Polski kurczak – skrzydła, XXL|10-13|1000w|7.99|9.99|N|1|1|3000|MEAT_FISH
+53|DELUXE Perliczka – tuszka|07-13|1000w|29.99|39.99|N|1|1|3000|MEAT_FISH
+54|RZEŹNIK Karkówka, 5 plastrów|10-13|560g|12.99|16.79|L|1|1||MEAT_FISH
+54|RZEŹNIK Żeberka wieprzowe, paski|10-13|1000w|18.99|23.99|L|1|1||MEAT_FISH
+54|RZEŹNIK Wołowina – mięso na gulasz|10-13|500g|21.39|27.49|L|1|1||MEAT_FISH
+54|RZEŹNIK Polędwica wieprzowa, XXL|10-13|1000w|26.99|29.99|N|1|1|3000|MEAT_FISH
+55|SOKOŁÓW Tatar wołowy ekstra|10-13|150g|8.79|10.99|L|2|2|4|MEAT_FISH
+55|RZEŹNIK Duży burger wołowy|10-13|380g|11.99|15.99|L|1|1|4|MEAT_FISH
+55|RZEŹNIK Steki z rostbefu z irlandzkiej wołowiny Black Angus|10-13|454g|63.99|79.99|N|1|1|4|MEAT_FISH
+55|DELUXE Burgery cielęce|10-13|250g|10.99|14.99|N|1|1|4|MEAT_FISH
+57|Mintaj, filet bez skóry, XXL|07-13|100w|4.39|5.79|N|1|1|3000|MEAT_FISH
+57|TARG RYBNY LIDLA Halibut, filet bez skóry|10-13|100w|7.99|9.99|N|1|1|3000|MEAT_FISH
+58|SUPERFISH Krewetki gotowane, bez ogonków|10-13|200g|14.99|19.99|N|2|2||MEAT_FISH
+59|PIKOK Kiełbasa z karczmy, pieczona|10-13|100w|2.79||N|1|1||MEAT_FISH
+59|PIKOK OD KRAJANA Kabanoski z baraniną|10-13|300g|14.99||N|1|1||MEAT_FISH
+60|PIKOK Salami|10-13|160g|6.49|8.39|N|2|2||MEAT_FISH
+60|PIKOK Kindziuk, XXL|10-13|130g|5.99|7.99|N|1|1|6|MEAT_FISH
+60|MORLINY Boczek carski|10-13|100w|1.99|2.99|N|1|1|4000|MEAT_FISH
+60|PIKOK Schab wędzony wiśnią, XXL|10-13|400g|8.99|15.99|N|1|1|6|MEAT_FISH
+60|PIKOK Boczek wędzony w plastrach, XXL|10-13|130g|4.99|7.59|N|1|1|6|MEAT_FISH
+61|PILOS Ser cheddar w plastrach|10-13|250g|9.99|12.85|N|2|2||DAIRY
+61|PILOS Holenderska gouda tarta, XXL|10-13|500g|13.99|15.99|N|1|1|6|DAIRY
+61|PILOS Burrata|10-13|125g|7.49||N|1|1||DAIRY
+62|SERENADA Ser radamer w plastrach|10-13|150g|4.78|5.99|N|2|2||DAIRY
+62|ŁOWICZ Ser emmentaler w plastrach|10-13|1000g|24.99|29.99|N|1|1|3|DAIRY
+62|ŁACIATY PROTEIN+ Serek kremowy lekki|10-13|135g|3.99|4.99|N|2|2||DAIRY
+62|DANONE Fantasia w stylu greckim|10-13|100g|2.79|3.29|N|2|2||DAIRY
+62|PIĄTNICA Twaróg sernikowy, 18%|10-13|1000g|12.99|15.99|N|2|2||DAIRY
+63|PILOS Mleko świeże od rolnika|10-13|750ml|4.99||N|1|1||DAIRY
+64|DELUXE Twaróg sernikowy 24%|07-13|1000g|14.99|18.99|N|1|1|6|DAIRY
+64|DELUXE Ser owczy dojrzewający z truflami|10-13|100g|12.99||N|1|1||DAIRY
+85|Pistacje prażone, solone, luzem|07-13|100w|4.99||N|1|1||FRUIT
+86|ALESTO Migdały łuskane|10-13|200g|12.99||N|1|1||DRY
+88|BELBAKE Mak mielony|10-13|200g|6.29||N|1|1||DRY
+88|ŁOWICZ Powidła śliwkowe, XXL|10-13|490g|8.99||N|1|1||OTHER
+88|GELLWE Przyprawa do piernika|10-13|40g|2.19||N|1|1||OTHER
+90|KRAKUS Ćwikła z chrzanem|10-13|300g|3.79||N|1|1||VEGETABLES
+90|KRAKUS Chrzan tarty|10-13|180g|3.49||N|1|1||VEGETABLES
+90|KRAKUS Barszcz czerwony, koncentrat|10-13|300ml|5.49||N|1|1||OTHER
+90|KRAKUS Barszcz czerwony Familijny|10-13|1500ml|7.99||N|1|1||OTHER
+90|RUNOPOL Grzyby suszone|10-13|40g|12.99||N|1|1||DRY
+90|URBANEK Farsz pieczarkowy|10-13|500g|9.99||N|1|1||VEGETABLES

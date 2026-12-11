@@ -40,7 +40,19 @@ class LidlLeafletCoverageTest {
                 Set.of(4, 5, 6, 7, 8, 9, 10, 11, 12, 32, 33, 34, 35, 36, 37, 42, 43, 44, 45, 46, 47, 48, 49, 50));
     }
 
+    @Test
+    void editionOfDecember10MatchesTheDatedMealIngredientReference() throws Exception {
+        compare("10", "latest", "1bb6f5880791b650c43c681a6256efe14ef954e4bfd3eef687569af2ef7c894a",
+                Set.of(2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 41, 42, 43, 44, 45, 46, 47, 48,
+                        51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 85, 86, 88, 90),
+                Set.of("DAIRY", "FRUIT", "MEAT_FISH", "VEGETABLES", "DRY", "OTHER"));
+    }
+
     private void compare(String day, String edition, String hash, Set<Integer> pages) throws Exception {
+        compare(day, edition, hash, pages, CATEGORIES);
+    }
+
+    private void compare(String day, String edition, String hash, Set<Integer> pages, Set<String> categories) throws Exception {
         var root = Path.of(System.getenv("LIDL_LEAFLET_AUDIT_DIR"));
         var result = json.readTree(root.resolve(edition).resolve("offers.json").toFile());
         assertThat(result.path("enhanced").asBoolean()).isTrue();
@@ -62,7 +74,7 @@ class LidlLeafletCoverageTest {
         var matched = new HashSet<CommercialTerms>();
         var incorrect = new ArrayList<CommercialTerms>();
         for (var price : imported.prices()) {
-            if (!price.variant().equals("promotion") || !CATEGORIES.contains(price.ingredient().category())) continue;
+            if (!price.variant().equals("promotion") || !categories.contains(price.ingredient().category())) continue;
             var actual = CommercialTerms.fromImport(price, regularPrices.get(price.productId()));
             if (reference.contains(actual)) {
                 matched.add(actual);
@@ -73,7 +85,7 @@ class LidlLeafletCoverageTest {
         }
         var missing = reference.stream().filter(row -> !matched.contains(row)).map(CommercialTerms::title).sorted().toList();
         var counts = new TreeMap<String, String>();
-        for (String category : CATEGORIES) {
+        for (String category : categories) {
             long total = reference.stream().filter(row -> row.category().equals(category)).count();
             long exact = matched.stream().filter(row -> row.category().equals(category)).count();
             counts.put(category, exact + "/" + total);

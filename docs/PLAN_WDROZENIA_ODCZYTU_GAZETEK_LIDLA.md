@@ -167,3 +167,86 @@ Potwierdzenie kuponu obowiązuje także wtedy, gdy znalazł go OCR. Korekta
 administratora blokuje pierwotną cenę dla tej samej wersji karty również
 po upływie świeżości korekty. Po przełączeniu na `LEGACY` aplikacja
 od razu może użyć ważnych i świeżych ofert dotychczasowego importu.
+
+### Uruchomienie lokalnego Dockera — 10.12.2026
+
+Lokalny `docker-compose.dev.yml` uruchamia importer w trybie `PUBLISH`.
+Przebudowano obraz backendu z Pythonem, pdfplumber i lokalnym Tesseractem
+z językiem polskim. Baza danych i zapisane plany pozostały zachowane.
+
+Odczyt aktualnej gazetki obejmującej 106 stron dał 24 produkty i 45 wariantów
+cenowych. Wcześniejszy przebieg `LEGACY` dawał 11 produktów i 20 wariantów.
+Na 10.12 ważne były 21 różne klucze produktów nowego importu, przed dalszym
+filtrowaniem katalogu. Liczba widoczna w aplikacji zależy także od dnia zakupów
+i warunków promocji. Nie należy dodawać do niej wyników starego importu dla
+tego samego wydania.
+
+Przebieg wykonał 32 lokalne wywołania OCR (około 10,7 s; odczyt PDF około
+6,1 s), bez płatnych wywołań. 200 kandydatów nadal wymagało przeglądu;
+nie oznacza to 200 poprawnych ofert gotowych do publikacji. Walidacja ceny,
+ilości i terminu nadal obowiązuje.
+
+Sekcja „Aktualne promocje” ma przycisk „Odśwież promocje”, liczbę dostępnych
+produktów i czas sprawdzenia cen. Przycisk uruchamia istniejące odświeżenie
+serwera i czeka na wynik w tle. Zachowuje zaznaczenia dostępnych produktów,
+potwierdzenia kuponów i rozwinięcie listy. Błąd sieci lub limit żądań pozwala
+ponowić próbę, pozostawiając dotychczasowy wybór. Zmiana sklepu albo daty
+przerywa oczekiwanie na poprzedni katalog.
+
+Weryfikacja: 269 testów frontendu, kompilacja TypeScript i build; trzy testy
+w Chromium przy szerokościach 320, 390 i 1440 px. Sprawdzono postęp
+odświeżania, zachowanie wyboru i kuponów, limit żądań oraz zmianę daty
+w trakcie żądania. Działający kontener opublikował wynik w bazie lokalnej.
+
+### Poprawa dat i pokrycia — wersja źródła 14
+
+Parser łączy teraz dwie części terminu rozdzielone granicą karty: początek
+w lokalnym banerze i koniec pod nazwą produktu. Zachowuje tekst banera jako
+dowód, także gdy jest on niepełny. Odczyt banera uwzględnia niewielkie wcięcie
+ceny względem jego lewej krawędzi. Daty z nagłówka strony lub innej kolumny
+nie zastępują odrębnego terminu karty. Nie dopisujemy daty końca na podstawie
+samego okresu wydania; karty rzeczywiście zawierające tylko „od 10.12” nadal
+trafiają do sprawdzenia.
+
+Dalszy wzrost publikacji wymagał uzupełnienia jawnych nazw składników, rozpoznania
+twarogu sernikowego jako nabiału i rozdzielenia karty produktu od sąsiedniej
+reklamy procentowej. Wycena wagowa korzysta także z jawnej podstawy ceny
+wydrukowanej przy cenie przed obniżką. Cena poza promocją jest odzyskiwana
+z zawiniętej etykiety, jeżeli wtrącona przekreślona kwota i kwota z jednostką
+są identyczne. Sprzeczne kwoty nie tworzą ceny odniesienia.
+
+Spis kontrolny dla 10.12 zawiera 97 unikalnych, datowanych ofert składników
+posiłków ze wskazanych w teście stron. Powtórzone karty liczą się raz.
+Obejmuje mięso i ryby, nabiał, owoce, warzywa, pieczywo i spiżarnię. Porównanie
+wymaga zgodności nazwy, dat, ilości i podstawy sprzedaży, ceny, zestawu,
+ceny poza promocją, minimum, wielokrotności, limitu, karty oraz kuponu.
+Test wymaga co najmniej 80% zgodności i zera niezgodnych automatycznych
+publikacji na objętych nim stronach.
+
+| Wydanie | Pełna zgodność ze spisem | Błędne publikacje na badanych stronach |
+|---|---:|---:|
+| 3.12 | 43/46 (93,5%) | 0 |
+| 7.12 | 56/59 (94,9%) | 0 |
+| 10.12 | 89/97 (91,8%) | 0 |
+
+To pomiar względem jawnego spisu datowanych składników, a nie deklaracja
+pokrycia wszystkich kart spożywczych w całej gazetce. Spis nie wlicza kart
+bez wydrukowanego końca okresu, regionalnego miodu ani reklam całych grup
+produktów bez jednej ceny i ilości. Osiem brakujących pozycji pozostaje
+w mianowniku: awokado i majonez 1+1, kiwi, karp z dwiema cenami, dwie
+odmiany pomidorów, bagietka z dwiema gramaturami oraz stek.
+
+Lokalny Docker opublikował 89 produktów i 151 wariantów cenowych zamiast
+24 produktów i 45 wariantów. Na 10.12 dostępnych jest 80 grup składników
+zamiast 21, przed filtrowaniem diety użytkownika. Różne marki, opakowania
+i terminy tego samego składnika mogą należeć do jednej grupy w aplikacji.
+Pozostało 132 kandydatów do sprawdzenia, 85 odrzuconych i 10 powtórzeń.
+Pełny odczyt PDF i OCR trwał około 17 sekund; płatne wywołania: 0.
+Zmiana wersji źródła unieważnia stary wynik w bazie i uruchamia odświeżenie.
+
+[Spis 10.12](../backendApi/src/test/resources/offers/lidl-december-audit-10.txt) ·
+[Test pokrycia](../backendApi/src/test/java/org/jakub/backendapi/services/LidlLeafletCoverageTest.java) ·
+[Fragmenty PDF do regresji dat](../scripts/offers/fixtures/lidl-2026-12-10-date-pages.json)
+
+Po połączeniu z aktualnym `develop` wersja źródła wynosi 15. Obejmuje
+również nowsze reguły kart produktów i wymusza ponowne przeliczenie cache.

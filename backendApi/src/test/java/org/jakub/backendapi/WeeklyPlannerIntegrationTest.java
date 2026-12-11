@@ -201,6 +201,23 @@ class WeeklyPlannerIntegrationTest {
         jobs.cancel(email, plan.id(), progress.id()); assertThat(jobs.claim(progress.id())).isNull();
         verifyNoInteractions(gemini);
     }
+    @Test void manualRecipeAndServingsUseOnePreviewAndUndoRestoresBothForLegacyPlans() {
+        var plan=generated(1);var slot=plan.plan().slots().get(0);
+        var adjusted=recipe("Większy przepis",200);adjusted.setServings(4);
+        var preview=revisions.preview(email,plan.id(),slot.id(),new RevisionRequest(plan.version(),UUID.randomUUID(),
+                RevisionIntent.MANUAL,null,adjusted,null,null,null,null,4));
+        assertThat(preview.servingsBefore()).isEqualTo(2);
+        assertThat(preview.servingsAfter()).isEqualTo(4);
+        assertThat(plans.get(email,plan.id()).plan().slots().get(0).servings()).isEqualTo(2);
+        var applied=revisionStore.apply(email,plan.id(),slot.id(),new ApplyRevision(plan.version(),preview.id()));
+        assertThat(applied.plan().slots().get(0).servings()).isEqualTo(4);
+        assertThat(applied.plan().slots().get(0).recipe().getIngredients().get(0).getAmount()).isEqualTo(200);
+        var undo=revisions.undo(email,plan.id(),slot.id(),new ApplyRevision(applied.version(),preview.id()));
+        var restored=revisionStore.apply(email,plan.id(),slot.id(),new ApplyRevision(applied.version(),undo.id()));
+        assertThat(restored.plan().slots().get(0).servings()).isEqualTo(2);
+        assertThat(restored.plan().slots().get(0).recipe().getIngredients().get(0).getAmount()).isEqualTo(100);
+    }
+
     @Test void manualRevisionPreviewApplyRetryUndoAndShoppingAreIsolated() {
         var plan = generated(2); var first = plan.plan().slots().get(0); var second = plan.plan().slots().get(1);
         plan = plans.accept(email, plan.id(), new Version(plan.version()));

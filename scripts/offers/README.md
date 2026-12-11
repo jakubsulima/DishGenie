@@ -101,6 +101,13 @@ cd backendApi
 LIDL_LEAFLET_AUDIT_DIR=/path/to/leaflet-audit ./gradlew test --tests '*LidlLeafletCoverageTest'
 ```
 
+Test obejmuje także spis 97 datowanych ofert składników z wydania 10.12.
+Wynik tego odczytu zapisz jako `latest/offers.json` obok `prior` i `current`.
+Wersja źródła 14 osiągnęła 89/97 (91,8%) pełnej zgodności pól i zero
+niezgodnych automatycznych publikacji na sprawdzanych stronach. To pokrycie
+zdefiniowanego spisu składników z pełnymi terminami, nie wszystkich kart
+spożywczych w gazetce. [Zakres i ograniczenia pomiaru](../../docs/PLAN_WDROZENIA_ODCZYTU_GAZETEK_LIDLA.md#poprawa-dat-i-pokrycia--wersja-źródła-14).
+
 ```bash
 python scripts/offers/import_lidl_leaflet.py \
   --flyer-url 'https://www.lidl.pl/l/pl/gazetki/gazetka-12-11-czw-kw46/ar/0' \

@@ -41,6 +41,9 @@ backendApi/**/build/
 backendApi/out/
 
 # Frontend build artifacts
+node_modules/
+__pycache__/
+*.py[cod]
 frontend/recipeai/node_modules/
 frontend/recipeai/dist/
 frontend/recipeai/coverage/

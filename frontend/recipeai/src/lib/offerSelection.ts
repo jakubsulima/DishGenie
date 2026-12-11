@@ -22,6 +22,23 @@ export function offerGroups(offers: CatalogOffer[]) {
   return [...groups.values()];
 }
 
+/** Source copies share one choice; retain its selected id for planning and coupon consent. */
+export function distinctOfferVariants(variants: CatalogOffer[], selected: readonly string[]) {
+  const choices = new Map<string, CatalogOffer>();
+  const selectedIds = new Set(selected);
+  for (const offer of variants) {
+    const d = offer.details;
+    const conditions = d.conditions.replace(/^Gazetka Lidla,\s*str\.\s*\d+\.\s*/i, '').replace(/\s+/g, ' ').trim();
+    const key = JSON.stringify([d.store, d.productName.normalize('NFC').replace(/\s+/g, ' ').trim(),
+      d.packageAmount, d.unit, d.packagePrice, d.bundlePrice ?? null, d.bundleSize ?? null, d.weighted ?? false,
+      d.minimumPackages, d.packageMultiple, d.maximumPackages, d.maximumAmount ?? null,
+      d.loyaltyRequired, d.couponRequired ?? d.loyaltyRequired, d.validFrom, d.validTo, conditions]);
+    const previous = choices.get(key);
+    if (!previous || selectedIds.has(offer.id) && !selectedIds.has(previous.id)) choices.set(key, offer);
+  }
+  return [...choices.values()];
+}
+
 /** Keep reference prices beside promotions, never as separate product choices. */
 export function promotionOffers(offers: CatalogOffer[]) {
   return offerGroups(offers).flatMap(variants => variants.filter(offer => {

@@ -19,7 +19,7 @@ public class LidlCatalogStore {
     public static final String SOURCE_TYPE = "LIDL_PUBLIC";
     static final String OCR_SOURCE_TYPE = "LIDL_LEAFLET_OCR";
     static final String REVIEW_SOURCE_TYPE = "LIDL_LEAFLET_REVIEW";
-    public static final int SOURCE_VERSION = 14;
+    public static final int SOURCE_VERSION = 15;
     public record Result(UUID id, Instant fetchedAt, String status, int candidates, int published, int sourceVersion, LeafletSummary leaflet,
                          String mode) {
         public Result(UUID id, Instant fetchedAt, String status, int candidates, int published, int sourceVersion) {
